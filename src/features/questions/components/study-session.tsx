@@ -535,7 +535,9 @@ function LoadedStudySession({
             <Button
               className="mt-4 w-full"
               size="lg"
-              disabled={!item.result || saving}
+              disabled={!item.result}
+              loading={saving}
+              loadingText="Zapisywanie…"
               onClick={() => void advanceTest()}
             >
               Następne pytanie
