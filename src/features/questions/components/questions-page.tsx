@@ -1,10 +1,10 @@
 import {
-  BookOpenCheck,
   ArrowUpDown,
+  BookOpenCheck,
+  FileUp,
   FolderInput,
   History,
   Layers3,
-  FileUp,
   Pencil,
   Plus,
   Search,
@@ -30,11 +30,10 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Question, StudyMode, StudyScope } from "../model/types";
-import { useCallback, useEffect, useRef, useState } from "react";
-
-import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
+import type {
+  QuestionSort,
+  QuestionsRepository,
+} from "../data/questions-repository";
 import {
   Select,
   SelectContent,
@@ -42,18 +41,24 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { QuestionDialog } from "./question-dialog";
-import type {
-  QuestionSort,
-  QuestionsRepository,
-} from "../data/questions-repository";
-import { toast } from "@/components/ui/toast";
-import { AppHeaderActions } from "@/layout/app-header-actions";
-import { ModuleImportDialog } from "@/features/modules/import/module-import-dialog";
-import type { QuestionGenerationService } from "../data/question-generation-service";
+import {
+  parseTimerSeconds,
+  saveFlashcardTimer,
+} from "../model/flashcard-timer";
+import { useCallback, useEffect, useRef, useState } from "react";
+
 import { AiQuestionGenerationDialog } from "./ai-question-generation-dialog";
+import { AppHeaderActions } from "@/layout/app-header-actions";
 import { BulkAssignQuestionsDialog } from "./bulk-assign-questions-dialog";
+import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
+import { Input } from "@/components/ui/input";
+import { ModuleImportDialog } from "@/features/modules/import/module-import-dialog";
+import { QuestionDialog } from "./question-dialog";
+import type { QuestionGenerationService } from "../data/question-generation-service";
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";
+import { Switch } from "@/components/ui/switch";
+import { toast } from "@/components/ui/toast";
 
 const PAGE_SIZE = 20;
 type FilterOption = { value: string; label: string };
@@ -679,6 +684,9 @@ function StudySetup({
   const [topics, setTopics] = useState<Topic[]>([]);
   const [count, setCount] = useState("20");
   const [hideFlashcardOptions, setHideFlashcardOptions] = useState(false);
+  const [timerEnabled, setTimerEnabled] = useState(false);
+  const [timerSeconds, setTimerSeconds] = useState("30");
+  const validTimerSeconds = parseTimerSeconds(timerSeconds);
   const [creating, setCreating] = useState(false);
   const [scopeAvailability, setScopeAvailability] = useState<{
     flashcardsCount: number;
@@ -795,22 +803,48 @@ function StudySetup({
                 Warianty A, B, C, D nie będą widoczne przed odwróceniem fiszki.
               </p>
             </div>
-            <button
-              type="button"
-              role="switch"
+            <Switch
               aria-label="Ukryj odpowiedzi"
-              aria-checked={hideFlashcardOptions}
-              className={`relative h-6 w-11 shrink-0 rounded-full transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50 ${
-                hideFlashcardOptions ? "bg-primary" : "bg-input"
-              }`}
-              onClick={() => setHideFlashcardOptions((current) => !current)}
-            >
-              <span
-                className={`absolute top-0.5 size-5 rounded-full bg-background shadow-sm transition-transform ${
-                  hideFlashcardOptions ? "translate-x-5" : "translate-x-0.5"
-                }`}
+              checked={hideFlashcardOptions}
+              size="lg"
+              onCheckedChange={setHideFlashcardOptions}
+            />
+          </div>
+        )}
+        {mode === "flashcards" && (
+          <div className="space-y-4 rounded-xl border p-4">
+            <div className="flex items-center justify-between gap-4">
+              <div>
+                <p className="font-medium">Timer na pytanie</p>
+                <p className="mt-1 text-sm text-muted-foreground">
+                  Spokojne przypomnienie o upływie czasu. Uczysz się dalej we
+                  własnym tempie.
+                </p>
+              </div>
+              <Switch
+                aria-label="Timer na pytanie"
+                checked={timerEnabled}
+                size="lg"
+                onCheckedChange={setTimerEnabled}
               />
-            </button>
+            </div>
+            {timerEnabled && (
+              <label className="block space-y-2">
+                <span className="font-medium">Czas na pytanie (sekundy)</span>
+                <Input
+                  type="number"
+                  step="any"
+                  value={timerSeconds}
+                  onChange={(event) => setTimerSeconds(event.target.value)}
+                  aria-invalid={validTimerSeconds === null}
+                />
+                {validTimerSeconds === null && (
+                  <span className="block text-sm text-muted-foreground">
+                    Podaj liczbę większą od 0.
+                  </span>
+                )}
+              </label>
+            )}
           </div>
         )}
         {scopeAvailability && (
@@ -825,6 +859,9 @@ function StudySetup({
           <Button
             disabled={
               creating ||
+              (mode === "flashcards" &&
+                timerEnabled &&
+                validTimerSeconds === null) ||
               !scopeAvailability ||
               availableCount === 0 ||
               (scope === "chapter" && !chapterId) ||
@@ -843,7 +880,22 @@ function StudySetup({
                   hideFlashcardOptions:
                     mode === "flashcards" && hideFlashcardOptions,
                 })
-                .then((id) => onOpenSession(mode, id))
+                .then((id) => {
+                  if (
+                    mode === "flashcards" &&
+                    timerEnabled &&
+                    validTimerSeconds !== null
+                  ) {
+                    if (!saveFlashcardTimer(id, validTimerSeconds)) {
+                      toast.add({
+                        data: { type: "error" },
+                        description:
+                          "Nie udało się zapisać timera w przeglądarce. Sesja rozpocznie się bez timera.",
+                      });
+                    }
+                  }
+                  onOpenSession(mode, id);
+                })
                 .catch((error: unknown) => {
                   setCreating(false);
                   toast.add({

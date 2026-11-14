@@ -1,3 +1,6 @@
+import { FlashcardTimer } from "./flashcard-timer";
+import { loadFlashcardTimer } from "../model/flashcard-timer";
+
 import { Eye } from "lucide-react";
 import type {
   FsrsRating,
@@ -76,6 +79,11 @@ function LoadedStudySession({
   timeLimitMinutes,
 }: Omit<Props, "sessionId"> & { initialSession: Session }) {
   const [session, setSession] = useState(initialSession);
+  const [flashcardTimerSeconds] = useState(() =>
+    initialSession.mode === "flashcards"
+      ? loadFlashcardTimer(initialSession.id)
+      : null,
+  );
   const configuredTimeLimit =
     typeof initialSession.configuration.timeLimitMinutes === "number"
       ? initialSession.configuration.timeLimitMinutes
@@ -380,6 +388,13 @@ function LoadedStudySession({
           </span>
         </div>
         <Progress value={((index + 1) / session.items.length) * 100} />
+        {flashcardTimerSeconds !== null && (
+          <FlashcardTimer
+            key={item.id}
+            seconds={flashcardTimerSeconds}
+            revealed={revealed}
+          />
+        )}
         <section className="mt-8 rounded-2xl border p-8 text-center">
           <h1 className="text-2xl font-semibold sm:text-3xl">
             {item.question}
