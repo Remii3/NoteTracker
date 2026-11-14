@@ -1,3 +1,4 @@
+import { normalizeTestResult } from "../model/test-answer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
 import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
@@ -398,7 +399,7 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
         options: item.options_snapshot as unknown as Required<QuestionOption>[],
         explanation: item.explanation_snapshot,
         selectedOptionId: item.selected_option_id,
-        result: item.result,
+        result: normalizeTestResult(item.result, session.data.mode),
         activeDurationSeconds: item.active_duration_seconds,
         rating: ratingByItem.get(item.id) ?? null,
         fsrs: this.mapFsrsState(stateByQuestion.get(item.question_id!), now),

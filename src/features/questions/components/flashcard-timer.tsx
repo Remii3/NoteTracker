@@ -4,11 +4,14 @@ import { updateCountdown, type Countdown } from "../model/flashcard-timer";
 export function FlashcardTimer({
   seconds,
   revealed,
+  onExpire,
 }: {
   seconds: number;
   revealed: boolean;
+  onExpire?: () => void;
 }) {
   const countdown = useRef<Countdown>({ remaining: seconds, startedAt: null });
+  const notified = useRef(false);
   const [remaining, setRemaining] = useState(seconds);
 
   useEffect(() => {
@@ -19,6 +22,10 @@ export function FlashcardTimer({
         !revealed && document.visibilityState === "visible",
       );
       setRemaining(countdown.current.remaining);
+      if (!revealed && countdown.current.remaining === 0 && !notified.current) {
+        notified.current = true;
+        onExpire?.();
+      }
     };
     update();
     if (revealed || countdown.current.remaining === 0) return;
@@ -31,12 +38,21 @@ export function FlashcardTimer({
       window.clearInterval(interval);
       document.removeEventListener("visibilitychange", update);
     };
-  }, [revealed]);
+  }, [revealed, onExpire]);
 
   return (
     <p className="mt-4 text-center text-sm text-muted-foreground">
       {remaining === 0 ? (
-        <span role="status">Czas minął — odpowiedz we własnym tempie.</span>
+        <span role="status">
+          {onExpire ? (
+            <>
+              Czas minął — pytanie oznaczono jako{" "}
+              <span className="font-medium text-destructive">błędne</span>.
+            </>
+          ) : (
+            "Czas minął — odpowiedz we własnym tempie."
+          )}
+        </span>
       ) : (
         <>
           Czas na pytanie: {Math.ceil(remaining)} s

@@ -1,6 +1,12 @@
 import { FlashcardTimer } from "./flashcard-timer";
 import { loadFlashcardTimer } from "../model/flashcard-timer";
 
+import {
+  createAnswerGuard,
+  getTestAnswer,
+  getTestOptionState,
+} from "../model/test-answer";
+
 import { Eye } from "lucide-react";
 import type {
   FsrsRating,
@@ -80,9 +86,7 @@ function LoadedStudySession({
 }: Omit<Props, "sessionId"> & { initialSession: Session }) {
   const [session, setSession] = useState(initialSession);
   const [flashcardTimerSeconds] = useState(() =>
-    initialSession.mode === "flashcards"
-      ? loadFlashcardTimer(initialSession.id)
-      : null,
+    loadFlashcardTimer(initialSession.id),
   );
   const configuredTimeLimit =
     typeof initialSession.configuration.timeLimitMinutes === "number"
@@ -105,6 +109,8 @@ function LoadedStudySession({
   );
   const [revealed, setRevealed] = useState(false);
   const [saving, setSaving] = useState(false);
+  const answerGuard = useRef(createAnswerGuard());
+  const [failedTimeoutId, setFailedTimeoutId] = useState<string | null>(null);
   const [timeExpired, setTimeExpired] = useState(
     () => initialDeadline !== null && initialDeadline <= Date.now(),
   );
@@ -299,10 +305,14 @@ function LoadedStudySession({
     session.mode === "flashcards" &&
     !hideFlashcardOptions &&
     item.options.length >= 2;
-  async function choose(optionId: string) {
-    if (revealed || saving) return;
-    const isCorrect = correct.id === optionId;
-    const result = isCorrect ? "correct" : "incorrect";
+  async function choose(optionId?: string, retry = false) {
+    if (saving || (revealed && !retry) || !answerGuard.current.claim(item.id))
+      return;
+    const { result, rating, selectedOptionId } = getTestAnswer(
+      item.options,
+      optionId,
+    );
+    setFailedTimeoutId(null);
     const duration = activeSeconds();
 
     setRevealed(true);
@@ -315,9 +325,9 @@ function LoadedStudySession({
               entry.id === item.id
                 ? {
                     ...entry,
-                    selectedOptionId: optionId,
+                    selectedOptionId,
                     result,
-                    rating: isCorrect ? 3 : 1,
+                    rating,
                     activeDurationSeconds: duration,
                   }
                 : entry,
@@ -327,14 +337,11 @@ function LoadedStudySession({
     );
 
     try {
-      await repository.answerItem(
-        item.id,
-        isCorrect ? 3 : 1,
-        optionId,
-        duration,
-      );
+      await repository.answerItem(item.id, rating, optionId, duration);
     } catch {
-      setRevealed(false);
+      answerGuard.current.release(item.id);
+      if (optionId === undefined) setFailedTimeoutId(item.id);
+      else setRevealed(false);
       setSession((current) =>
         current
           ? {
@@ -393,6 +400,7 @@ function LoadedStudySession({
             key={item.id}
             seconds={flashcardTimerSeconds}
             revealed={revealed}
+            onExpire={session.mode === "test" ? () => void choose() : undefined}
           />
         )}
         <section className="mt-8 rounded-2xl border p-8 text-center">
@@ -402,11 +410,16 @@ function LoadedStudySession({
           {session.mode === "test" ? (
             <div className="mt-8 space-y-2 text-left">
               {item.options.map((option, optionIndex) => {
-                const selected = item.selectedOptionId === option.id;
+                const optionState = getTestOptionState(
+                  option,
+                  item.selectedOptionId,
+                  revealed,
+                  item.result,
+                );
                 const state =
-                  revealed && option.isCorrect
+                  optionState === "correct"
                     ? "border-primary bg-primary/10"
-                    : revealed && selected
+                    : optionState === "incorrect"
                       ? "border-destructive bg-destructive/10"
                       : "";
                 return (
@@ -473,6 +486,16 @@ function LoadedStudySession({
             </div>
           )}
         </section>
+        {failedTimeoutId === item.id && (
+          <Button
+            className="mt-4 w-full"
+            variant="outline"
+            disabled={saving}
+            onClick={() => void choose(undefined, true)}
+          >
+            Ponów zapis błędnej odpowiedzi
+          </Button>
+        )}
         {revealed &&
           (session.mode === "flashcards" ? (
             <div className="mt-4 grid grid-cols-2 gap-3 sm:grid-cols-4">

@@ -811,42 +811,41 @@ function StudySetup({
             />
           </div>
         )}
-        {mode === "flashcards" && (
-          <div className="space-y-4 rounded-xl border p-4">
-            <div className="flex items-center justify-between gap-4">
-              <div>
-                <p className="font-medium">Timer na pytanie</p>
-                <p className="mt-1 text-sm text-muted-foreground">
-                  Spokojne przypomnienie o upływie czasu. Uczysz się dalej we
-                  własnym tempie.
-                </p>
-              </div>
-              <Switch
-                aria-label="Timer na pytanie"
-                checked={timerEnabled}
-                size="lg"
-                onCheckedChange={setTimerEnabled}
-              />
+        <div className="space-y-4 rounded-xl border p-4">
+          <div className="flex items-center justify-between gap-4">
+            <div>
+              <p className="font-medium">Timer na pytanie</p>
+              <p className="mt-1 text-sm text-muted-foreground">
+                {mode === "test"
+                  ? "Po upływie czasu pytanie zostanie oznaczone jako błędne."
+                  : "Spokojne przypomnienie o upływie czasu. Uczysz się dalej we własnym tempie."}
+              </p>
             </div>
-            {timerEnabled && (
-              <label className="block space-y-2">
-                <span className="font-medium">Czas na pytanie (sekundy)</span>
-                <Input
-                  type="number"
-                  step="any"
-                  value={timerSeconds}
-                  onChange={(event) => setTimerSeconds(event.target.value)}
-                  aria-invalid={validTimerSeconds === null}
-                />
-                {validTimerSeconds === null && (
-                  <span className="block text-sm text-muted-foreground">
-                    Podaj liczbę większą od 0.
-                  </span>
-                )}
-              </label>
-            )}
+            <Switch
+              aria-label="Timer na pytanie"
+              checked={timerEnabled}
+              size="lg"
+              onCheckedChange={setTimerEnabled}
+            />
           </div>
-        )}
+          {timerEnabled && (
+            <label className="block space-y-2">
+              <span className="font-medium">Czas na pytanie (sekundy)</span>
+              <Input
+                type="number"
+                step="any"
+                value={timerSeconds}
+                onChange={(event) => setTimerSeconds(event.target.value)}
+                aria-invalid={validTimerSeconds === null}
+              />
+              {validTimerSeconds === null && (
+                <span className="block text-sm text-muted-foreground">
+                  Podaj liczbę większą od 0.
+                </span>
+              )}
+            </label>
+          )}
+        </div>
         {scopeAvailability && (
           <p className="text-sm text-muted-foreground">
             Dostępnych pytań: {availableCount ?? 0}.
@@ -859,9 +858,7 @@ function StudySetup({
           <Button
             disabled={
               creating ||
-              (mode === "flashcards" &&
-                timerEnabled &&
-                validTimerSeconds === null) ||
+              (timerEnabled && validTimerSeconds === null) ||
               !scopeAvailability ||
               availableCount === 0 ||
               (scope === "chapter" && !chapterId) ||
@@ -881,11 +878,7 @@ function StudySetup({
                     mode === "flashcards" && hideFlashcardOptions,
                 })
                 .then((id) => {
-                  if (
-                    mode === "flashcards" &&
-                    timerEnabled &&
-                    validTimerSeconds !== null
-                  ) {
+                  if (timerEnabled && validTimerSeconds !== null) {
                     if (!saveFlashcardTimer(id, validTimerSeconds)) {
                       toast.add({
                         data: { type: "error" },
