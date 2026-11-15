@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { Outlet, useNavigate } from "react-router";
 import { LoadError } from "@/components/load-error";
+import { AppLoading } from "@/components/app-loading";
 import { toast } from "@/components/ui/toast";
 import { AccountMenu } from "@/features/auth";
 import { AppLayout } from "@/layout/app-layout";
@@ -27,7 +28,6 @@ import {
   type WorkspaceDialogsProps,
 } from "./workspace-dialogs";
 import { WorkspaceHeader } from "./workspace-header";
-import { WorkspaceLoadingSkeleton } from "./workspace-loading-skeleton";
 import { WorkspaceSidebar } from "./workspace-sidebar";
 import { usePwa } from "@/features/pwa";
 type Props = {
@@ -605,6 +605,10 @@ export function ModuleProvider({
         : null,
   };
 
+  // Shared module data belongs to application initialization. Mount the page
+  // only once it is ready, so its skeleton describes the actual destination.
+  if (notesStore.isLoading) return <AppLoading />;
+
   return (
     <ModuleContext.Provider value={contextValue}>
       <AppLayout
@@ -621,9 +625,7 @@ export function ModuleProvider({
         overlay={<WorkspaceDialogs {...dialogs} />}
         sidebar={<WorkspaceSidebar {...sidebar} />}
       >
-        {notesStore.isLoading ? (
-          <WorkspaceLoadingSkeleton />
-        ) : notesStore.loadFailed ? (
+        {notesStore.loadFailed ? (
           <LoadError
             message="Nie udało się pobrać notatek."
             onRetry={() => void notesStore.load()}

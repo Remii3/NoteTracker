@@ -229,14 +229,17 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
   ) {
     const offset = options.offset ?? 0;
     const limit = options.limit ?? 20;
-    const sessionsResult = await this.client
+    let sessionsQuery = this.client
       .from("study_sessions")
       .select("id,mode,status,configuration,started_at,completed_at", {
         count: "exact",
       })
       .eq("user_id", this.userId)
       .eq("module_id", this.moduleId)
-      .is("trash_id", null)
+      .is("trash_id", null);
+    if (options.status)
+      sessionsQuery = sessionsQuery.eq("status", options.status);
+    const sessionsResult = await sessionsQuery
       .order("started_at", { ascending: false })
       .range(offset, offset + limit - 1);
     throwIfPostgrestError(sessionsResult.error);

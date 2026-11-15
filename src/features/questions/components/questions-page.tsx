@@ -49,6 +49,9 @@ import { useCallback, useEffect, useRef, useState } from "react";
 
 import { AiQuestionGenerationDialog } from "./ai-question-generation-dialog";
 import { AppHeaderActions } from "@/layout/app-header-actions";
+import { UnfinishedSessions } from "./unfinished-sessions";
+import { Skeleton } from "@/components/ui/skeleton";
+import type { StudySessionSummary } from "../model/types";
 import { BulkAssignQuestionsDialog } from "./bulk-assign-questions-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -96,7 +99,34 @@ export function QuestionsPage({
 }: Props) {
   const [questions, setQuestions] = useState<Question[]>([]);
   const [total, setTotal] = useState(0);
-  const [page, setPage] = useState(1);
+  const [loading, setLoading] = useState(true);
+  const [initialQuestionsSettled, setInitialQuestionsSettled] = useState(false);
+  const [initialSessions, setInitialSessions] = useState<
+    { sessions: StudySessionSummary[]; total: number } | null | undefined
+  >(undefined);
+  const initialLoading =
+    !initialQuestionsSettled || initialSessions === undefined;
+  useEffect(() => {
+    let cancelled = false;
+    repository
+      .listSessions({ status: "in_progress", limit: 2 })
+      .then((result) => {
+        if (!cancelled) setInitialSessions(result);
+      })
+      .catch(() => {
+        if (!cancelled) setInitialSessions(null);
+      });
+    return () => {
+      cancelled = true;
+    };
+  }, [repository]);
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [hasMore, setHasMore] = useState(false);
+  const scrollRoot = useRef<HTMLElement | null>(null);
+  const loadMoreTarget = useRef<HTMLDivElement | null>(null);
+  const requestVersion = useRef(0);
+  const nextOffset = useRef(0);
+  const fetching = useRef(false);
   const [query, setQuery] = useState("");
   const [sort, setSort] = useState<QuestionSort>("newest");
   const [chapterFilter, setChapterFilter] = useState("");
@@ -111,38 +141,131 @@ export function QuestionsPage({
   const [generationOpen, setGenerationOpen] = useState(false);
   const [selectedIds, setSelectedIds] = useState<Set<string>>(new Set());
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
+  const [deleteIds, setDeleteIds] = useState<string[]>([]);
+  const [deleting, setDeleting] = useState(false);
+  const deletingRef = useRef(false);
+
+  async function deleteSelectedQuestions() {
+    if (deletingRef.current || !deleteIds.length) return;
+    deletingRef.current = true;
+    setDeleting(true);
+    const failed: string[] = [];
+    try {
+      // Keep requests bounded even when many loaded questions are selected.
+      for (const id of deleteIds) {
+        try {
+          await repository.remove(id);
+        } catch {
+          failed.push(id);
+        }
+      }
+      const removed = deleteIds.length - failed.length;
+      toast.add({
+        data: { type: failed.length ? "error" : "success" },
+        description: failed.length
+          ? `Przeniesiono do kosza: ${removed}. Nie udało się usunąć: ${failed.length}. Spróbuj ponownie.`
+          : `Przeniesiono do kosza pytania: ${removed}.`,
+      });
+      await load();
+      setSelectedIds(new Set(failed));
+      setDeleteIds(failed);
+    } finally {
+      deletingRef.current = false;
+      setDeleting(false);
+    }
+  }
   const [availability, setAvailability] = useState<{
     flashcardsCount: number;
     testQuestionsCount: number;
   } | null>(null);
-  const load = useCallback(async () => {
-    try {
-      const [result, nextAvailability] = await Promise.all([
-        repository.list({
-          query,
-          sort,
-          chapterId: topicFilter ? undefined : chapterFilter || undefined,
-          topicId: topicFilter || undefined,
-          offset: (page - 1) * PAGE_SIZE,
-          limit: PAGE_SIZE,
-        }),
-        repository.getAvailability(),
-      ]);
-      setQuestions(result.questions);
-      setTotal(result.total);
-      setAvailability(nextAvailability);
-    } catch {
-      toast.add({
-        data: { type: "error" },
-        description: "Nie udało się pobrać bazy pytań.",
-      });
-    }
-  }, [chapterFilter, page, query, repository, sort, topicFilter]);
+  const load = useCallback(
+    async (append = false) => {
+      if (append && fetching.current) return;
+      const version = ++requestVersion.current;
+      const offset = append ? nextOffset.current : 0;
+      fetching.current = true;
+      setLoading(true);
+      setLoadFailed(false);
+      if (!append) {
+        setQuestions([]);
+        setSelectedIds(new Set());
+        setHasMore(false);
+        nextOffset.current = 0;
+      }
+      try {
+        const [result, nextAvailability] = await Promise.all([
+          repository.list({
+            query,
+            sort,
+            chapterId: topicFilter ? undefined : chapterFilter || undefined,
+            topicId: topicFilter || undefined,
+            offset,
+            limit: PAGE_SIZE,
+          }),
+          repository.getAvailability(),
+        ]);
+        if (version !== requestVersion.current) return;
+        setQuestions((current) =>
+          append
+            ? [
+                ...new Map(
+                  [...current, ...result.questions].map((question) => [
+                    question.id,
+                    question,
+                  ]),
+                ).values(),
+              ]
+            : result.questions,
+        );
+        nextOffset.current = offset + result.questions.length;
+        setHasMore(
+          result.questions.length > 0 && nextOffset.current < result.total,
+        );
+        setTotal(result.total);
+        setAvailability(nextAvailability);
+      } catch {
+        if (version !== requestVersion.current) return;
+        setLoadFailed(true);
+        toast.add({
+          data: { type: "error" },
+          description: "Nie udało się pobrać bazy pytań.",
+        });
+      } finally {
+        if (version === requestVersion.current) {
+          fetching.current = false;
+          setLoading(false);
+          setInitialQuestionsSettled(true);
+        }
+      }
+    },
+    [chapterFilter, query, repository, sort, topicFilter],
+  );
   useEffect(() => {
     const timeout = window.setTimeout(() => void load(), 200);
-    return () => window.clearTimeout(timeout);
+    return () => {
+      window.clearTimeout(timeout);
+      requestVersion.current += 1;
+      fetching.current = true;
+    };
   }, [load]);
-  const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
+  useEffect(() => {
+    if (
+      initialLoading ||
+      loading ||
+      loadFailed ||
+      !hasMore ||
+      !loadMoreTarget.current
+    )
+      return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) void load(true);
+      },
+      { root: scrollRoot.current, rootMargin: "300px" },
+    );
+    observer.observe(loadMoreTarget.current);
+    return () => observer.disconnect();
+  }, [initialLoading, hasMore, loading, loadFailed, load]);
   const pageQuestionIds = questions.map((question) => question.id);
   const allPageQuestionsSelected =
     pageQuestionIds.length > 0 &&
@@ -167,7 +290,6 @@ export function QuestionsPage({
     setTopicFilter("");
     setFilterTopics([]);
     setFilterTopicsError(false);
-    setPage(1);
     if (!id) {
       setFilterTopicsLoading(false);
       return;
@@ -286,302 +408,374 @@ export function QuestionsPage({
           onSkip={() => onFinishOnboarding?.()}
         />
       )}
-      <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
+      <main
+        ref={scrollRoot}
+        className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12"
+      >
         <div className="mx-auto max-w-6xl">
           <div>
             <p className="mb-2 text-sm font-medium text-primary">
               {moduleName}
             </p>
             <h1 className="text-3xl font-semibold">Baza pytań</h1>
-            <p className="mt-2 text-muted-foreground">
-              {total} pytań przygotowanych do nauki.
-            </p>
-          </div>
-          {availability && availability.flashcardsCount === 0 && (
-            <p className="mt-3 text-sm text-muted-foreground">
-              Dodaj pierwsze pytanie, aby rozpocząć naukę z fiszkami.
-            </p>
-          )}
-          {availability &&
-            availability.flashcardsCount > 0 &&
-            availability.testQuestionsCount === 0 && (
-              <p className="mt-3 text-sm text-muted-foreground">
-                Aby rozpocząć test, dodaj do pytania przynajmniej drugą
-                odpowiedź.
+            {initialLoading ? (
+              <Skeleton className="mt-2 h-6 w-64" />
+            ) : (
+              <p className="mt-2 text-muted-foreground">
+                {total} pytań przygotowanych do nauki.
               </p>
             )}
-          <div className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_minmax(0,14rem)_minmax(0,12rem)]">
-            <div className="relative">
-              <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
-              <Input
-                value={query}
-                onChange={(event) => {
-                  setQuery(event.target.value);
-                  setPage(1);
-                }}
-                placeholder="Szukaj pytania"
-                className="pl-9"
-              />
-            </div>
-            <Combobox
-              items={chapterOptions}
-              value={selectedChapterOption}
-              onValueChange={selectChapter}
-              itemToStringLabel={(option) => option.label}
-              itemToStringValue={(option) => option.value}
-              isItemEqualToValue={(option, value) =>
-                option.value === value.value
-              }
-            >
-              <ComboboxInput
-                className="w-full"
-                placeholder="Wszystkie rozdziały"
-                showClear={Boolean(selectedChapterOption)}
-                aria-label="Filtruj według rozdziału"
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
-                <ComboboxList>
-                  <ComboboxCollection>
-                    {(option: FilterOption) => (
-                      <ComboboxItem key={option.value} value={option}>
-                        {option.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxCollection>
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            <Combobox
-              items={topicOptions}
-              value={selectedTopicOption}
-              onValueChange={(option) => {
-                setTopicFilter(option?.value ?? "");
-                setPage(1);
-              }}
-              itemToStringLabel={(option) => option.label}
-              itemToStringValue={(option) => option.value}
-              isItemEqualToValue={(option, value) =>
-                option.value === value.value
-              }
-            >
-              <ComboboxInput
-                className={`w-full ${
-                  !chapterFilter || filterTopicsLoading || filterTopicsError
-                    ? "cursor-not-allowed opacity-60"
-                    : ""
-                }`}
-                disabled={
-                  !chapterFilter || filterTopicsLoading || filterTopicsError
-                }
-                showClear={Boolean(selectedTopicOption)}
-                placeholder={
-                  !chapterFilter
-                    ? "Najpierw wybierz rozdział"
-                    : filterTopicsLoading
-                      ? "Ładowanie tematów…"
-                      : filterTopicsError
-                        ? "Nie udało się pobrać tematów"
-                        : "Wszystkie tematy"
-                }
-                aria-label="Filtruj według tematu"
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>Nie znaleziono tematu.</ComboboxEmpty>
-                <ComboboxList>
-                  <ComboboxCollection>
-                    {(option: FilterOption) => (
-                      <ComboboxItem key={option.value} value={option}>
-                        {option.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxCollection>
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            <Select
-              value={sort}
-              onValueChange={(value) => {
-                if (!value) return;
-                setSort(value as QuestionSort);
-                setPage(1);
-              }}
-            >
-              <SelectTrigger className="w-full" aria-label="Sortowanie pytań">
-                <ArrowUpDown />
-                <SelectValue>{SORT_LABELS[sort]}</SelectValue>
-              </SelectTrigger>
-              <SelectContent align="end">
-                {Object.entries(SORT_LABELS).map(([value, label]) => (
-                  <SelectItem key={value} value={value}>
-                    {label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
           </div>
-          <div className="mt-6 flex min-h-9 flex-wrap items-center justify-between gap-3">
-            <label className="flex cursor-pointer items-center gap-2 text-sm">
-              <Checkbox
-                checked={allPageQuestionsSelected}
-                disabled={!questions.length}
-                aria-label="Zaznacz wszystkie pytania na tej stronie"
-                onCheckedChange={(checked) =>
-                  setSelectedIds((current) => {
-                    const next = new Set(current);
-                    for (const id of pageQuestionIds) {
-                      if (checked) next.add(id);
-                      else next.delete(id);
+          {initialLoading ? (
+            <QuestionsPageSkeleton />
+          ) : (
+            <>
+              <UnfinishedSessions
+                initialData={initialSessions ?? null}
+                repository={repository}
+                chapters={chapters}
+                onOpenSession={onOpenSession}
+              />
+              {availability && availability.flashcardsCount === 0 && (
+                <p className="mt-3 text-sm text-muted-foreground">
+                  Dodaj pierwsze pytanie, aby rozpocząć naukę z fiszkami.
+                </p>
+              )}
+              {availability &&
+                availability.flashcardsCount > 0 &&
+                availability.testQuestionsCount === 0 && (
+                  <p className="mt-3 text-sm text-muted-foreground">
+                    Aby rozpocząć test, dodaj do pytania przynajmniej drugą
+                    odpowiedź.
+                  </p>
+                )}
+              <div className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-[minmax(0,1fr)_minmax(0,14rem)_minmax(0,14rem)_minmax(0,12rem)]">
+                <div className="relative">
+                  <Search className="absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
+                  <Input
+                    value={query}
+                    onChange={(event) => {
+                      setQuery(event.target.value);
+                    }}
+                    placeholder="Szukaj pytania"
+                    className="pl-9"
+                  />
+                </div>
+                <Combobox
+                  items={chapterOptions}
+                  value={selectedChapterOption}
+                  onValueChange={selectChapter}
+                  itemToStringLabel={(option) => option.label}
+                  itemToStringValue={(option) => option.value}
+                  isItemEqualToValue={(option, value) =>
+                    option.value === value.value
+                  }
+                >
+                  <ComboboxInput
+                    className="w-full"
+                    placeholder="Wszystkie rozdziały"
+                    showClear={Boolean(selectedChapterOption)}
+                    aria-label="Filtruj według rozdziału"
+                  />
+                  <ComboboxContent>
+                    <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
+                    <ComboboxList>
+                      <ComboboxCollection>
+                        {(option: FilterOption) => (
+                          <ComboboxItem key={option.value} value={option}>
+                            {option.label}
+                          </ComboboxItem>
+                        )}
+                      </ComboboxCollection>
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+                <Combobox
+                  items={topicOptions}
+                  value={selectedTopicOption}
+                  onValueChange={(option) => {
+                    setTopicFilter(option?.value ?? "");
+                  }}
+                  itemToStringLabel={(option) => option.label}
+                  itemToStringValue={(option) => option.value}
+                  isItemEqualToValue={(option, value) =>
+                    option.value === value.value
+                  }
+                >
+                  <ComboboxInput
+                    className={`w-full ${
+                      !chapterFilter || filterTopicsLoading || filterTopicsError
+                        ? "cursor-not-allowed opacity-60"
+                        : ""
+                    }`}
+                    disabled={
+                      !chapterFilter || filterTopicsLoading || filterTopicsError
                     }
-                    return next;
-                  })
-                }
-              />
-              Zaznacz stronę
-            </label>
-            {selectedIds.size > 0 && (
-              <div className="flex items-center gap-3">
-                <span className="text-sm text-muted-foreground">
-                  Zaznaczono: {selectedIds.size}
-                </span>
-                <Button
-                  size="sm"
-                  variant="outline"
-                  onClick={() => setBulkAssignOpen(true)}
+                    showClear={Boolean(selectedTopicOption)}
+                    placeholder={
+                      !chapterFilter
+                        ? "Najpierw wybierz rozdział"
+                        : filterTopicsLoading
+                          ? "Ładowanie tematów…"
+                          : filterTopicsError
+                            ? "Nie udało się pobrać tematów"
+                            : "Wszystkie tematy"
+                    }
+                    aria-label="Filtruj według tematu"
+                  />
+                  <ComboboxContent>
+                    <ComboboxEmpty>Nie znaleziono tematu.</ComboboxEmpty>
+                    <ComboboxList>
+                      <ComboboxCollection>
+                        {(option: FilterOption) => (
+                          <ComboboxItem key={option.value} value={option}>
+                            {option.label}
+                          </ComboboxItem>
+                        )}
+                      </ComboboxCollection>
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+                <Select
+                  value={sort}
+                  onValueChange={(value) => {
+                    if (!value) return;
+                    setSort(value as QuestionSort);
+                  }}
                 >
-                  <FolderInput />
-                  Przypisz
-                </Button>
+                  <SelectTrigger
+                    className="w-full"
+                    aria-label="Sortowanie pytań"
+                  >
+                    <ArrowUpDown />
+                    <SelectValue>{SORT_LABELS[sort]}</SelectValue>
+                  </SelectTrigger>
+                  <SelectContent align="end">
+                    {Object.entries(SORT_LABELS).map(([value, label]) => (
+                      <SelectItem key={value} value={value}>
+                        {label}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
               </div>
-            )}
-          </div>
-          <div className="mt-6 space-y-3">
-            {questions.map((question) => {
-              const chapter = chapters.find(
-                (item) => item.id === question.chapterId,
-              );
-              return (
-                <article
-                  key={question.id}
-                  className={`rounded-xl border p-5 ${
-                    selectedIds.has(question.id)
-                      ? "border-primary/50 bg-primary/5"
-                      : ""
-                  }`}
-                >
-                  <div className="flex gap-4">
-                    <Checkbox
-                      className="mt-1"
-                      checked={selectedIds.has(question.id)}
-                      aria-label={`Zaznacz pytanie: ${question.content}`}
-                      onCheckedChange={(checked) =>
-                        setSelectedIds((current) => {
-                          const next = new Set(current);
-                          if (checked) next.add(question.id);
-                          else next.delete(question.id);
-                          return next;
-                        })
-                      }
-                    />
-                    <div className="min-w-0 flex-1">
-                      <p className="font-semibold">{question.content}</p>
-                      <ol className="mt-3 space-y-1 text-sm">
-                        {question.options.map((option, index) => (
-                          <li
-                            key={option.id ?? index}
-                            className={
-                              option.isCorrect
-                                ? "text-primary"
-                                : "text-muted-foreground"
-                            }
-                          >
-                            {String.fromCharCode(65 + index)}. {option.content}
-                            {option.isCorrect ? " ✓" : ""}
-                          </li>
-                        ))}
-                      </ol>
-                      {question.explanation && (
-                        <p className="mt-3 text-sm text-muted-foreground">
-                          {question.explanation}
-                        </p>
-                      )}
-                      <div className="mt-3 flex gap-2 text-xs">
-                        <span className="rounded-full bg-muted px-2 py-1">
-                          {question.options.length >= 2
-                            ? "Fiszki i test"
-                            : "Tylko fiszki"}
-                        </span>
-                        <span className="rounded-full bg-muted px-2 py-1">
-                          {chapter || question.chapterTitle
-                            ? `${chapter?.title ?? question.chapterTitle}${question.topicTitle ? ` · ${question.topicTitle}` : ""}`
-                            : "Nieprzypisane"}
-                        </span>
-                      </div>
-                    </div>
-                    <div className="flex">
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() => setEditing(question)}
-                      >
-                        <Pencil />
-                      </Button>
-                      <Button
-                        variant="ghost"
-                        size="icon-sm"
-                        onClick={() =>
-                          void repository
-                            .remove(question.id)
-                            .then(() => {
-                              setSelectedIds((current) => {
-                                const next = new Set(current);
-                                next.delete(question.id);
-                                return next;
-                              });
-                              return load();
-                            })
-                            .catch(() =>
-                              toast.add({
-                                data: { type: "error" },
-                                description: "Nie udało się usunąć pytania.",
-                              }),
-                            )
+              <div className="mt-6 flex min-h-9 flex-wrap items-center justify-between gap-3">
+                <label className="flex cursor-pointer items-center gap-2 text-sm">
+                  <Checkbox
+                    checked={allPageQuestionsSelected}
+                    disabled={!questions.length}
+                    aria-label="Zaznacz wszystkie załadowane pytania"
+                    onCheckedChange={(checked) =>
+                      setSelectedIds((current) => {
+                        const next = new Set(current);
+                        for (const id of pageQuestionIds) {
+                          if (checked) next.add(id);
+                          else next.delete(id);
                         }
-                      >
-                        <Trash2 />
-                      </Button>
-                    </div>
+                        return next;
+                      })
+                    }
+                  />
+                  Zaznacz załadowane pytania
+                </label>
+                {selectedIds.size > 0 && (
+                  <div className="flex items-center gap-3">
+                    <span className="text-sm text-muted-foreground">
+                      Zaznaczono: {selectedIds.size}
+                    </span>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => setBulkAssignOpen(true)}
+                    >
+                      <FolderInput />
+                      Przypisz
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="destructive"
+                      disabled={deleting}
+                      onClick={() => setDeleteIds([...selectedIds])}
+                    >
+                      <Trash2 />
+                      Usuń zaznaczone
+                    </Button>
                   </div>
-                </article>
-              );
-            })}
-            {!questions.length && (
-              <div className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
-                Brak pytań.
+                )}
               </div>
-            )}
-          </div>
-          {pages > 1 && (
-            <div className="mt-6 flex items-center justify-center gap-3">
-              <Button
-                variant="outline"
-                disabled={page === 1}
-                onClick={() => setPage((value) => value - 1)}
+              {loading && !questions.length ? (
+                <QuestionCardsSkeleton />
+              ) : (
+                <div className="mt-6 grid xl:grid-cols-3 grid-cols-1 lg:grid-cols-2 gap-4">
+                  {questions.map((question) => {
+                    const chapter = chapters.find(
+                      (item) => item.id === question.chapterId,
+                    );
+                    return (
+                      <article
+                        key={question.id}
+                        className={`rounded-xl border p-5 ${
+                          selectedIds.has(question.id)
+                            ? "border-primary/50 bg-primary/5"
+                            : ""
+                        }`}
+                      >
+                        <div className="flex flex-col">
+                          <div className="flex justify-between">
+                            <Checkbox
+                              className="mt-1"
+                              checked={selectedIds.has(question.id)}
+                              aria-label={`Zaznacz pytanie: ${question.content}`}
+                              onCheckedChange={(checked) =>
+                                setSelectedIds((current) => {
+                                  const next = new Set(current);
+                                  if (checked) next.add(question.id);
+                                  else next.delete(question.id);
+                                  return next;
+                                })
+                              }
+                            />
+
+                            <div className="flex">
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() => setEditing(question)}
+                              >
+                                <Pencil />
+                              </Button>
+                              <Button
+                                variant="ghost"
+                                size="icon-sm"
+                                onClick={() =>
+                                  void repository
+                                    .remove(question.id)
+                                    .then(() => {
+                                      setSelectedIds((current) => {
+                                        const next = new Set(current);
+                                        next.delete(question.id);
+                                        return next;
+                                      });
+                                      return load();
+                                    })
+                                    .catch(() =>
+                                      toast.add({
+                                        data: { type: "error" },
+                                        description:
+                                          "Nie udało się usunąć pytania.",
+                                      }),
+                                    )
+                                }
+                              >
+                                <Trash2 />
+                              </Button>
+                            </div>
+                          </div>
+                          <div className="min-w-0 flex-1">
+                            <p className="font-semibold">{question.content}</p>
+                            <ol className="mt-3 space-y-1 text-sm">
+                              {question.options.map((option, index) => (
+                                <li
+                                  key={option.id ?? index}
+                                  className={
+                                    option.isCorrect
+                                      ? "text-primary"
+                                      : "text-muted-foreground"
+                                  }
+                                >
+                                  {String.fromCharCode(65 + index)}.{" "}
+                                  {option.content}
+                                  {option.isCorrect ? " ✓" : ""}
+                                </li>
+                              ))}
+                            </ol>
+                            {question.explanation && (
+                              <p className="mt-3 text-sm text-muted-foreground">
+                                {question.explanation}
+                              </p>
+                            )}
+                            <div className="mt-3 flex gap-2 text-xs">
+                              <span className="rounded-full bg-muted px-2 py-1">
+                                {question.options.length >= 2
+                                  ? "Fiszki i test"
+                                  : "Tylko fiszki"}
+                              </span>
+                              <span className="rounded-full bg-muted px-2 py-1">
+                                {chapter || question.chapterTitle
+                                  ? `${chapter?.title ?? question.chapterTitle}${question.topicTitle ? ` · ${question.topicTitle}` : ""}`
+                                  : "Nieprzypisane"}
+                              </span>
+                            </div>
+                          </div>
+                        </div>
+                      </article>
+                    );
+                  })}
+                  {!questions.length && !loading && !loadFailed && (
+                    <div className="rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
+                      Brak pytań.
+                    </div>
+                  )}
+                </div>
+              )}
+              {loading && questions.length > 0 && (
+                <QuestionCardsSkeleton count={3} />
+              )}
+              <div
+                ref={loadMoreTarget}
+                className="mt-6 flex min-h-10 flex-col items-center gap-3 text-sm text-muted-foreground"
               >
-                Poprzednia
-              </Button>
-              <span className="text-sm text-muted-foreground">
-                {page} / {pages}
-              </span>
-              <Button
-                variant="outline"
-                disabled={page === pages}
-                onClick={() => setPage((value) => value + 1)}
-              >
-                Następna
-              </Button>
-            </div>
+                {loadFailed && (
+                  <>
+                    <p role="alert">Nie udało się pobrać pytań.</p>
+                    <Button
+                      variant="outline"
+                      onClick={() => void load(questions.length > 0)}
+                    >
+                      Spróbuj ponownie
+                    </Button>
+                  </>
+                )}
+                {questions.length > 0 && (
+                  <p>
+                    Wyświetlono {questions.length} z {total} pytań
+                  </p>
+                )}
+              </div>
+            </>
           )}
+          <Dialog
+            open={deleteIds.length > 0}
+            onOpenChange={(open) => {
+              if (!open && !deletingRef.current) setDeleteIds([]);
+            }}
+          >
+            <DialogContent showCloseButton={!deleting}>
+              <DialogHeader>
+                <DialogTitle>Usunąć zaznaczone pytania?</DialogTitle>
+                <DialogDescription>
+                  Wybrane pytania ({deleteIds.length}) zostaną przeniesione do
+                  kosza. Możesz je później przywrócić.
+                </DialogDescription>
+              </DialogHeader>
+              <DialogFooter>
+                <Button
+                  variant="outline"
+                  disabled={deleting}
+                  onClick={() => setDeleteIds([])}
+                >
+                  Anuluj
+                </Button>
+                <Button
+                  variant="destructive"
+                  disabled={deleting}
+                  onClick={() => void deleteSelectedQuestions()}
+                >
+                  {deleting ? "Usuwanie…" : "Przenieś do kosza"}
+                </Button>
+              </DialogFooter>
+            </DialogContent>
+          </Dialog>
           {editing !== undefined && (
             <QuestionDialog
               question={editing}
@@ -660,6 +854,52 @@ export function QuestionsPage({
         </div>
       </main>
     </>
+  );
+}
+
+function QuestionCardsSkeleton({ count = 6 }: { count?: number }) {
+  return (
+    <div
+      role="status"
+      aria-label="Ładowanie pytań"
+      className="mt-6 grid grid-cols-1 gap-4 lg:grid-cols-2 xl:grid-cols-3"
+    >
+      {Array.from({ length: count }, (_, index) => (
+        <div
+          key={index}
+          aria-hidden="true"
+          className="space-y-4 rounded-xl border p-5"
+        >
+          <Skeleton className="h-5 w-3/4" />
+          <Skeleton className="h-5 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-5 w-1/2" />
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function QuestionsPageSkeleton() {
+  return (
+    <div role="status" aria-label="Ładowanie bazy pytań" aria-busy="true">
+      <div aria-hidden="true" className="mt-6 space-y-4 rounded-xl border p-4">
+        <Skeleton className="h-5 w-40" />
+        <Skeleton className="h-12 w-full" />
+        <Skeleton className="h-12 w-full" />
+      </div>
+      <div
+        aria-hidden="true"
+        className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-4"
+      >
+        {Array.from({ length: 4 }, (_, index) => (
+          <Skeleton key={index} className="h-10 w-full" />
+        ))}
+      </div>
+      <Skeleton className="mt-6 h-9 w-56" />
+      <QuestionCardsSkeleton />
+    </div>
   );
 }
 

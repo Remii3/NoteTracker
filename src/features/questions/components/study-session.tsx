@@ -7,7 +7,7 @@ import {
   getTestOptionState,
 } from "../model/test-answer";
 
-import { Eye } from "lucide-react";
+import { ArrowLeft, Eye } from "lucide-react";
 import type {
   FsrsRating,
   StudyResult,
@@ -16,6 +16,7 @@ import type {
 import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { AppHeaderActions } from "@/layout/app-header-actions";
 import { LoadError } from "@/components/load-error";
 import { Progress } from "@/components/ui/progress";
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -381,6 +382,18 @@ function LoadedStudySession({
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto p-5 sm:p-8">
+      <AppHeaderActions>
+        <Button
+          type="button"
+          size="sm"
+          variant="outline"
+          aria-label={onCloseLabel}
+          onClick={onClose}
+        >
+          <ArrowLeft />
+          <span className="hidden sm:inline">Wyjdź</span>
+        </Button>
+      </AppHeaderActions>
       <div className="mx-auto max-w-3xl">
         <div className="mb-4 flex justify-between text-sm text-muted-foreground">
           <span>

@@ -66,6 +66,7 @@ export interface QuestionsRepository {
     hideFlashcardOptions: boolean;
   }): Promise<string>;
   listSessions(options?: {
+    status?: StudySession["status"];
     offset?: number;
     limit?: number;
   }): Promise<{ sessions: StudySessionSummary[]; total: number }>;
