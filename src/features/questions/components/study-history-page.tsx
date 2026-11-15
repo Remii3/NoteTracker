@@ -394,6 +394,7 @@ function StatusBadge({ status }: { status: StudySessionSummary["status"] }) {
 
 function scopeLabel(configuration: Record<string, unknown>) {
   const scope = configuration.scope;
+  if (scope === "selected") return "zaznaczone pytania";
   if (scope === "chapter") return "wybrany rozdział";
   if (scope === "topic") return "wybrany temat";
   if (scope === "random_chapters") return "losowe rozdziały";

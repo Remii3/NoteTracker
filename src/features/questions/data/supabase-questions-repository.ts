@@ -46,8 +46,25 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
       chapterId?: string;
       topicId?: string;
       onlyUnassigned?: boolean;
+      ratings?: number[];
+      questionIds?: string[];
     } = {},
   ) {
+    if (filters.ratings?.length || filters.questionIds) {
+      const { data, error } = await this.client.rpc(
+        "filtered_flashcard_count",
+        {
+          target_module_id: this.moduleId,
+          selected_chapter_id: filters.chapterId ?? null,
+          selected_topic_id: filters.topicId ?? null,
+          only_unassigned: filters.onlyUnassigned ?? false,
+          selected_ratings: filters.ratings ?? [],
+          selected_question_ids: filters.questionIds ?? null,
+        },
+      );
+      throwIfPostgrestError(error);
+      return { flashcardsCount: data ?? 0, testQuestionsCount: 0 };
+    }
     const { data, error } = await this.client.rpc(
       "get_question_bank_availability",
       {
@@ -69,7 +86,7 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
     const limit = filters.limit ?? 20;
     const sort = filters.sort ?? "newest";
     let query = this.client
-      .from("questions")
+      .from("question_bank_with_rating")
       .select(
         "id,chapter_id,topic_id,content,explanation,chapters(title),topics(title),question_options(id,content,is_correct,position)",
         { count: "exact" },
@@ -77,6 +94,8 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
       .eq("user_id", this.userId)
       .eq("module_id", this.moduleId)
       .is("trash_id", null);
+    if (filters.ratings?.length)
+      query = query.in("last_flashcard_rating", filters.ratings);
     if (filters.topicId) query = query.eq("topic_id", filters.topicId);
     else if (filters.chapterId)
       query = query.eq("chapter_id", filters.chapterId);
@@ -98,7 +117,10 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
         .order("id", { ascending: false });
     }
     query = query.range(offset, offset + limit - 1);
-    const { data, error, count } = await query;
+    const { data, error, count } = await query.overrideTypes<
+      Array<Parameters<typeof this.mapQuestion>[0]>,
+      { merge: false }
+    >();
     throwIfPostgrestError(error);
     return {
       questions: (data ?? []).map((row) => this.mapQuestion(row)),
@@ -209,16 +231,27 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
   async createSession(
     input: Parameters<QuestionsRepository["createSession"]>[0],
   ) {
-    const { data, error } = await this.client.rpc("create_study_session", {
-      target_module_id: this.moduleId,
-      study_mode: input.mode,
-      scope_mode: input.scope,
-      selected_chapter_id: input.chapterId ?? null,
-      selected_topic_id: input.topicId ?? null,
-      random_chapter_count: input.randomChapterCount,
-      requested_question_count: input.questionCount,
-      hide_flashcard_options: input.hideFlashcardOptions,
-    });
+    const { data, error } = await this.client.rpc(
+      input.mode === "flashcards"
+        ? "create_filtered_flashcard_session"
+        : "create_study_session",
+      {
+        target_module_id: this.moduleId,
+        study_mode: input.mode,
+        scope_mode: input.scope,
+        selected_chapter_id: input.chapterId ?? null,
+        selected_topic_id: input.topicId ?? null,
+        random_chapter_count: input.randomChapterCount,
+        requested_question_count: input.questionCount,
+        hide_flashcard_options: input.hideFlashcardOptions,
+        ...(input.mode === "flashcards"
+          ? {
+              selected_ratings: input.ratings ?? [],
+              selected_question_ids: input.questionIds ?? null,
+            }
+          : {}),
+      },
+    );
     throwIfPostgrestError(error);
     if (!data) throw new Error("Nie udało się utworzyć sesji.");
     return data;

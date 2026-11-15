@@ -105,15 +105,17 @@ export function UnfinishedSessions({
             .flatMap((entry) => entry.topics)
             .find((entry) => entry.id === config.topicId);
           const scope =
-            config.scope === "chapter"
-              ? (chapter?.title ?? "Wybrany rozdział")
-              : config.scope === "topic"
-                ? (topic?.title ?? "Wybrany temat")
-                : config.scope === "random_chapters"
-                  ? "Losowe rozdziały"
-                  : config.scope === "unassigned"
-                    ? "Nieprzypisane pytania"
-                    : "Cały moduł";
+            config.scope === "selected"
+              ? "Zaznaczone pytania"
+              : config.scope === "chapter"
+                ? (chapter?.title ?? "Wybrany rozdział")
+                : config.scope === "topic"
+                  ? (topic?.title ?? "Wybrany temat")
+                  : config.scope === "random_chapters"
+                    ? "Losowe rozdziały"
+                    : config.scope === "unassigned"
+                      ? "Nieprzypisane pytania"
+                      : "Cały moduł";
           return (
             <li
               key={session.id}

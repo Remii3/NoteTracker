@@ -128,6 +128,10 @@ export function QuestionsPage({
   const nextOffset = useRef(0);
   const fetching = useRef(false);
   const [query, setQuery] = useState("");
+  const [ratings, setRatings] = useState<number[]>([]);
+  const [selectedFlashcardIds, setSelectedFlashcardIds] = useState<
+    string[] | undefined
+  >();
   const [sort, setSort] = useState<QuestionSort>("newest");
   const [chapterFilter, setChapterFilter] = useState("");
   const [topicFilter, setTopicFilter] = useState("");
@@ -187,6 +191,7 @@ export function QuestionsPage({
       setLoading(true);
       setLoadFailed(false);
       if (!append) {
+        scrollRoot.current?.scrollTo({ top: 0 });
         setQuestions([]);
         setSelectedIds(new Set());
         setHasMore(false);
@@ -196,6 +201,7 @@ export function QuestionsPage({
         const [result, nextAvailability] = await Promise.all([
           repository.list({
             query,
+            ratings,
             sort,
             chapterId: topicFilter ? undefined : chapterFilter || undefined,
             topicId: topicFilter || undefined,
@@ -238,7 +244,7 @@ export function QuestionsPage({
         }
       }
     },
-    [chapterFilter, query, repository, sort, topicFilter],
+    [chapterFilter, query, ratings, repository, sort, topicFilter],
   );
   useEffect(() => {
     const timeout = window.setTimeout(() => void load(), 200);
@@ -559,6 +565,9 @@ export function QuestionsPage({
                   </SelectContent>
                 </Select>
               </div>
+              <div className="mt-4">
+                <RatingFilter value={ratings} onChange={setRatings} />
+              </div>
               <div className="mt-6 flex min-h-9 flex-wrap items-center justify-between gap-3">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
                   <Checkbox
@@ -590,6 +599,17 @@ export function QuestionsPage({
                     >
                       <FolderInput />
                       Przypisz
+                    </Button>
+                    <Button
+                      size="sm"
+                      variant="outline"
+                      onClick={() => {
+                        setSelectedFlashcardIds([...selectedIds]);
+                        setStudyMode("flashcards");
+                      }}
+                    >
+                      <Layers3 />
+                      Fiszki z zaznaczonych
                     </Button>
                     <Button
                       size="sm"
@@ -805,11 +825,15 @@ export function QuestionsPage({
           )}
           {studyMode && (
             <StudySetup
+              questionIds={selectedFlashcardIds}
               mode={studyMode}
               chapters={chapters}
               repository={repository}
               loadTopics={loadTopics}
-              onClose={() => setStudyMode(null)}
+              onClose={() => {
+                setStudyMode(null);
+                setSelectedFlashcardIds(undefined);
+              }}
               onOpenSession={onOpenSession}
             />
           )}
@@ -903,7 +927,51 @@ function QuestionsPageSkeleton() {
   );
 }
 
+function RatingFilter({
+  value,
+  onChange,
+}: {
+  value: number[];
+  onChange: (value: number[]) => void;
+}) {
+  return (
+    <fieldset className="rounded-xl border p-3">
+      <legend className="px-1 text-sm font-medium">
+        Ostatnia ocena fiszkowa
+      </legend>
+      <div className="flex flex-wrap gap-x-4 gap-y-2">
+        {[
+          [1, "Nie pamiętam"],
+          [2, "Trudne"],
+          [3, "Pamiętam"],
+          [4, "Łatwe"],
+          [0, "Jeszcze nie ocenione"],
+        ].map(([rating, label]) => (
+          <label key={rating} className="flex items-center gap-2 text-sm">
+            <Checkbox
+              checked={value.includes(Number(rating))}
+              onCheckedChange={(checked) =>
+                onChange(
+                  checked
+                    ? [...value, Number(rating)]
+                    : value.filter((entry) => entry !== Number(rating)),
+                )
+              }
+            />
+            {label}
+          </label>
+        ))}
+      </div>
+      <p className="mt-2 text-xs text-muted-foreground">
+        Brak zaznaczenia oznacza wszystkie oceny. Uwzględniamy wyłącznie
+        odpowiedzi z fiszek.
+      </p>
+    </fieldset>
+  );
+}
+
 function StudySetup({
+  questionIds,
   mode,
   chapters,
   repository,
@@ -911,6 +979,7 @@ function StudySetup({
   onClose,
   onOpenSession,
 }: {
+  questionIds?: string[];
   mode: StudyMode;
   chapters: Chapter[];
   repository: QuestionsRepository;
@@ -922,7 +991,9 @@ function StudySetup({
   const [chapterId, setChapterId] = useState("");
   const [topicId, setTopicId] = useState("");
   const [topics, setTopics] = useState<Topic[]>([]);
-  const [count, setCount] = useState("20");
+  const [count, setCount] = useState(questionIds ? "all" : "20");
+  const [ratings, setRatings] = useState<number[]>([]);
+  const [availabilityError, setAvailabilityError] = useState(false);
   const [hideFlashcardOptions, setHideFlashcardOptions] = useState(false);
   const [timerEnabled, setTimerEnabled] = useState(false);
   const [timerSeconds, setTimerSeconds] = useState("30");
@@ -941,14 +1012,22 @@ function StudySetup({
         chapterId: scope === "chapter" ? chapterId : undefined,
         topicId: scope === "topic" ? topicId : undefined,
         onlyUnassigned: scope === "unassigned",
+        ratings: mode === "flashcards" ? ratings : undefined,
+        questionIds,
       })
       .then((result) => {
-        if (!cancelled) setScopeAvailability(result);
+        if (!cancelled) {
+          setScopeAvailability(result);
+          setAvailabilityError(false);
+        }
+      })
+      .catch(() => {
+        if (!cancelled) setAvailabilityError(true);
       });
     return () => {
       cancelled = true;
     };
-  }, [chapterId, repository, scope, topicId]);
+  }, [chapterId, repository, scope, topicId, ratings, mode, questionIds]);
   const availableCount =
     mode === "test"
       ? scopeAvailability?.testQuestionsCount
@@ -962,23 +1041,37 @@ function StudySetup({
           </DialogTitle>
           <DialogDescription>Wybierz zakres pytań do sesji.</DialogDescription>
         </DialogHeader>
-        <label className="space-y-2">
-          <span className="font-medium">Zakres</span>
-          <select
-            className="h-9 w-full rounded-md border bg-background px-3"
-            value={scope}
-            onChange={(event) => {
+        {questionIds ? (
+          <p>Zaznaczone pytania: {questionIds.length}</p>
+        ) : (
+          <label className="space-y-2">
+            <span className="font-medium">Zakres</span>
+            <select
+              className="h-9 w-full rounded-md border bg-background px-3"
+              value={scope}
+              onChange={(event) => {
+                setScopeAvailability(null);
+                setScope(event.target.value as StudyScope);
+              }}
+            >
+              <option value="all">Wszystkie rozdziały</option>
+              <option value="chapter">Wybrany rozdział</option>
+              <option value="topic">Wybrany temat</option>
+              <option value="random_chapters">Losowe rozdziały</option>
+              <option value="unassigned">Nieprzypisane</option>
+            </select>
+          </label>
+        )}
+        {mode === "flashcards" && !questionIds && (
+          <RatingFilter
+            value={ratings}
+            onChange={(value) => {
               setScopeAvailability(null);
-              setScope(event.target.value as StudyScope);
+              setAvailabilityError(false);
+              setRatings(value);
             }}
-          >
-            <option value="all">Wszystkie rozdziały</option>
-            <option value="chapter">Wybrany rozdział</option>
-            <option value="topic">Wybrany temat</option>
-            <option value="random_chapters">Losowe rozdziały</option>
-            <option value="unassigned">Nieprzypisane</option>
-          </select>
-        </label>
+          />
+        )}
         {(scope === "chapter" || scope === "topic") && (
           <label className="space-y-2">
             <span className="font-medium">Rozdział</span>
@@ -1032,6 +1125,7 @@ function StudySetup({
             <option>10</option>
             <option>20</option>
             <option>50</option>
+            <option>100</option>
             <option value="all">Wszystkie</option>
           </select>
         </label>
@@ -1089,6 +1183,22 @@ function StudySetup({
         {scopeAvailability && (
           <p className="text-sm text-muted-foreground">
             Dostępnych pytań: {availableCount ?? 0}.
+            {scope !== "random_chapters" && (
+              <>
+                {" "}
+                Sesja obejmie{" "}
+                {count === "all"
+                  ? (availableCount ?? 0)
+                  : Math.min(Number(count), availableCount ?? 0)}{" "}
+                pytań.
+              </>
+            )}
+          </p>
+        )}
+        {availabilityError && (
+          <p role="alert">
+            Nie udało się sprawdzić dostępnych pytań. Otwórz konfigurację
+            ponownie.
           </p>
         )}
         <DialogFooter>
@@ -1098,6 +1208,7 @@ function StudySetup({
           <Button
             disabled={
               creating ||
+              availabilityError ||
               (timerEnabled && validTimerSeconds === null) ||
               !scopeAvailability ||
               availableCount === 0 ||
@@ -1109,6 +1220,8 @@ function StudySetup({
               void repository
                 .createSession({
                   mode,
+                  ratings: mode === "flashcards" ? ratings : undefined,
+                  questionIds,
                   scope,
                   chapterId: chapterId || undefined,
                   topicId: topicId || undefined,

@@ -566,8 +566,41 @@ export type Database = {
         Relationships: [];
       };
     };
-    Views: Record<never, never>;
+    Views: {
+      question_bank_with_rating: {
+        Row: Database["public"]["Tables"]["questions"]["Row"] & {
+          last_flashcard_rating: number;
+        };
+        Relationships: Database["public"]["Tables"]["questions"]["Relationships"];
+      };
+    };
     Functions: {
+      filtered_flashcard_count: {
+        Args: {
+          target_module_id: string;
+          selected_chapter_id?: string | null;
+          selected_topic_id?: string | null;
+          only_unassigned?: boolean;
+          selected_ratings?: number[];
+          selected_question_ids?: string[] | null;
+        };
+        Returns: number;
+      };
+      create_filtered_flashcard_session: {
+        Args: {
+          target_module_id: string;
+          study_mode: string;
+          scope_mode: string;
+          selected_chapter_id?: string | null;
+          selected_topic_id?: string | null;
+          random_chapter_count?: number;
+          requested_question_count?: number | null;
+          hide_flashcard_options?: boolean;
+          selected_ratings?: number[];
+          selected_question_ids?: string[] | null;
+        };
+        Returns: string;
+      };
       bulk_assign_questions: {
         Args: {
           target_module_id: string;

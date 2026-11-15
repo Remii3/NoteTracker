@@ -16,6 +16,8 @@ export interface QuestionsRepository {
     chapterId?: string;
     topicId?: string;
     onlyUnassigned?: boolean;
+    ratings?: number[];
+    questionIds?: string[];
   }): Promise<{
     flashcardsCount: number;
     testQuestionsCount: number;
@@ -25,6 +27,7 @@ export interface QuestionsRepository {
     chapterId?: string;
     query?: string;
     sort?: QuestionSort;
+    ratings?: number[];
     offset?: number;
     limit?: number;
   }): Promise<{ questions: Question[]; total: number }>;
@@ -64,6 +67,8 @@ export interface QuestionsRepository {
     randomChapterCount: number;
     questionCount: number | null;
     hideFlashcardOptions: boolean;
+    ratings?: number[];
+    questionIds?: string[];
   }): Promise<string>;
   listSessions(options?: {
     status?: StudySession["status"];
