@@ -8,6 +8,7 @@ import {
   ChevronDown,
   Clock3,
   GraduationCap,
+  Flame,
   Play,
   RotateCcw,
   Sparkles,
@@ -147,6 +148,21 @@ export function TodayDashboardPage(props: Props) {
             <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
               {greeting()}, {firstName(props.userName) ?? "czas na naukę"}
             </h1>
+            <div
+              className="mt-3 flex flex-wrap items-center gap-x-3 gap-y-1"
+              aria-label="Combo nauki"
+            >
+              <span className="inline-flex items-center gap-1.5 font-semibold text-primary">
+                <Flame className="size-5" aria-hidden="true" />
+                Combo: {data.combo.days}{" "}
+                {data.combo.days === 1 ? "dzień" : "dni"}
+              </span>
+              <span className="text-sm text-muted-foreground">
+                {data.combo.todayCompleted
+                  ? "Dzisiaj zaliczone"
+                  : "Zalicz temat, odpowiedz na fiszkę lub pytanie w teście"}
+              </span>
+            </div>
             <p className="mt-2 text-muted-foreground">
               Najważniejsze rzeczy na dziś — bez przekopywania się przez
               statystyki.

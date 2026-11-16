@@ -19,6 +19,7 @@ function createRepository(fetchMock: typeof globalThis.fetch) {
 it("loads the Today dashboard in the user's timezone", async () => {
   const dashboard = {
     date: "2026-09-17",
+    combo: { days: 3, todayCompleted: true },
     dueQuestionCount: 0,
     dueQuestions: [],
     recommendedTopics: [],

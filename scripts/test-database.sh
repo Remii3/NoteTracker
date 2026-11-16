@@ -15,7 +15,7 @@ docker run --rm -d --name "$test_container" \
   -e POSTGRES_PASSWORD=local-test-only "${NOTETRACKER_TEST_POSTGRES_IMAGE:-postgres:17}" >/dev/null
 ready=false
 for attempt in {1..30}; do
-  if docker exec "$test_container" pg_isready -U postgres >/dev/null 2>&1; then
+  if docker exec "$test_container" pg_isready -h 127.0.0.1 -U postgres >/dev/null 2>&1; then
     ready=true
     break
   fi
@@ -39,4 +39,5 @@ for migration in supabase/migrations/*.sql; do
   run_sql "$migration"
 done
 run_sql supabase/tests/rls.sql
+run_sql supabase/tests/today-combo.sql
 printf 'Database bootstrap and RLS tests passed.\n'

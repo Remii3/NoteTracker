@@ -27,6 +27,7 @@ export type TodayTopic = {
 
 export type TodayDashboard = {
   date: string;
+  combo: { days: number; todayCompleted: boolean };
   dueQuestionCount: number;
   dueQuestions: TodayQuestion[];
   recommendedTopics: TodayTopic[];

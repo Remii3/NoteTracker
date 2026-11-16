@@ -1,3 +1,7 @@
+import {
+  formatSessionTime,
+  useSessionStopwatch,
+} from "../hooks/use-session-stopwatch";
 import { FlashcardTimer } from "./flashcard-timer";
 import { loadFlashcardTimer } from "../model/flashcard-timer";
 
@@ -121,8 +125,14 @@ function LoadedStudySession({
       ? null
       : Math.max(0, Math.ceil((initialDeadline - Date.now()) / 1_000)),
   );
-  const timer = useRef({ itemId: "", elapsedMs: 0, startedAt: 0 });
-  const currentItemId = session.items[index]?.id ?? "";
+  // After a test answer, attribute time spent reading feedback to the next
+  // unanswered item so it is included in the next persisted duration.
+  const currentItemId =
+    (session.items[index]?.result
+      ? (session.items.find((item) => item.result === null) ??
+        session.items[index])
+      : session.items[index]
+    )?.id ?? "";
 
   useEffect(() => {
     if (!effectiveTimeLimit || session.status !== "in_progress") return;
@@ -142,31 +152,15 @@ function LoadedStudySession({
     return () => window.clearInterval(interval);
   }, [effectiveTimeLimit, session.status]);
 
-  useEffect(() => {
-    timer.current = {
-      itemId: currentItemId,
-      elapsedMs: 0,
-      startedAt: document.visibilityState === "visible" ? performance.now() : 0,
-    };
-    const handleVisibility = () => {
-      const current = timer.current;
-      if (document.visibilityState === "hidden" && current.startedAt) {
-        current.elapsedMs += performance.now() - current.startedAt;
-        current.startedAt = 0;
-      } else if (document.visibilityState === "visible" && !current.startedAt) {
-        current.startedAt = performance.now();
-      }
-    };
-    document.addEventListener("visibilitychange", handleVisibility);
-    return () =>
-      document.removeEventListener("visibilitychange", handleVisibility);
-  }, [currentItemId]);
-
-  function activeSeconds() {
-    const current = timer.current;
-    const live = current.startedAt ? performance.now() - current.startedAt : 0;
-    return Math.max(1, Math.round((current.elapsedMs + live) / 1000));
-  }
+  const stopwatch = useSessionStopwatch(
+    session,
+    currentItemId,
+    session.status === "in_progress" &&
+      !readyToFinish &&
+      !timeExpired &&
+      session.items.some((item) => item.result === null),
+  );
+  const activeSeconds = stopwatch.itemSeconds;
   async function finish() {
     if (saving) return;
     setSaving(true);
@@ -223,7 +217,7 @@ function LoadedStudySession({
         setSaving(false);
       }
     },
-    [index, repository, saving, session],
+    [activeSeconds, index, repository, saving, session],
   );
   const successful = session.items.filter(
     (item) => item.result === "remembered" || item.result === "correct",
@@ -263,13 +257,7 @@ function LoadedStudySession({
             </div>
           )}
           <p className="mt-4 text-sm text-muted-foreground">
-            Aktywna nauka:{" "}
-            {formatDuration(
-              session.items.reduce(
-                (total, item) => total + item.activeDurationSeconds,
-                0,
-              ),
-            )}
+            Aktywna nauka: {formatSessionTime(stopwatch.seconds)}
           </p>
           <Button className="mt-6" onClick={onClose}>
             {onCloseLabel}
@@ -290,6 +278,9 @@ function LoadedStudySession({
             {timeExpired
               ? "Zakończ sesję i zobacz krótkie podsumowanie."
               : "Zakończ sesję, aby zobaczyć podsumowanie."}
+          </p>
+          <p className="text-sm text-muted-foreground">
+            Czas sesji: {formatSessionTime(stopwatch.seconds)}
           </p>
           <Button disabled={saving} onClick={() => void finish()}>
             {saving ? "Zapisywanie…" : "Zakończ sesję"}
@@ -395,10 +386,11 @@ function LoadedStudySession({
         </Button>
       </AppHeaderActions>
       <div className="mx-auto max-w-3xl">
-        <div className="mb-4 flex justify-between text-sm text-muted-foreground">
+        <div className="mb-4 flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
           <span>
             Pytanie {index + 1} z {session.items.length}
           </span>
+          <span>Czas sesji: {formatSessionTime(stopwatch.seconds)}</span>
           <span>
             {remainingSeconds === null
               ? session.mode === "test"
@@ -578,11 +570,6 @@ function ResultCard({
       <p className="text-sm">{label}</p>
     </div>
   );
-}
-
-function formatDuration(seconds: number) {
-  const minutes = Math.max(1, Math.round(seconds / 60));
-  return `${minutes} min`;
 }
 
 function flashcardCountLabel(count: number) {
