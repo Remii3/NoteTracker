@@ -1,14 +1,22 @@
+import { QuestionsHeaderActions } from "./questions-header-actions";
+import { ModalStatus } from "@/components/modal-status";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from "@/components/ui/alert-dialog";
+import { useChapterTopics } from "../hooks/use-chapter-topics";
+import { SectionError } from "./section-error";
+import { RatingFilter, StudySetup } from "./study-setup";
 import {
   ArrowUpDown,
-  BookOpenCheck,
-  FileUp,
   FolderInput,
-  History,
   Layers3,
   Pencil,
-  Plus,
   Search,
-  Sparkles,
   Trash2,
 } from "lucide-react";
 import type { Chapter, Topic } from "@/features/notes/types/model";
@@ -21,15 +29,7 @@ import {
   ComboboxItem,
   ComboboxList,
 } from "@/components/ui/combobox";
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
-import type { Question, StudyMode, StudyScope } from "../model/types";
+import type { Question, StudyMode } from "../model/types";
 import type {
   QuestionSort,
   QuestionsRepository,
@@ -42,13 +42,15 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  parseTimerSeconds,
-  saveFlashcardTimer,
-} from "../model/flashcard-timer";
-import { useCallback, useEffect, useRef, useState } from "react";
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 
 import { AiQuestionGenerationDialog } from "./ai-question-generation-dialog";
-import { AppHeaderActions } from "@/layout/app-header-actions";
 import { UnfinishedSessions } from "./unfinished-sessions";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { StudySessionSummary } from "../model/types";
@@ -60,7 +62,6 @@ import { ModuleImportDialog } from "@/features/modules/import/module-import-dial
 import { QuestionDialog } from "./question-dialog";
 import type { QuestionGenerationService } from "../data/question-generation-service";
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";
-import { Switch } from "@/components/ui/switch";
 import { toast } from "@/components/ui/toast";
 
 const PAGE_SIZE = 20;
@@ -80,6 +81,9 @@ type Props = {
   loadTopics: (chapterId: string) => Promise<Topic[] | null>;
   onOpenSession: (mode: StudyMode, id: string) => void;
   onOpenHistory: () => void;
+  onBackToQuestions?: () => void;
+  view?: "questions" | "history";
+  historyContent?: ReactNode;
   generationService?: QuestionGenerationService;
   onboarding?: boolean;
   onFinishOnboarding?: () => void;
@@ -93,6 +97,9 @@ export function QuestionsPage({
   loadTopics,
   onOpenSession,
   onOpenHistory,
+  onBackToQuestions,
+  view = "questions",
+  historyContent,
   generationService,
   onboarding = false,
   onFinishOnboarding,
@@ -104,25 +111,44 @@ export function QuestionsPage({
   const [initialSessions, setInitialSessions] = useState<
     { sessions: StudySessionSummary[]; total: number } | null | undefined
   >(undefined);
+  const [sessionsVersion, setSessionsVersion] = useState(0);
   const initialLoading =
     !initialQuestionsSettled || initialSessions === undefined;
   useEffect(() => {
+    if (view === "history") return;
     let cancelled = false;
     repository
       .listSessions({ status: "in_progress", limit: 2 })
       .then((result) => {
-        if (!cancelled) setInitialSessions(result);
+        if (!cancelled) {
+          setInitialSessions(result);
+          setSessionsVersion((value) => value + 1);
+        }
       })
       .catch(() => {
-        if (!cancelled) setInitialSessions(null);
+        if (!cancelled) {
+          setInitialSessions(null);
+          setSessionsVersion((value) => value + 1);
+        }
       });
     return () => {
       cancelled = true;
     };
-  }, [repository]);
+  }, [repository, view]);
   const [loadFailed, setLoadFailed] = useState(false);
   const [hasMore, setHasMore] = useState(false);
   const scrollRoot = useRef<HTMLElement | null>(null);
+  const listScrollTop = useRef(0);
+  const listHeading = useRef<HTMLHeadingElement>(null);
+  const previousView = useRef(view);
+  useLayoutEffect(() => {
+    if (view === "questions" && scrollRoot.current) {
+      scrollRoot.current.scrollTop = listScrollTop.current;
+      if (previousView.current === "history")
+        listHeading.current?.focus({ preventScroll: true });
+    }
+    previousView.current = view;
+  }, [view]);
   const loadMoreTarget = useRef<HTMLDivElement | null>(null);
   const requestVersion = useRef(0);
   const nextOffset = useRef(0);
@@ -135,10 +161,12 @@ export function QuestionsPage({
   const [sort, setSort] = useState<QuestionSort>("newest");
   const [chapterFilter, setChapterFilter] = useState("");
   const [topicFilter, setTopicFilter] = useState("");
-  const [filterTopics, setFilterTopics] = useState<Topic[]>([]);
-  const [filterTopicsLoading, setFilterTopicsLoading] = useState(false);
-  const [filterTopicsError, setFilterTopicsError] = useState(false);
-  const filterTopicsRequest = useRef(0);
+  const filterTopicResource = useChapterTopics(chapterFilter, loadTopics);
+  const {
+    topics: filterTopics,
+    loading: filterTopicsLoading,
+    failed: filterTopicsError,
+  } = filterTopicResource;
   const [editing, setEditing] = useState<Question | null | undefined>();
   const [studyMode, setStudyMode] = useState<StudyMode | null>(null);
   const [importOpen, setImportOpen] = useState(false);
@@ -147,12 +175,15 @@ export function QuestionsPage({
   const [bulkAssignOpen, setBulkAssignOpen] = useState(false);
   const [deleteIds, setDeleteIds] = useState<string[]>([]);
   const [deleting, setDeleting] = useState(false);
+  const [deleteError, setDeleteError] = useState<string | null>(null);
   const deletingRef = useRef(false);
+  const deleteCancelRef = useRef<HTMLButtonElement>(null);
 
   async function deleteSelectedQuestions() {
     if (deletingRef.current || !deleteIds.length) return;
     deletingRef.current = true;
     setDeleting(true);
+    setDeleteError(null);
     const failed: string[] = [];
     try {
       // Keep requests bounded even when many loaded questions are selected.
@@ -164,6 +195,11 @@ export function QuestionsPage({
         }
       }
       const removed = deleteIds.length - failed.length;
+      setDeleteError(
+        failed.length
+          ? `Przeniesiono do kosza: ${removed}. Nie udało się usunąć: ${failed.length}. Ponów operację dla pozostałych pytań.`
+          : null,
+      );
       toast.add({
         data: { type: failed.length ? "error" : "success" },
         description: failed.length
@@ -191,6 +227,7 @@ export function QuestionsPage({
       setLoading(true);
       setLoadFailed(false);
       if (!append) {
+        listScrollTop.current = 0;
         scrollRoot.current?.scrollTo({ top: 0 });
         setQuestions([]);
         setSelectedIds(new Set());
@@ -229,6 +266,7 @@ export function QuestionsPage({
         );
         setTotal(result.total);
         setAvailability(nextAvailability);
+        return true;
       } catch {
         if (version !== requestVersion.current) return;
         setLoadFailed(true);
@@ -236,6 +274,7 @@ export function QuestionsPage({
           data: { type: "error" },
           description: "Nie udało się pobrać bazy pytań.",
         });
+        return false;
       } finally {
         if (version === requestVersion.current) {
           fetching.current = false;
@@ -246,6 +285,10 @@ export function QuestionsPage({
     },
     [chapterFilter, query, ratings, repository, sort, topicFilter],
   );
+  const refreshAfterMutation = useCallback(async () => {
+    if (!(await load()))
+      throw new Error("Nie udało się odświeżyć listy pytań.");
+  }, [load]);
   useEffect(() => {
     const timeout = window.setTimeout(() => void load(), 200);
     return () => {
@@ -256,6 +299,7 @@ export function QuestionsPage({
   }, [load]);
   useEffect(() => {
     if (
+      view === "history" ||
       initialLoading ||
       loading ||
       loadFailed ||
@@ -271,7 +315,7 @@ export function QuestionsPage({
     );
     observer.observe(loadMoreTarget.current);
     return () => observer.disconnect();
-  }, [initialLoading, hasMore, loading, loadFailed, load]);
+  }, [view, initialLoading, hasMore, loading, loadFailed, load]);
   const pageQuestionIds = questions.map((question) => question.id);
   const allPageQuestionsSelected =
     pageQuestionIds.length > 0 &&
@@ -290,100 +334,41 @@ export function QuestionsPage({
     topicOptions.find((option) => option.value === topicFilter) ?? null;
 
   function selectChapter(option: FilterOption | null) {
-    const requestId = ++filterTopicsRequest.current;
-    const id = option?.value ?? "";
-    setChapterFilter(id);
+    setChapterFilter(option?.value ?? "");
     setTopicFilter("");
-    setFilterTopics([]);
-    setFilterTopicsError(false);
-    if (!id) {
-      setFilterTopicsLoading(false);
-      return;
-    }
-    setFilterTopicsLoading(true);
-    void loadTopics(id).then((items) => {
-      if (filterTopicsRequest.current !== requestId) return;
-      setFilterTopics(items ?? []);
-      setFilterTopicsError(items === null);
-      setFilterTopicsLoading(false);
-    });
   }
 
   return (
     <>
-      <AppHeaderActions>
-        {generationService && moduleId && (
-          <Button
-            size="sm"
-            variant="outline"
-            aria-label="Generuj pytania z AI"
-            data-onboarding="generate-questions"
-            onClick={() => setGenerationOpen(true)}
-          >
-            <Sparkles />
-            <span className="hidden sm:inline">Generuj z AI</span>
-          </Button>
-        )}
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Importuj pytania"
-          onClick={() => setImportOpen(true)}
-        >
-          <FileUp />
-          <span className="hidden sm:inline">Importuj</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Historia nauki"
-          onClick={onOpenHistory}
-        >
-          <History />
-          <span className="hidden sm:inline">Historia</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Sprawdź się w fiszkach"
-          data-onboarding="start-flashcards"
-          disabled={!availability || availability.flashcardsCount === 0}
-          title={
-            availability?.flashcardsCount === 0
-              ? "Dodaj przynajmniej jedno pytanie."
-              : undefined
-          }
-          onClick={() => setStudyMode("flashcards")}
-        >
-          <Layers3 />
-          <span className="hidden sm:inline">Fiszki</span>
-        </Button>
-        <Button
-          size="sm"
-          variant="outline"
-          aria-label="Rozpocznij test"
-          disabled={!availability || availability.testQuestionsCount === 0}
-          title={
-            availability?.testQuestionsCount === 0
-              ? "Test wymaga pytania z co najmniej dwiema odpowiedziami."
-              : undefined
-          }
-          onClick={() => setStudyMode("test")}
-        >
-          <BookOpenCheck />
-          <span className="hidden sm:inline">Test</span>
-        </Button>
-        <Button
-          size="sm"
-          aria-label="Dodaj pytanie"
-          data-onboarding="add-question"
-          onClick={() => setEditing(null)}
-        >
-          <Plus />
-          <span className="hidden sm:inline">Dodaj</span>
-        </Button>
-      </AppHeaderActions>
-      {onboarding && availability && (
+      <QuestionsHeaderActions
+        history={view === "history"}
+        availability={availability}
+        onboardingAction={
+          view === "questions" && onboarding && availability
+            ? availability.flashcardsCount > 0
+              ? "flashcards"
+              : generationService && moduleId
+                ? "generate"
+                : undefined
+            : undefined
+        }
+        onBack={onBackToQuestions}
+        onHistory={() => {
+          listScrollTop.current = scrollRoot.current?.scrollTop ?? 0;
+          onOpenHistory();
+        }}
+        onAdd={() => setEditing(null)}
+        onImport={() => setImportOpen(true)}
+        onGenerate={
+          generationService && moduleId
+            ? () => setGenerationOpen(true)
+            : undefined
+        }
+        onFlashcards={() => setStudyMode("flashcards")}
+        onTest={() => setStudyMode("test")}
+      />
+      {historyContent}
+      {view === "questions" && onboarding && availability && (
         <SpotlightGuide
           target={
             availability.flashcardsCount > 0
@@ -416,6 +401,11 @@ export function QuestionsPage({
       )}
       <main
         ref={scrollRoot}
+        hidden={view === "history"}
+        onScroll={(event) => {
+          if (view === "questions")
+            listScrollTop.current = event.currentTarget.scrollTop;
+        }}
         className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12"
       >
         <div className="mx-auto max-w-6xl">
@@ -423,7 +413,13 @@ export function QuestionsPage({
             <p className="mb-2 text-sm font-medium text-primary">
               {moduleName}
             </p>
-            <h1 className="text-3xl font-semibold">Baza pytań</h1>
+            <h1
+              ref={listHeading}
+              tabIndex={-1}
+              className="text-3xl font-semibold"
+            >
+              Baza pytań
+            </h1>
             {initialLoading ? (
               <Skeleton className="mt-2 h-6 w-64" />
             ) : (
@@ -437,6 +433,7 @@ export function QuestionsPage({
           ) : (
             <>
               <UnfinishedSessions
+                key={sessionsVersion}
                 initialData={initialSessions ?? null}
                 repository={repository}
                 chapters={chapters}
@@ -463,6 +460,8 @@ export function QuestionsPage({
                     onChange={(event) => {
                       setQuery(event.target.value);
                     }}
+                    aria-label="Szukaj pytania"
+                    name="questionSearch"
                     placeholder="Szukaj pytania"
                     className="pl-9"
                   />
@@ -567,6 +566,12 @@ export function QuestionsPage({
               </div>
               <div className="mt-4">
                 <RatingFilter value={ratings} onChange={setRatings} />
+                {filterTopicsError && (
+                  <SectionError
+                    message="Nie udało się pobrać tematów filtra."
+                    onRetry={filterTopicResource.retry}
+                  />
+                )}
               </div>
               <div className="mt-6 flex min-h-9 flex-wrap items-center justify-between gap-3">
                 <label className="flex cursor-pointer items-center gap-2 text-sm">
@@ -588,7 +593,7 @@ export function QuestionsPage({
                   Zaznacz załadowane pytania
                 </label>
                 {selectedIds.size > 0 && (
-                  <div className="flex items-center gap-3">
+                  <div className="flex flex-wrap items-center gap-3">
                     <span className="text-sm text-muted-foreground">
                       Zaznaczono: {selectedIds.size}
                     </span>
@@ -615,7 +620,10 @@ export function QuestionsPage({
                       size="sm"
                       variant="destructive"
                       disabled={deleting}
-                      onClick={() => setDeleteIds([...selectedIds])}
+                      onClick={() => {
+                        setDeleteError(null);
+                        setDeleteIds([...selectedIds]);
+                      }}
                     >
                       <Trash2 />
                       Usuń zaznaczone
@@ -746,16 +754,13 @@ export function QuestionsPage({
                 className="mt-6 flex min-h-10 flex-col items-center gap-3 text-sm text-muted-foreground"
               >
                 {loadFailed && (
-                  <>
-                    <p role="alert">Nie udało się pobrać pytań.</p>
-                    <Button
-                      variant="outline"
-                      onClick={() => void load(questions.length > 0)}
-                    >
-                      Spróbuj ponownie
-                    </Button>
-                  </>
+                  <SectionError
+                    message="Nie udało się pobrać pytań."
+                    onRetry={() => void load(questions.length > 0)}
+                    retrying={loading}
+                  />
                 )}
+
                 {questions.length > 0 && (
                   <p>
                     Wyświetlono {questions.length} z {total} pytań
@@ -764,22 +769,30 @@ export function QuestionsPage({
               </div>
             </>
           )}
-          <Dialog
+          <AlertDialog
             open={deleteIds.length > 0}
             onOpenChange={(open) => {
               if (!open && !deletingRef.current) setDeleteIds([]);
             }}
           >
-            <DialogContent showCloseButton={!deleting}>
-              <DialogHeader>
-                <DialogTitle>Usunąć zaznaczone pytania?</DialogTitle>
-                <DialogDescription>
+            <AlertDialogContent initialFocus={deleteCancelRef}>
+              <ModalStatus
+                message={deleting ? "Przenoszenie pytań do kosza…" : undefined}
+              />
+              <AlertDialogHeader>
+                <AlertDialogTitle>Usunąć zaznaczone pytania?</AlertDialogTitle>
+                <AlertDialogDescription>
                   Wybrane pytania ({deleteIds.length}) zostaną przeniesione do
                   kosza. Możesz je później przywrócić.
-                </DialogDescription>
-              </DialogHeader>
-              <DialogFooter>
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              {deleteError && (
+                <SectionError message={deleteError} focusOnMount />
+              )}
+              <AlertDialogFooter>
                 <Button
+                  ref={deleteCancelRef}
+                  type="button"
                   variant="outline"
                   disabled={deleting}
                   onClick={() => setDeleteIds([])}
@@ -788,14 +801,15 @@ export function QuestionsPage({
                 </Button>
                 <Button
                   variant="destructive"
-                  disabled={deleting}
+                  loading={deleting}
+                  loadingText="Usuwanie…"
                   onClick={() => void deleteSelectedQuestions()}
                 >
-                  {deleting ? "Usuwanie…" : "Przenieś do kosza"}
+                  Przenieś do kosza
                 </Button>
-              </DialogFooter>
-            </DialogContent>
-          </Dialog>
+              </AlertDialogFooter>
+            </AlertDialogContent>
+          </AlertDialog>
           {editing !== undefined && (
             <QuestionDialog
               question={editing}
@@ -805,9 +819,7 @@ export function QuestionsPage({
               onClose={() => {
                 setEditing(undefined);
               }}
-              onSaved={async () => {
-                await load();
-              }}
+              onSaved={refreshAfterMutation}
             />
           )}
           {bulkAssignOpen && (
@@ -819,7 +831,7 @@ export function QuestionsPage({
               onClose={() => setBulkAssignOpen(false)}
               onAssigned={async () => {
                 setSelectedIds(new Set());
-                await load();
+                await refreshAfterMutation();
               }}
             />
           )}
@@ -870,9 +882,7 @@ export function QuestionsPage({
               onClose={() => {
                 setGenerationOpen(false);
               }}
-              onApproved={async () => {
-                await load();
-              }}
+              onApproved={refreshAfterMutation}
             />
           )}
         </div>
@@ -924,340 +934,5 @@ function QuestionsPageSkeleton() {
       <Skeleton className="mt-6 h-9 w-56" />
       <QuestionCardsSkeleton />
     </div>
-  );
-}
-
-function RatingFilter({
-  value,
-  onChange,
-}: {
-  value: number[];
-  onChange: (value: number[]) => void;
-}) {
-  return (
-    <fieldset className="rounded-xl border p-3">
-      <legend className="px-1 text-sm font-medium">
-        Ostatnia ocena fiszkowa
-      </legend>
-      <div className="flex flex-wrap gap-x-4 gap-y-2">
-        {[
-          [1, "Nie pamiętam"],
-          [2, "Trudne"],
-          [3, "Pamiętam"],
-          [4, "Łatwe"],
-          [0, "Jeszcze nie ocenione"],
-        ].map(([rating, label]) => (
-          <label key={rating} className="flex items-center gap-2 text-sm">
-            <Checkbox
-              checked={value.includes(Number(rating))}
-              onCheckedChange={(checked) =>
-                onChange(
-                  checked
-                    ? [...value, Number(rating)]
-                    : value.filter((entry) => entry !== Number(rating)),
-                )
-              }
-            />
-            {label}
-          </label>
-        ))}
-      </div>
-      <p className="mt-2 text-xs text-muted-foreground">
-        Brak zaznaczenia oznacza wszystkie oceny. Uwzględniamy wyłącznie
-        odpowiedzi z fiszek.
-      </p>
-    </fieldset>
-  );
-}
-
-function StudySetup({
-  questionIds,
-  mode,
-  chapters,
-  repository,
-  loadTopics,
-  onClose,
-  onOpenSession,
-}: {
-  questionIds?: string[];
-  mode: StudyMode;
-  chapters: Chapter[];
-  repository: QuestionsRepository;
-  loadTopics: (id: string) => Promise<Topic[] | null>;
-  onClose: () => void;
-  onOpenSession: (mode: StudyMode, id: string) => void;
-}) {
-  const [scope, setScope] = useState<StudyScope>("all");
-  const [chapterId, setChapterId] = useState("");
-  const [topicId, setTopicId] = useState("");
-  const [topics, setTopics] = useState<Topic[]>([]);
-  const [count, setCount] = useState(questionIds ? "all" : "20");
-  const [ratings, setRatings] = useState<number[]>([]);
-  const [availabilityError, setAvailabilityError] = useState(false);
-  const [hideFlashcardOptions, setHideFlashcardOptions] = useState(false);
-  const [timerEnabled, setTimerEnabled] = useState(false);
-  const [timerSeconds, setTimerSeconds] = useState("30");
-  const validTimerSeconds = parseTimerSeconds(timerSeconds);
-  const [creating, setCreating] = useState(false);
-  const [scopeAvailability, setScopeAvailability] = useState<{
-    flashcardsCount: number;
-    testQuestionsCount: number;
-  } | null>(null);
-  useEffect(() => {
-    if (scope === "chapter" && !chapterId) return;
-    if (scope === "topic" && !topicId) return;
-    let cancelled = false;
-    void repository
-      .getAvailability({
-        chapterId: scope === "chapter" ? chapterId : undefined,
-        topicId: scope === "topic" ? topicId : undefined,
-        onlyUnassigned: scope === "unassigned",
-        ratings: mode === "flashcards" ? ratings : undefined,
-        questionIds,
-      })
-      .then((result) => {
-        if (!cancelled) {
-          setScopeAvailability(result);
-          setAvailabilityError(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) setAvailabilityError(true);
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [chapterId, repository, scope, topicId, ratings, mode, questionIds]);
-  const availableCount =
-    mode === "test"
-      ? scopeAvailability?.testQuestionsCount
-      : scopeAvailability?.flashcardsCount;
-  return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {mode === "test" ? "Rozpocznij test" : "Rozpocznij fiszki"}
-          </DialogTitle>
-          <DialogDescription>Wybierz zakres pytań do sesji.</DialogDescription>
-        </DialogHeader>
-        {questionIds ? (
-          <p>Zaznaczone pytania: {questionIds.length}</p>
-        ) : (
-          <label className="space-y-2">
-            <span className="font-medium">Zakres</span>
-            <select
-              className="h-9 w-full rounded-md border bg-background px-3"
-              value={scope}
-              onChange={(event) => {
-                setScopeAvailability(null);
-                setScope(event.target.value as StudyScope);
-              }}
-            >
-              <option value="all">Wszystkie rozdziały</option>
-              <option value="chapter">Wybrany rozdział</option>
-              <option value="topic">Wybrany temat</option>
-              <option value="random_chapters">Losowe rozdziały</option>
-              <option value="unassigned">Nieprzypisane</option>
-            </select>
-          </label>
-        )}
-        {mode === "flashcards" && !questionIds && (
-          <RatingFilter
-            value={ratings}
-            onChange={(value) => {
-              setScopeAvailability(null);
-              setAvailabilityError(false);
-              setRatings(value);
-            }}
-          />
-        )}
-        {(scope === "chapter" || scope === "topic") && (
-          <label className="space-y-2">
-            <span className="font-medium">Rozdział</span>
-            <select
-              className="h-9 w-full rounded-md border bg-background px-3"
-              value={chapterId}
-              onChange={(event) => {
-                const id = event.target.value;
-                setChapterId(id);
-                setTopicId("");
-                setScopeAvailability(null);
-                void loadTopics(id).then((items) => setTopics(items ?? []));
-              }}
-            >
-              <option value="">Wybierz rozdział</option>
-              {chapters.map((chapter) => (
-                <option key={chapter.id} value={chapter.id}>
-                  {chapter.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        {scope === "topic" && (
-          <label className="space-y-2">
-            <span className="font-medium">Temat</span>
-            <select
-              className="h-9 w-full rounded-md border bg-background px-3"
-              value={topicId}
-              onChange={(event) => {
-                setScopeAvailability(null);
-                setTopicId(event.target.value);
-              }}
-            >
-              <option value="">Wybierz temat</option>
-              {topics.map((topic) => (
-                <option key={topic.id} value={topic.id}>
-                  {topic.title}
-                </option>
-              ))}
-            </select>
-          </label>
-        )}
-        <label className="space-y-2">
-          <span className="font-medium">Liczba pytań</span>
-          <select
-            className="h-9 w-full rounded-md border bg-background px-3"
-            value={count}
-            onChange={(event) => setCount(event.target.value)}
-          >
-            <option>10</option>
-            <option>20</option>
-            <option>50</option>
-            <option>100</option>
-            <option value="all">Wszystkie</option>
-          </select>
-        </label>
-        {mode === "flashcards" && (
-          <div className="flex items-center justify-between gap-4 rounded-xl border p-4">
-            <div>
-              <p className="font-medium">Ukryj odpowiedzi</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                Warianty A, B, C, D nie będą widoczne przed odwróceniem fiszki.
-              </p>
-            </div>
-            <Switch
-              aria-label="Ukryj odpowiedzi"
-              checked={hideFlashcardOptions}
-              size="lg"
-              onCheckedChange={setHideFlashcardOptions}
-            />
-          </div>
-        )}
-        <div className="space-y-4 rounded-xl border p-4">
-          <div className="flex items-center justify-between gap-4">
-            <div>
-              <p className="font-medium">Timer na pytanie</p>
-              <p className="mt-1 text-sm text-muted-foreground">
-                {mode === "test"
-                  ? "Po upływie czasu pytanie zostanie oznaczone jako błędne."
-                  : "Spokojne przypomnienie o upływie czasu. Uczysz się dalej we własnym tempie."}
-              </p>
-            </div>
-            <Switch
-              aria-label="Timer na pytanie"
-              checked={timerEnabled}
-              size="lg"
-              onCheckedChange={setTimerEnabled}
-            />
-          </div>
-          {timerEnabled && (
-            <label className="block space-y-2">
-              <span className="font-medium">Czas na pytanie (sekundy)</span>
-              <Input
-                type="number"
-                step="any"
-                value={timerSeconds}
-                onChange={(event) => setTimerSeconds(event.target.value)}
-                aria-invalid={validTimerSeconds === null}
-              />
-              {validTimerSeconds === null && (
-                <span className="block text-sm text-muted-foreground">
-                  Podaj liczbę większą od 0.
-                </span>
-              )}
-            </label>
-          )}
-        </div>
-        {scopeAvailability && (
-          <p className="text-sm text-muted-foreground">
-            Dostępnych pytań: {availableCount ?? 0}.
-            {scope !== "random_chapters" && (
-              <>
-                {" "}
-                Sesja obejmie{" "}
-                {count === "all"
-                  ? (availableCount ?? 0)
-                  : Math.min(Number(count), availableCount ?? 0)}{" "}
-                pytań.
-              </>
-            )}
-          </p>
-        )}
-        {availabilityError && (
-          <p role="alert">
-            Nie udało się sprawdzić dostępnych pytań. Otwórz konfigurację
-            ponownie.
-          </p>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Anuluj
-          </Button>
-          <Button
-            disabled={
-              creating ||
-              availabilityError ||
-              (timerEnabled && validTimerSeconds === null) ||
-              !scopeAvailability ||
-              availableCount === 0 ||
-              (scope === "chapter" && !chapterId) ||
-              (scope === "topic" && !topicId)
-            }
-            onClick={() => {
-              setCreating(true);
-              void repository
-                .createSession({
-                  mode,
-                  ratings: mode === "flashcards" ? ratings : undefined,
-                  questionIds,
-                  scope,
-                  chapterId: chapterId || undefined,
-                  topicId: topicId || undefined,
-                  randomChapterCount: 3,
-                  questionCount: count === "all" ? null : Number(count),
-                  hideFlashcardOptions:
-                    mode === "flashcards" && hideFlashcardOptions,
-                })
-                .then((id) => {
-                  if (timerEnabled && validTimerSeconds !== null) {
-                    if (!saveFlashcardTimer(id, validTimerSeconds)) {
-                      toast.add({
-                        data: { type: "error" },
-                        description:
-                          "Nie udało się zapisać timera w przeglądarce. Sesja rozpocznie się bez timera.",
-                      });
-                    }
-                  }
-                  onOpenSession(mode, id);
-                })
-                .catch((error: unknown) => {
-                  setCreating(false);
-                  toast.add({
-                    data: { type: "error" },
-                    description:
-                      error instanceof Error
-                        ? error.message
-                        : "Nie udało się rozpocząć sesji.",
-                  });
-                });
-            }}
-          >
-            {creating ? "Tworzenie…" : "Rozpocznij"}
-          </Button>
-        </DialogFooter>
-      </DialogContent>
-    </Dialog>
   );
 }

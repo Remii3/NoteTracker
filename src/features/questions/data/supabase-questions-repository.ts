@@ -12,6 +12,8 @@ import type {
   Question,
   QuestionOption,
   StudySessionSummary,
+  SessionConfiguration,
+  StudyProgress,
 } from "../model/types";
 type ReviewStateRow = {
   due_at: string;
@@ -232,9 +234,7 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
     input: Parameters<QuestionsRepository["createSession"]>[0],
   ) {
     const { data, error } = await this.client.rpc(
-      input.mode === "flashcards"
-        ? "create_filtered_flashcard_session"
-        : "create_study_session",
+      "create_question_study_session",
       {
         target_module_id: this.moduleId,
         study_mode: input.mode,
@@ -244,6 +244,7 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
         random_chapter_count: input.randomChapterCount,
         requested_question_count: input.questionCount,
         hide_flashcard_options: input.hideFlashcardOptions,
+        question_timer_seconds: input.questionTimerSeconds ?? null,
         ...(input.mode === "flashcards"
           ? {
               selected_ratings: input.ratings ?? [],
@@ -260,100 +261,32 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
   async listSessions(
     options: Parameters<QuestionsRepository["listSessions"]>[0] = {},
   ) {
-    const offset = options.offset ?? 0;
-    const limit = options.limit ?? 20;
-    let sessionsQuery = this.client
-      .from("study_sessions")
-      .select("id,mode,status,configuration,started_at,completed_at", {
-        count: "exact",
-      })
-      .eq("user_id", this.userId)
-      .eq("module_id", this.moduleId)
-      .is("trash_id", null);
-    if (options.status)
-      sessionsQuery = sessionsQuery.eq("status", options.status);
-    const sessionsResult = await sessionsQuery
-      .order("started_at", { ascending: false })
-      .range(offset, offset + limit - 1);
-    throwIfPostgrestError(sessionsResult.error);
-
-    const rows = sessionsResult.data ?? [];
-    if (!rows.length) return { sessions: [], total: sessionsResult.count ?? 0 };
-
-    const itemsResult = await this.client
-      .from("study_session_items")
-      .select("id,session_id,result")
-      .eq("user_id", this.userId)
-      .in(
-        "session_id",
-        rows.map((session) => session.id),
-      );
-    throwIfPostgrestError(itemsResult.error);
-
-    const itemRows = itemsResult.data ?? [];
-    const ratingsResult = itemRows.length
-      ? await this.client
-          .from("question_review_logs")
-          .select("session_item_id,rating")
-          .in(
-            "session_item_id",
-            itemRows.map((item) => item.id),
-          )
-      : { data: [], error: null };
-    throwIfPostgrestError(ratingsResult.error);
-    const ratingByItem = new Map(
-      (ratingsResult.data ?? []).map((log) => [
-        log.session_item_id,
-        log.rating,
-      ]),
+    const { data, error } = await this.client.rpc(
+      "list_study_session_summaries",
+      {
+        target_module_id: this.moduleId,
+        session_status: options.status ?? null,
+        page_offset: options.offset ?? 0,
+        page_limit: options.limit ?? 20,
+      },
     );
-
-    const resultsBySession = new Map<
-      string,
-      { total: number; answered: number; successful: number }
-    >();
-    const ratingsBySession = new Map<string, Record<FsrsRating, number>>();
-    for (const item of itemRows) {
-      const counts = resultsBySession.get(item.session_id) ?? {
-        total: 0,
-        answered: 0,
-        successful: 0,
-      };
-      counts.total += 1;
-      if (item.result) counts.answered += 1;
-      if (item.result === "correct" || item.result === "remembered")
-        counts.successful += 1;
-      resultsBySession.set(item.session_id, counts);
-      const rating = asFsrsRating(ratingByItem.get(item.id));
-      if (rating) {
-        const ratings = ratingsBySession.get(item.session_id) ?? emptyRatings();
-        ratings[rating] += 1;
-        ratingsBySession.set(item.session_id, ratings);
-      }
-    }
-
-    return {
-      sessions: rows.map((session) => {
-        const counts = resultsBySession.get(session.id) ?? {
-          total: 0,
-          answered: 0,
-          successful: 0,
-        };
-        return {
-          id: session.id,
-          mode: session.mode,
-          status: session.status,
-          configuration: this.asConfiguration(session.configuration),
-          startedAt: session.started_at,
-          completedAt: session.completed_at,
-          totalCount: counts.total,
-          answeredCount: counts.answered,
-          successfulCount: counts.successful,
-          ratingCounts: ratingsBySession.get(session.id) ?? emptyRatings(),
-        } satisfies StudySessionSummary;
-      }),
-      total: sessionsResult.count ?? 0,
+    throwIfPostgrestError(error);
+    return data as unknown as {
+      sessions: StudySessionSummary[];
+      total: number;
     };
+  }
+
+  async saveProgress(sessionId: string, progress: StudyProgress[]) {
+    // Checkpoints are absolute and monotonic, so retrying is safe.
+    for (let offset = 0; offset < progress.length; offset += 500) {
+      const { error } = await this.client.rpc("save_study_session_progress", {
+        target_session_id: sessionId,
+        progress: progress.slice(offset, offset + 500) as unknown as Json,
+      });
+      throwIfPostgrestError(error);
+    }
+    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
   }
 
   async getSession(id: string) {
@@ -366,14 +299,7 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
         .eq("module_id", this.moduleId)
         .is("trash_id", null)
         .single(),
-      this.client
-        .from("study_session_items")
-        .select(
-          "id,question_id,position,question_snapshot,options_snapshot,explanation_snapshot,selected_option_id,result,active_duration_seconds",
-        )
-        .eq("session_id", id)
-        .eq("user_id", this.userId)
-        .order("position"),
+      this.loadSessionItems(id),
       this.client
         .from("fsrs_profiles")
         .select("desired_retention,parameters,parameters_version")
@@ -387,32 +313,32 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
     const questionIds = (items.data ?? [])
       .map((item) => item.question_id)
       .filter((value): value is string => Boolean(value));
-    const states = questionIds.length
-      ? await this.client
-          .from("question_review_states")
-          .select(
-            "question_id,due_at,last_reviewed_at,stability,difficulty,elapsed_days,scheduled_days,learning_steps,repetitions,lapses,state,version",
-          )
-          .eq("user_id", this.userId)
-          .in("question_id", questionIds)
-      : { data: [], error: null };
-    throwIfPostgrestError(states.error);
+    const stateRows = await this.loadBatches(questionIds, async (ids) => {
+      const result = await this.client
+        .from("question_review_states")
+        .select(
+          "question_id,due_at,last_reviewed_at,stability,difficulty,elapsed_days,scheduled_days,learning_steps,repetitions,lapses,state,version",
+        )
+        .eq("user_id", this.userId)
+        .in("question_id", ids);
+      throwIfPostgrestError(result.error);
+      return result.data ?? [];
+    });
     const stateByQuestion = new Map(
-      (states.data ?? []).map((state) => [state.question_id, state]),
+      stateRows.map((state) => [state.question_id, state]),
     );
     const itemIds = (items.data ?? []).map((item) => item.id);
-    const ratings = itemIds.length
-      ? await this.client
-          .from("question_review_logs")
-          .select("session_item_id,rating")
-          .in("session_item_id", itemIds)
-      : { data: [], error: null };
-    throwIfPostgrestError(ratings.error);
+    const ratingRows = await this.loadBatches(itemIds, async (ids) => {
+      const result = await this.client
+        .from("question_review_logs")
+        .select("session_item_id,rating")
+        .eq("user_id", this.userId)
+        .in("session_item_id", ids);
+      throwIfPostgrestError(result.error);
+      return result.data ?? [];
+    });
     const ratingByItem = new Map(
-      (ratings.data ?? []).map((log) => [
-        log.session_item_id,
-        asFsrsRating(log.rating),
-      ]),
+      ratingRows.map((log) => [log.session_item_id, asFsrsRating(log.rating)]),
     );
     const now = new Date().toISOString();
     return {
@@ -437,10 +363,45 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
         selectedOptionId: item.selected_option_id,
         result: normalizeTestResult(item.result, session.data.mode),
         activeDurationSeconds: item.active_duration_seconds,
+        activeDurationMs: item.active_duration_ms,
+        questionElapsedMs: item.question_elapsed_ms,
+        answerRevealed: item.answer_revealed,
         rating: ratingByItem.get(item.id) ?? null,
         fsrs: this.mapFsrsState(stateByQuestion.get(item.question_id!), now),
       })),
     };
+  }
+
+  private async loadSessionItems(id: string) {
+    const query = () =>
+      this.client
+        .from("study_session_items")
+        .select(
+          "id,question_id,position,question_snapshot,options_snapshot,explanation_snapshot,selected_option_id,result,active_duration_seconds,active_duration_ms,question_elapsed_ms,answer_revealed",
+        )
+        .eq("session_id", id)
+        .eq("user_id", this.userId)
+        .order("position")
+        .order("id");
+    const first = await query().range(0, 499);
+    throwIfPostgrestError(first.error);
+    const data = first.data ?? [];
+    for (let offset = 500; data.length === offset; offset += 500) {
+      const page = await query().range(offset, offset + 499);
+      throwIfPostgrestError(page.error);
+      data.push(...(page.data ?? []));
+    }
+    return { data, error: null };
+  }
+
+  private async loadBatches<T>(
+    ids: string[],
+    load: (ids: string[]) => Promise<T[]>,
+  ) {
+    const rows: T[] = [];
+    for (let offset = 0; offset < ids.length; offset += 200)
+      rows.push(...(await load(ids.slice(offset, offset + 200))));
+    return rows;
   }
 
   async answerItem(
@@ -570,9 +531,9 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
     throwIfPostgrestError(error);
   }
 
-  private asConfiguration(value: Json): Record<string, unknown> {
+  private asConfiguration(value: Json): SessionConfiguration {
     return value && typeof value === "object" && !Array.isArray(value)
-      ? value
+      ? (value as SessionConfiguration)
       : {};
   }
 
@@ -614,8 +575,4 @@ function asFsrsRating(value: number | undefined): FsrsRating | null {
   return value === 1 || value === 2 || value === 3 || value === 4
     ? value
     : null;
-}
-
-function emptyRatings(): Record<FsrsRating, number> {
-  return { 1: 0, 2: 0, 3: 0, 4: 0 };
 }

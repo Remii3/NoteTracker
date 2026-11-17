@@ -34,6 +34,21 @@ export type GeneratedTopicQuestions = {
 export type StudyMode = "flashcards" | "test";
 export type StudyScope =
   "chapter" | "topic" | "all" | "random_chapters" | "unassigned";
+export type SessionConfiguration = {
+  scope?: StudyScope | "selected" | "fsrs_due";
+  chapterId?: string;
+  topicId?: string;
+  hideFlashcardOptions?: boolean;
+  timeLimitMinutes?: number;
+  questionTimerSeconds?: number | null;
+  timingVersion?: number;
+};
+export type StudyProgress = {
+  id: string;
+  activeDurationMs: number;
+  questionElapsedMs: number;
+  answerRevealed: boolean;
+};
 export type StudyResult = "remembered" | "forgotten" | "correct" | "incorrect";
 export type FsrsRating = 1 | 2 | 3 | 4;
 export type FsrsStateName = "new" | "learning" | "review" | "relearning";
@@ -68,6 +83,9 @@ export type StudyItem = {
   selectedOptionId: string | null;
   result: StudyResult | null;
   activeDurationSeconds: number;
+  activeDurationMs: number;
+  questionElapsedMs: number;
+  answerRevealed: boolean;
   rating: FsrsRating | null;
   fsrs: FsrsCardState;
 };
@@ -75,7 +93,7 @@ export type StudySession = {
   id: string;
   mode: StudyMode;
   status: "in_progress" | "completed" | "abandoned";
-  configuration: Record<string, unknown>;
+  configuration: SessionConfiguration;
   startedAt: string;
   completedAt: string | null;
   items: StudyItem[];
@@ -86,9 +104,10 @@ export type StudySessionSummary = {
   id: string;
   mode: StudyMode;
   status: StudySession["status"];
-  configuration: Record<string, unknown>;
+  configuration: SessionConfiguration;
   startedAt: string;
   completedAt: string | null;
+  activeDurationSeconds: number;
   totalCount: number;
   answeredCount: number;
   successfulCount: number;

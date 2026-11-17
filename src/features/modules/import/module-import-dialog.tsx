@@ -1,4 +1,13 @@
-import { useRef, useState, type ChangeEvent, type DragEvent } from "react";
+import { ModalStatus } from "@/components/modal-status";
+import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { Alert, AlertDescription } from "@/components/ui/alert";
+import {
+  useEffect,
+  useRef,
+  useState,
+  type ChangeEvent,
+  type DragEvent,
+} from "react";
 import {
   ArrowLeft,
   BookOpen,
@@ -112,12 +121,24 @@ export function ModuleImportDialog({
       0,
     ) ?? 0;
 
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, [step]);
+  const pending = useRef(false);
+  const close = useUnsavedDialog({
+    dirty: Boolean(draft || quizletText.trim() || fileName || ankiFileName),
+    busy: () => pending.current,
+    onClose,
+  });
   function applyDestination<T extends ModuleImportDraft>(parsed: T): T {
     if (!importsIntoCurrentModule || !targetModuleName?.trim()) return parsed;
     return { ...parsed, name: targetModuleName.trim() };
   }
 
   async function readDocx(file: File) {
+    if (pending.current) return;
+    pending.current = true;
     setError(null);
     setIsParsing(true);
     try {
@@ -137,6 +158,7 @@ export function ModuleImportDialog({
           : "Nie udało się odczytać dokumentu Word.",
       );
     } finally {
+      pending.current = false;
       setIsParsing(false);
     }
   }
@@ -155,6 +177,8 @@ export function ModuleImportDialog({
   }
 
   async function readAnki(file: File) {
+    if (pending.current) return;
+    pending.current = true;
     setError(null);
     setIsParsing(true);
     try {
@@ -169,6 +193,7 @@ export function ModuleImportDialog({
           : "Nie udało się odczytać eksportu Anki.",
       );
     } finally {
+      pending.current = false;
       setIsParsing(false);
     }
   }
@@ -187,6 +212,7 @@ export function ModuleImportDialog({
   }
 
   function prepareQuizletPreview() {
+    if (pending.current) return;
     setError(null);
     try {
       const parsed = parseQuizletText(
@@ -211,6 +237,7 @@ export function ModuleImportDialog({
   }
 
   async function submit() {
+    if (pending.current) return;
     if (!draft || validationError) {
       setError(validationError);
       return;
@@ -220,24 +247,37 @@ export function ModuleImportDialog({
         ? normalizeContentImportDraft(draft)
         : normalizeQuestionImportDraft(draft);
     setDraft(normalized);
+    pending.current = true;
     setIsImporting(true);
     setError(null);
     try {
       await onImport(normalized);
     } catch {
       setError("Nie udało się zaimportować materiałów. Spróbuj ponownie.");
+      pending.current = false;
       setIsImporting(false);
     }
   }
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => !open && !isImporting && !isParsing && onClose()}
-    >
-      <DialogContent className="flex h-[min(52rem,calc(100dvh-2rem))] w-[min(70rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden sm:max-w-fit">
-        <DialogHeader>
-          <DialogTitle>
+    <Dialog open onOpenChange={(open) => !open && close.requestClose()}>
+      <DialogContent
+        initialFocus={titleRef}
+        showCloseButton={!isParsing && !isImporting}
+        className="flex h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-none flex-col gap-3 overflow-hidden p-3 sm:h-[min(52rem,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:max-w-[70rem] sm:gap-5 sm:p-6"
+      >
+        {close.confirmation}
+        <ModalStatus
+          message={
+            isParsing
+              ? "Odczytywanie pliku…"
+              : isImporting
+                ? "Importowanie materiałów…"
+                : undefined
+          }
+        />
+        <DialogHeader className="shrink-0 pr-10">
+          <DialogTitle ref={titleRef} tabIndex={-1}>
             {importsIntoCurrentModule ? "Importuj materiały" : "Importuj moduł"}
           </DialogTitle>
           <DialogDescription>
@@ -251,67 +291,80 @@ export function ModuleImportDialog({
 
         <ImportSteps currentStep={step === "source" ? 1 : 2} />
 
-        {step === "preview" && draft ? (
-          draft.kind === "content" ? (
-            <ContentImportPreview
-              draft={draft}
-              selectedTopic={selectedTopic}
-              preview={preview}
-              topicsCount={topicsCount}
-              isImporting={isImporting}
-              richTextModule={richTextModule}
-              showModuleName={!importsIntoCurrentModule}
-              onDraftChange={setDraft}
-              onPreviewChange={setPreview}
-              onErrorClear={() => setError(null)}
-            />
+        <fieldset
+          aria-label={
+            step === "source" ? "Źródło materiałów" : "Podgląd importu"
+          }
+          aria-busy={isParsing || isImporting}
+          disabled={isParsing || isImporting}
+          className="flex min-h-0 min-w-0 flex-1 flex-col gap-4 overflow-x-hidden overflow-y-auto overscroll-contain lg:overflow-hidden"
+        >
+          {step === "preview" && draft ? (
+            draft.kind === "content" ? (
+              <ContentImportPreview
+                draft={draft}
+                selectedTopic={selectedTopic}
+                preview={preview}
+                topicsCount={topicsCount}
+                isImporting={isImporting}
+                richTextModule={richTextModule}
+                showModuleName={!importsIntoCurrentModule}
+                onDraftChange={setDraft}
+                onPreviewChange={setPreview}
+                onErrorClear={() => setError(null)}
+              />
+            ) : (
+              <QuestionImportPreview
+                draft={draft}
+                isImporting={isImporting}
+                showModuleName={!importsIntoCurrentModule}
+                onDraftChange={setDraft}
+                onErrorClear={() => setError(null)}
+              />
+            )
           ) : (
-            <QuestionImportPreview
-              draft={draft}
-              isImporting={isImporting}
+            <ImportSourceStep
+              source={source}
+              allowedSources={allowedSources}
               showModuleName={!importsIntoCurrentModule}
-              onDraftChange={setDraft}
-              onErrorClear={() => setError(null)}
+              draftReady={draft?.source === source}
+              fileName={fileName}
+              ankiFileName={ankiFileName}
+              isDragging={isDragging}
+              isParsing={isParsing}
+              quizletName={quizletName}
+              quizletText={quizletText}
+              quizletTermSeparator={quizletTermSeparator}
+              quizletRowSeparator={quizletRowSeparator}
+              quizletSwapSides={quizletSwapSides}
+              fileInputRef={fileInputRef}
+              ankiFileInputRef={ankiFileInputRef}
+              onSourceChange={(nextSource) => {
+                setSource(nextSource);
+                setError(null);
+              }}
+              onDragStateChange={setIsDragging}
+              onDrop={dropDocx}
+              onFileChange={selectDocx}
+              onAnkiDrop={dropAnki}
+              onAnkiFileChange={selectAnki}
+              onQuizletNameChange={setQuizletName}
+              onQuizletTextChange={setQuizletText}
+              onQuizletTermSeparatorChange={setQuizletTermSeparator}
+              onQuizletRowSeparatorChange={setQuizletRowSeparator}
+              onQuizletSwapSidesChange={setQuizletSwapSides}
             />
-          )
-        ) : (
-          <ImportSourceStep
-            source={source}
-            allowedSources={allowedSources}
-            showModuleName={!importsIntoCurrentModule}
-            draftReady={draft?.source === source}
-            fileName={fileName}
-            ankiFileName={ankiFileName}
-            isDragging={isDragging}
-            isParsing={isParsing}
-            quizletName={quizletName}
-            quizletText={quizletText}
-            quizletTermSeparator={quizletTermSeparator}
-            quizletRowSeparator={quizletRowSeparator}
-            quizletSwapSides={quizletSwapSides}
-            fileInputRef={fileInputRef}
-            ankiFileInputRef={ankiFileInputRef}
-            onSourceChange={(nextSource) => {
-              setSource(nextSource);
-              setError(null);
-            }}
-            onDragStateChange={setIsDragging}
-            onDrop={dropDocx}
-            onFileChange={selectDocx}
-            onAnkiDrop={dropAnki}
-            onAnkiFileChange={selectAnki}
-            onQuizletNameChange={setQuizletName}
-            onQuizletTextChange={setQuizletText}
-            onQuizletTermSeparatorChange={setQuizletTermSeparator}
-            onQuizletRowSeparatorChange={setQuizletRowSeparator}
-            onQuizletSwapSidesChange={setQuizletSwapSides}
-          />
+          )}
+        </fieldset>
+        {(error || (step === "preview" && validationError)) && (
+          <Alert
+            variant="destructive"
+            className="max-h-[20dvh] shrink-0 overflow-y-auto [overflow-wrap:anywhere]"
+          >
+            <AlertDescription>{error ?? validationError}</AlertDescription>
+          </Alert>
         )}
-
-        <div className="min-h-5 text-sm text-destructive" role="alert">
-          {error ?? (step === "preview" ? validationError : null)}
-        </div>
-        <DialogFooter className="shrink-0">
+        <DialogFooter className="shrink-0 border-t pt-3 [&>button]:w-full sm:pt-4 sm:[&>button]:w-auto">
           {step === "preview" ? (
             <>
               <Button
@@ -327,10 +380,11 @@ export function ModuleImportDialog({
               </Button>
               <Button
                 type="button"
-                disabled={Boolean(validationError) || isImporting}
+                disabled={Boolean(validationError)}
+                loading={isImporting}
+                loadingText="Importowanie…"
                 onClick={() => void submit()}
               >
-                {isImporting && <LoaderCircle className="animate-spin" />}
                 {importsIntoCurrentModule
                   ? "Dodaj do modułu"
                   : "Importuj moduł"}
@@ -342,7 +396,7 @@ export function ModuleImportDialog({
                 type="button"
                 variant="outline"
                 disabled={isParsing}
-                onClick={onClose}
+                onClick={close.requestClose}
               >
                 Anuluj
               </Button>
@@ -487,7 +541,7 @@ function ImportSourceStep({
   onQuizletSwapSidesChange,
 }: ImportSourceStepProps) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto py-2">
+    <div className="min-w-0 shrink-0 py-1 lg:min-h-0 lg:flex-1 lg:overflow-y-auto lg:py-2">
       <div
         className={cn(
           "grid grid-cols-1 gap-3",
@@ -497,6 +551,7 @@ function ImportSourceStep({
               ? "sm:grid-cols-2"
               : "sm:grid-cols-3",
         )}
+        role="group"
         aria-label="Źródło importu"
       >
         {allowedSources.includes("docx") && (
@@ -597,7 +652,7 @@ function SourceCard({
     >
       <span
         className={cn(
-          "rounded-lg border bg-background p-2.5",
+          "shrink-0 rounded-lg border bg-background p-2.5",
           active ? "text-primary" : "text-muted-foreground",
         )}
       >
@@ -634,8 +689,8 @@ function WordSourceForm({
   | "onFileChange"
 >) {
   return (
-    <div className="mt-5 grid items-stretch gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="flex min-h-80 flex-col rounded-xl border bg-muted/10 p-5 sm:p-7">
+    <div className="mt-4 grid min-w-0 items-stretch gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] lg:gap-5">
+      <section className="flex min-w-0 flex-col rounded-xl border bg-muted/10 p-4 sm:min-h-80 sm:p-7">
         <div>
           <h3 className="font-semibold">Wybierz dokument</h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -644,6 +699,8 @@ function WordSourceForm({
         </div>
         <input
           ref={fileInputRef}
+          name="docxFile"
+          aria-label="Dokument Word DOCX"
           className="sr-only"
           type="file"
           accept=".docx,application/vnd.openxmlformats-officedocument.wordprocessingml.document"
@@ -653,7 +710,7 @@ function WordSourceForm({
         <button
           type="button"
           className={cn(
-            "mt-5 flex min-h-52 flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+            "mt-4 flex min-h-36 min-w-0 flex-1 flex-col sm:min-h-52 items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
             isDragging && "border-primary bg-primary/5",
             draftReady &&
               !isDragging &&
@@ -683,14 +740,14 @@ function WordSourceForm({
           ) : (
             <FileUp className="size-9 text-primary" />
           )}
-          <span className="mt-4 font-medium">
+          <span className="mt-4 max-w-full font-medium [overflow-wrap:anywhere]">
             {isParsing
               ? "Odczytywanie dokumentu…"
               : draftReady
                 ? fileName
                 : "Przeciągnij tutaj plik DOCX"}
           </span>
-          <span className="mt-1 text-sm text-muted-foreground">
+          <span className="mt-1 max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {draftReady
               ? "Dokument jest gotowy. Kliknij, aby wybrać inny plik."
               : "lub kliknij, aby wybrać plik"}
@@ -701,7 +758,7 @@ function WordSourceForm({
         </p>
       </section>
 
-      <aside className="rounded-xl border bg-muted/20 p-5 sm:p-6">
+      <aside className="min-w-0 rounded-xl border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-6">
         <div className="flex items-start gap-3">
           <div className="rounded-lg border bg-background p-2.5 text-primary">
             <FileText className="size-5" />
@@ -760,12 +817,13 @@ function QuizletSourceForm({
   onSwapSidesChange,
 }: QuizletSourceFormProps) {
   return (
-    <div className="mt-5 grid items-stretch gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="rounded-xl border bg-muted/10 p-5 sm:p-7">
+    <div className="mt-4 grid min-w-0 items-stretch gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] lg:gap-5">
+      <section className="min-w-0 rounded-xl border bg-muted/10 p-4 sm:p-7">
         {showModuleName && (
           <label className="block space-y-2 text-sm font-medium">
             <span>Nazwa modułu</span>
             <Input
+              name="quizletName"
               value={name}
               maxLength={MODULE_NAME_MAX_LENGTH}
               onChange={(event) => onNameChange(event.target.value)}
@@ -780,7 +838,8 @@ function QuizletSourceForm({
         >
           <span>Fiszki z Quizleta</span>
           <Textarea
-            className="min-h-52 resize-y font-mono text-sm"
+            className="min-h-36 w-full min-w-0 resize-y font-mono text-sm sm:min-h-52"
+            name="quizletText"
             value={text}
             placeholder={
               "Mitochondrium\tElektrownia komórki\nJądro\tPrzechowuje DNA"
@@ -794,6 +853,7 @@ function QuizletSourceForm({
             <span>Termin i definicja</span>
             <select
               className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              name="termSeparator"
               value={termSeparator}
               onChange={(event) =>
                 onTermSeparatorChange(
@@ -811,6 +871,7 @@ function QuizletSourceForm({
             <span>Kolejne fiszki</span>
             <select
               className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+              name="rowSeparator"
               value={rowSeparator}
               onChange={(event) =>
                 onRowSeparatorChange(event.target.value as QuizletRowSeparator)
@@ -826,6 +887,7 @@ function QuizletSourceForm({
           <input
             type="checkbox"
             className="size-4 accent-primary"
+            name="swapSides"
             checked={swapSides}
             onChange={(event) => onSwapSidesChange(event.target.checked)}
           />
@@ -833,7 +895,7 @@ function QuizletSourceForm({
         </label>
       </section>
 
-      <aside className="rounded-xl border bg-muted/20 p-5 sm:p-6">
+      <aside className="min-w-0 rounded-xl border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-6">
         <div className="flex items-start gap-3">
           <div className="rounded-lg border bg-background p-2.5 text-primary">
             <BookOpenText className="size-5" />
@@ -878,8 +940,8 @@ function AnkiSourceForm({
   onFileChange: (event: ChangeEvent<HTMLInputElement>) => void;
 }) {
   return (
-    <div className="mt-5 grid items-stretch gap-5 md:grid-cols-[minmax(0,1fr)_20rem]">
-      <section className="flex min-h-80 flex-col rounded-xl border bg-muted/10 p-5 sm:p-7">
+    <div className="mt-4 grid min-w-0 items-stretch gap-4 lg:mt-5 lg:grid-cols-[minmax(0,1fr)_minmax(15rem,20rem)] lg:gap-5">
+      <section className="flex min-w-0 flex-col rounded-xl border bg-muted/10 p-4 sm:min-h-80 sm:p-7">
         <div>
           <h3 className="font-semibold">Wybierz eksport Anki</h3>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -891,6 +953,7 @@ function AnkiSourceForm({
           className="sr-only"
           type="file"
           accept=".apkg,.txt,.csv,application/zip,text/plain,text/csv"
+          name="ankiFile"
           aria-label="Plik eksportu Anki"
           tabIndex={-1}
           onChange={onFileChange}
@@ -898,7 +961,7 @@ function AnkiSourceForm({
         <button
           type="button"
           className={cn(
-            "mt-5 flex min-h-52 flex-1 flex-col items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
+            "mt-4 flex min-h-36 min-w-0 flex-1 flex-col sm:min-h-52 items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
             isDragging && "border-primary bg-primary/5",
             draftReady &&
               !isDragging &&
@@ -929,14 +992,14 @@ function AnkiSourceForm({
           ) : (
             <FileUp className="size-9 text-primary" />
           )}
-          <span className="mt-4 font-medium">
+          <span className="mt-4 max-w-full font-medium [overflow-wrap:anywhere]">
             {isParsing
               ? "Odczytywanie eksportu…"
               : draftReady
                 ? fileName
                 : "Przeciągnij eksport Anki"}
           </span>
-          <span className="mt-1 text-sm text-muted-foreground">
+          <span className="mt-1 max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">
             {draftReady
               ? "Eksport jest gotowy. Kliknij, aby wybrać inny plik."
               : "lub kliknij, aby wybrać plik"}
@@ -948,7 +1011,7 @@ function AnkiSourceForm({
         </p>
       </section>
 
-      <aside className="rounded-xl border bg-muted/20 p-5 sm:p-6">
+      <aside className="min-w-0 rounded-xl border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-6">
         <div className="flex items-start gap-3">
           <div className="rounded-lg border bg-background p-2.5 text-primary">
             <Layers3 className="size-5" />
@@ -1047,13 +1110,14 @@ function ContentImportPreview({
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-5 overflow-hidden lg:grid-cols-[minmax(20rem,0.85fr)_minmax(22rem,1.15fr)] lg:grid-rows-1">
-      <section className="min-h-0 overflow-y-auto rounded-xl border bg-muted/10 p-4 pr-3 sm:p-5">
+    <div className="grid min-w-0 shrink-0 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:gap-5 lg:overflow-hidden">
+      <section className="max-h-64 min-w-0 overflow-y-auto overscroll-contain rounded-xl border bg-muted/10 p-3 sm:p-5 lg:max-h-none lg:min-h-0">
         <div className="space-y-4">
           {showModuleName && (
             <label className="block space-y-2 text-sm font-medium">
               <span>Nazwa modułu</span>
               <Input
+                name="moduleName"
                 value={draft.name}
                 maxLength={MODULE_NAME_MAX_LENGTH}
                 disabled={isImporting}
@@ -1104,6 +1168,7 @@ function ContentImportPreview({
                       <Input
                         autoFocus
                         className="h-8"
+                        name="chapterTitle"
                         value={chapter.title}
                         disabled={isImporting}
                         aria-label="Nazwa rozdziału"
@@ -1182,12 +1247,13 @@ function ContentImportPreview({
         </div>
       </section>
 
-      <section className="min-h-0 overflow-y-auto rounded-xl border p-4 sm:p-5">
+      <section className="min-w-0 rounded-xl border p-3 [overflow-wrap:anywhere] sm:p-5 lg:min-h-0 lg:overflow-y-auto">
         {selectedTopic ? (
           <>
             <label className="block space-y-2 text-sm font-medium">
               <span>Nazwa tematu</span>
               <Input
+                name="topicTitle"
                 value={selectedTopic.title}
                 disabled={isImporting}
                 aria-invalid={!selectedTopic.title.trim()}
@@ -1198,7 +1264,7 @@ function ContentImportPreview({
               <h3 className="text-xs font-semibold tracking-wide text-muted-foreground uppercase">
                 Podgląd treści
               </h3>
-              <div className="mt-3">
+              <div className="mt-3 min-w-0 overflow-x-auto">
                 {richTextModule ? (
                   <richTextModule.RichTextViewer
                     key={`${preview.chapter}:${preview.topic}`}
@@ -1274,12 +1340,13 @@ function QuestionImportPreview({
   }
 
   return (
-    <div className="grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)_minmax(0,1fr)] gap-5 overflow-hidden lg:grid-cols-[minmax(20rem,0.85fr)_minmax(22rem,1.15fr)] lg:grid-rows-1">
-      <section className="min-h-0 overflow-y-auto rounded-xl border bg-muted/10 p-4 sm:p-5">
+    <div className="grid min-w-0 shrink-0 gap-4 lg:min-h-0 lg:flex-1 lg:grid-cols-[minmax(0,0.85fr)_minmax(0,1.15fr)] lg:grid-rows-1 lg:gap-5 lg:overflow-hidden">
+      <section className="max-h-64 min-w-0 overflow-y-auto overscroll-contain rounded-xl border bg-muted/10 p-3 sm:p-5 lg:max-h-none lg:min-h-0">
         {showModuleName && (
           <label className="block space-y-2 text-sm font-medium">
             <span>Nazwa modułu</span>
             <Input
+              name="moduleName"
               value={draft.name}
               maxLength={MODULE_NAME_MAX_LENGTH}
               disabled={isImporting}
@@ -1401,7 +1468,7 @@ function QuestionImportPreview({
         </div>
       </section>
 
-      <section className="min-h-0 overflow-y-auto rounded-xl border p-4 sm:p-5">
+      <section className="min-w-0 rounded-xl border p-3 [overflow-wrap:anywhere] sm:p-5 lg:min-h-0 lg:overflow-y-auto">
         {question ? (
           <>
             <h3 className="mb-5 font-semibold">
@@ -1412,6 +1479,7 @@ function QuestionImportPreview({
                 <label className="block space-y-2 text-sm font-medium">
                   <span>Rozdział z talii Anki</span>
                   <Input
+                    name="questionChapterTitle"
                     value={question.chapterTitle ?? ""}
                     disabled={isImporting}
                     maxLength={MAX_QUESTION_FIELD_LENGTH}
@@ -1429,6 +1497,7 @@ function QuestionImportPreview({
                 <label className="block space-y-2 text-sm font-medium">
                   <span>Temat z podtalii</span>
                   <Input
+                    name="questionTopicTitle"
                     value={question.topicTitle ?? ""}
                     disabled={isImporting || !question.chapterTitle?.trim()}
                     maxLength={MAX_QUESTION_FIELD_LENGTH}

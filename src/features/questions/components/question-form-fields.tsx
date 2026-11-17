@@ -1,3 +1,4 @@
+import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -24,6 +25,33 @@ export function QuestionFormFields({
   disabled = false,
   idPrefix = "question",
 }: Props) {
+  const uniqueId = useId();
+  const prefix = `${idPrefix}-${uniqueId}`;
+  const [touched, setTouched] = useState<Set<string>>(new Set());
+  const [announcement, setAnnouncement] = useState("");
+  const pendingFocus = useRef<number | null>(null);
+  const addButton = useRef<HTMLButtonElement>(null);
+  const touch = (field: string) =>
+    setTouched((current) => new Set(current).add(field));
+  const questionError = !value.content.trim() ? "Podaj treść pytania." : "";
+  const optionError = (index: number) => {
+    const content = value.options[index].content.trim().toLocaleLowerCase("pl");
+    if (!content) return "Uzupełnij odpowiedź.";
+    return value.options.some(
+      (option, other) =>
+        other !== index &&
+        option.content.trim().toLocaleLowerCase("pl") === content,
+    )
+      ? "Odpowiedzi nie mogą się powtarzać."
+      : "";
+  };
+  useEffect(() => {
+    if (pendingFocus.current === null) return;
+    document
+      .getElementById(`${prefix}-option-${pendingFocus.current}`)
+      ?.focus();
+    pendingFocus.current = null;
+  }, [prefix, value.options.length]);
   function updateOption(
     index: number,
     update: Partial<(typeof value.options)[number]>,
@@ -45,14 +73,29 @@ export function QuestionFormFields({
     if (!options.some((option) => option.isCorrect) && options[0]) {
       options[0] = { ...options[0], isCorrect: true };
     }
+    pendingFocus.current = Math.min(index, options.length - 1);
+    setAnnouncement(`Usunięto odpowiedź ${index + 1}.`);
     onChange(setQuestionOptions(value, options));
   }
 
   return (
     <div className="space-y-5">
-      <label className="block space-y-2">
-        <span className="font-medium">Pytanie</span>
+      <p id={`${prefix}-required`} className="text-sm text-muted-foreground">
+        Pytanie i odpowiedzi są wymagane. Zaznacz jedną poprawną odpowiedź.
+      </p>
+      <p role="status" aria-atomic="true" className="sr-only">
+        {announcement}
+      </p>
+      <div className="space-y-2">
+        <label htmlFor={`${prefix}-content`} className="font-medium">
+          Pytanie
+        </label>
         <Textarea
+          id={`${prefix}-content`}
+          required
+          aria-describedby={`${prefix}-required${touched.has("content") && questionError ? ` ${prefix}-content-error` : ""}`}
+          aria-invalid={touched.has("content") && Boolean(questionError)}
+          onBlur={() => touch("content")}
           className="min-h-24"
           maxLength={QUESTION_CONTENT_MAX_LENGTH}
           value={value.content}
@@ -61,26 +104,40 @@ export function QuestionFormFields({
             onChange({ ...value, content: event.target.value })
           }
         />
-      </label>
+        {touched.has("content") && questionError && (
+          <span
+            id={`${prefix}-content-error`}
+            className="block text-sm text-destructive"
+          >
+            {questionError}
+          </span>
+        )}
+      </div>
 
-      <div className="space-y-3">
+      <fieldset
+        className="space-y-3"
+        aria-describedby={`${prefix}-option-help`}
+      >
+        <legend className="font-medium">Odpowiedzi</legend>
         <div className="flex items-center justify-between gap-3">
-          <span className="font-medium">Odpowiedzi</span>
           <Button
+            ref={addButton}
             type="button"
             size="sm"
             variant="outline"
             disabled={
               disabled || value.options.length >= QUESTION_OPTION_MAX_COUNT
             }
-            onClick={() =>
+            onClick={() => {
+              pendingFocus.current = value.options.length;
+              setAnnouncement(`Dodano odpowiedź ${value.options.length + 1}.`);
               onChange(
                 setQuestionOptions(value, [
                   ...value.options,
                   { content: "", isCorrect: false },
                 ]),
-              )
-            }
+              );
+            }}
           >
             <Plus /> Dodaj odpowiedź
           </Button>
@@ -90,7 +147,8 @@ export function QuestionFormFields({
             <input
               className="mt-3"
               type="radio"
-              name={`${idPrefix}-correct`}
+              name={`${prefix}-correct`}
+              required
               checked={option.isCorrect}
               disabled={disabled}
               aria-label={`Odpowiedź ${index + 1} jest poprawna`}
@@ -106,16 +164,39 @@ export function QuestionFormFields({
                 )
               }
             />
-            <Textarea
-              className="min-h-20"
-              maxLength={QUESTION_OPTION_MAX_LENGTH}
-              aria-label={`Odpowiedź ${index + 1}`}
-              value={option.content}
-              disabled={disabled}
-              onChange={(event) =>
-                updateOption(index, { content: event.target.value })
-              }
-            />
+            <div className="min-w-0 flex-1">
+              <label htmlFor={`${prefix}-option-${index}`} className="sr-only">
+                Odpowiedź {index + 1}
+              </label>
+              <Textarea
+                id={`${prefix}-option-${index}`}
+                required
+                aria-invalid={
+                  touched.has(`option-${index}`) && Boolean(optionError(index))
+                }
+                aria-describedby={
+                  touched.has(`option-${index}`) && optionError(index)
+                    ? `${prefix}-option-error-${index}`
+                    : undefined
+                }
+                onBlur={() => touch(`option-${index}`)}
+                className="min-h-20"
+                maxLength={QUESTION_OPTION_MAX_LENGTH}
+                value={option.content}
+                disabled={disabled}
+                onChange={(event) =>
+                  updateOption(index, { content: event.target.value })
+                }
+              />
+              {touched.has(`option-${index}`) && optionError(index) && (
+                <p
+                  id={`${prefix}-option-error-${index}`}
+                  className="mt-1 text-sm text-destructive"
+                >
+                  {optionError(index)}
+                </p>
+              )}
+            </div>
             <Button
               type="button"
               variant="ghost"
@@ -128,12 +209,15 @@ export function QuestionFormFields({
             </Button>
           </div>
         ))}
-        <p className="text-sm text-muted-foreground">
+        <p
+          id={`${prefix}-option-help`}
+          className="text-sm text-muted-foreground"
+        >
           {value.options.length >= 2
             ? "Materiał będzie dostępny jako fiszka i pytanie testowe."
             : "Materiał będzie dostępny tylko jako fiszka."}
         </p>
-      </div>
+      </fieldset>
 
       <label className="block space-y-2">
         <span className="font-medium">
@@ -141,6 +225,8 @@ export function QuestionFormFields({
           <span className="text-muted-foreground">(opcjonalne)</span>
         </span>
         <Textarea
+          id={`${prefix}-explanation`}
+          name="explanation"
           className="min-h-20"
           maxLength={QUESTION_EXPLANATION_MAX_LENGTH}
           value={value.explanation}

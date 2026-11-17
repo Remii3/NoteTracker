@@ -18,7 +18,7 @@ function session(savedSeconds = 0) {
   } as StudySession;
 }
 beforeEach(() => {
-  localStorage.clear();
+  save.mockReset().mockResolvedValue(undefined);
   vi.useFakeTimers();
   vi.spyOn(document, "visibilityState", "get").mockReturnValue("visible");
 });
@@ -27,12 +27,13 @@ afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
 });
+const save = vi.fn().mockResolvedValue(undefined);
 const advance = (ms: number) => act(() => vi.advanceTimersByTime(ms));
 
 it("counts across questions and freezes when the session ends", () => {
   const data = session();
   const { result, rerender } = renderHook(
-    ({ itemId, running }) => useSessionStopwatch(data, itemId, running),
+    ({ itemId, running }) => useSessionStopwatch(data, itemId, running, save),
     { initialProps: { itemId: "one", running: true } },
   );
   advance(3200);
@@ -48,7 +49,7 @@ it("counts across questions and freezes when the session ends", () => {
 it("pauses while hidden and resumes without counting time away", () => {
   const visibility = vi.spyOn(document, "visibilityState", "get");
   const { result } = renderHook(() =>
-    useSessionStopwatch(session(), "one", true),
+    useSessionStopwatch(session(), "one", true, save),
   );
   advance(2000);
   act(() => {
@@ -65,35 +66,57 @@ it("pauses while hidden and resumes without counting time away", () => {
   expect(result.current.seconds).toBe(5);
 });
 
-it("restores unanswered time and does not double count a saved answer", () => {
-  const first = renderHook(() => useSessionStopwatch(session(), "one", true));
-  advance(5000);
-  first.unmount();
-  const restored = renderHook(() =>
-    useSessionStopwatch(session(5), "two", true),
+it("resumes unanswered time from the database on a different device", async () => {
+  const data = session();
+  data.items[0].activeDurationMs = 7000;
+  data.items[0].questionElapsedMs = 3000;
+  const { result, unmount } = renderHook(() =>
+    useSessionStopwatch(data, "one", true, save),
   );
-  expect(restored.result.current.seconds).toBe(5);
+  expect(result.current.seconds).toBe(7);
+  expect(result.current.questionSeconds).toBe(3);
   advance(2000);
-  expect(restored.result.current.seconds).toBe(7);
-  restored.unmount();
-  const resumed = renderHook(() =>
-    useSessionStopwatch(session(5), "two", true),
-  );
-  expect(resumed.result.current.seconds).toBe(7);
+  await act(async () => {
+    await result.current.flush();
+  });
+  expect(save).toHaveBeenLastCalledWith(data.id, [
+    expect.objectContaining({
+      id: "one",
+      activeDurationMs: 9000,
+      questionElapsedMs: 5000,
+    }),
+  ]);
+  unmount();
 });
 
-it("still counts when browser storage is unavailable", () => {
-  vi.spyOn(Storage.prototype, "getItem").mockImplementation(() => {
-    throw new Error("blocked");
-  });
-  vi.spyOn(Storage.prototype, "setItem").mockImplementation(() => {
-    throw new Error("blocked");
-  });
+it("keeps unsaved checkpoints after a failed request and retries safely", async () => {
+  save.mockRejectedValueOnce(new Error("offline"));
   const { result } = renderHook(() =>
-    useSessionStopwatch(session(), "one", true),
+    useSessionStopwatch(session(), "one", true, save),
   );
   advance(2000);
-  expect(result.current.seconds).toBe(2);
+  await act(async () => {
+    await expect(result.current.flush()).rejects.toThrow("offline");
+  });
+  expect(result.current.syncFailed).toBe(true);
+  await act(async () => {
+    await result.current.flush();
+  });
+  expect(result.current.syncFailed).toBe(false);
+  expect(save.mock.calls[0][1]).toEqual(save.mock.calls[1][1]);
+});
+
+it("freezes question countdown on reveal while active session time continues", () => {
+  const data = session();
+  const { result, rerender } = renderHook(
+    ({ revealed }) => useSessionStopwatch(data, "one", true, save, revealed),
+    { initialProps: { revealed: false } },
+  );
+  advance(2000);
+  rerender({ revealed: true });
+  advance(3000);
+  expect(result.current.seconds).toBe(5);
+  expect(result.current.questionSeconds).toBe(2);
 });
 
 it("formats minutes and hours", () => {

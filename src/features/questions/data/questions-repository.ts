@@ -1,5 +1,6 @@
 import type {
   Question,
+  StudyProgress,
   QuestionOption,
   StudyMode,
   FsrsRating,
@@ -67,6 +68,7 @@ export interface QuestionsRepository {
     randomChapterCount: number;
     questionCount: number | null;
     hideFlashcardOptions: boolean;
+    questionTimerSeconds?: number | null;
     ratings?: number[];
     questionIds?: string[];
   }): Promise<string>;
@@ -76,6 +78,7 @@ export interface QuestionsRepository {
     limit?: number;
   }): Promise<{ sessions: StudySessionSummary[]; total: number }>;
   getSession(id: string): Promise<StudySession>;
+  saveProgress(sessionId: string, progress: StudyProgress[]): Promise<void>;
   answerItem(
     id: string,
     rating: FsrsRating,

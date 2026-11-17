@@ -1,11 +1,12 @@
 import { QuestionsPage as Questions } from "@/features/questions/components/questions-page";
 import { useModuleContext } from "../components/module-context";
-import { useSearchParams } from "react-router";
+import { Outlet, useMatch, useSearchParams } from "react-router";
 import { useUser } from "@/features/auth";
 import { dismissOnboarding } from "@/features/onboarding/lib/onboarding-storage";
 
 export function QuestionsPage() {
   const user = useUser();
+  const history = Boolean(useMatch("/:moduleSlug/questions/history"));
   const [searchParams, setSearchParams] = useSearchParams();
   const onboarding = searchParams.get("onboarding") === "questions";
   const {
@@ -16,6 +17,7 @@ export function QuestionsPage() {
     loadChapterTopics,
     navigateStudySession,
     navigateQuestionHistory,
+    navigateQuestions,
     moduleName,
   } = useModuleContext();
 
@@ -30,6 +32,9 @@ export function QuestionsPage() {
       loadTopics={loadChapterTopics}
       onOpenSession={navigateStudySession}
       onOpenHistory={navigateQuestionHistory}
+      onBackToQuestions={navigateQuestions}
+      view={history ? "history" : "questions"}
+      historyContent={<Outlet />}
       generationService={questionGenerationService}
       onboarding={onboarding}
       onFinishOnboarding={() => {

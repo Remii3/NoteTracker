@@ -1,9 +1,10 @@
+import { ratingLabels, studyModeLabel } from "../model/study-labels";
 import {
   formatSessionTime,
   useSessionStopwatch,
 } from "../hooks/use-session-stopwatch";
 import { FlashcardTimer } from "./flashcard-timer";
-import { loadFlashcardTimer } from "../model/flashcard-timer";
+import { Alert, AlertDescription } from "@/components/ui/alert";
 
 import {
   createAnswerGuard,
@@ -90,9 +91,8 @@ function LoadedStudySession({
   timeLimitMinutes,
 }: Omit<Props, "sessionId"> & { initialSession: Session }) {
   const [session, setSession] = useState(initialSession);
-  const [flashcardTimerSeconds] = useState(() =>
-    loadFlashcardTimer(initialSession.id),
-  );
+  const flashcardTimerSeconds =
+    initialSession.configuration.questionTimerSeconds ?? null;
   const configuredTimeLimit =
     typeof initialSession.configuration.timeLimitMinutes === "number"
       ? initialSession.configuration.timeLimitMinutes
@@ -112,7 +112,11 @@ function LoadedStudySession({
   const [readyToFinish, setReadyToFinish] = useState(() =>
     initialSession.items.every((item) => item.result !== null),
   );
-  const [revealed, setRevealed] = useState(false);
+  const [revealed, setRevealed] = useState(
+    () =>
+      initialSession.mode === "flashcards" &&
+      (initialSession.items[index]?.answerRevealed ?? false),
+  );
   const [saving, setSaving] = useState(false);
   const answerGuard = useRef(createAnswerGuard());
   const [failedTimeoutId, setFailedTimeoutId] = useState<string | null>(null);
@@ -125,14 +129,14 @@ function LoadedStudySession({
       ? null
       : Math.max(0, Math.ceil((initialDeadline - Date.now()) / 1_000)),
   );
-  // After a test answer, attribute time spent reading feedback to the next
-  // unanswered item so it is included in the next persisted duration.
-  const currentItemId =
-    (session.items[index]?.result
-      ? (session.items.find((item) => item.result === null) ??
-        session.items[index])
-      : session.items[index]
-    )?.id ?? "";
+  const currentItemId = session.items[index]?.id ?? "";
+  const saveProgress = useCallback(
+    (
+      id: string,
+      progress: Parameters<QuestionsRepository["saveProgress"]>[1],
+    ) => repository.saveProgress(id, progress),
+    [repository],
+  );
 
   useEffect(() => {
     if (!effectiveTimeLimit || session.status !== "in_progress") return;
@@ -156,15 +160,35 @@ function LoadedStudySession({
     session,
     currentItemId,
     session.status === "in_progress" &&
+      !saving &&
       !readyToFinish &&
       !timeExpired &&
       session.items.some((item) => item.result === null),
+    saveProgress,
+    revealed,
   );
   const activeSeconds = stopwatch.itemSeconds;
+  async function closeSession() {
+    if (saving) return;
+    setSaving(true);
+    try {
+      await stopwatch.flush();
+      onClose();
+    } catch {
+      toast.add({
+        data: { type: "error" },
+        description:
+          "Nie udało się zapisać czasu. Spróbuj ponownie przed wyjściem.",
+      });
+    } finally {
+      setSaving(false);
+    }
+  }
   async function finish() {
     if (saving) return;
     setSaving(true);
     try {
+      await stopwatch.flush();
       await repository.completeSession(session.id);
       setSession((current) => ({ ...current, status: "completed" }));
     } catch {
@@ -183,6 +207,7 @@ function LoadedStudySession({
       const duration = activeSeconds();
       setSaving(true);
       try {
+        await stopwatch.flush();
         await repository.answerItem(
           item.id,
           rating,
@@ -217,8 +242,56 @@ function LoadedStudySession({
         setSaving(false);
       }
     },
-    [activeSeconds, index, repository, saving, session],
+    [activeSeconds, index, repository, saving, session, stopwatch],
   );
+  useEffect(() => {
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (
+        event.repeat ||
+        event.ctrlKey ||
+        event.metaKey ||
+        event.altKey ||
+        saving ||
+        readyToFinish ||
+        timeExpired ||
+        session.status !== "in_progress"
+      )
+        return;
+      const target = event.target;
+      if (
+        target instanceof HTMLElement &&
+        target.closest(
+          "button, input, select, textarea, [contenteditable=true], [role=dialog]",
+        )
+      )
+        return;
+      const current = session.items[index];
+      if (session.mode === "flashcards") {
+        if (event.code === "Space" && !revealed) {
+          event.preventDefault();
+          setRevealed(true);
+        } else if (revealed && /^[1-4]$/.test(event.key)) {
+          event.preventDefault();
+          void record(Number(event.key) as FsrsRating);
+        }
+      } else if (!revealed && /^[1-9]$/.test(event.key)) {
+        const option = current.options[Number(event.key) - 1];
+        if (option) {
+          event.preventDefault();
+          void choose(option.id);
+        }
+      } else if (
+        revealed &&
+        current.result &&
+        (event.code === "Space" || event.key === "Enter")
+      ) {
+        event.preventDefault();
+        advanceTest();
+      }
+    };
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  });
   const successful = session.items.filter(
     (item) => item.result === "remembered" || item.result === "correct",
   ).length;
@@ -250,16 +323,20 @@ function LoadedStudySession({
             </div>
           ) : (
             <div className="mt-6 grid grid-cols-2 gap-3 sm:grid-cols-4">
-              <ResultCard value={ratingCounts[1]} label="Nie pamiętam" />
-              <ResultCard value={ratingCounts[2]} label="Trudne" />
-              <ResultCard value={ratingCounts[3]} label="Pamiętam" emphasized />
-              <ResultCard value={ratingCounts[4]} label="Łatwe" />
+              <ResultCard value={ratingCounts[1]} label={ratingLabels[1]} />
+              <ResultCard value={ratingCounts[2]} label={ratingLabels[2]} />
+              <ResultCard
+                value={ratingCounts[3]}
+                label={ratingLabels[3]}
+                emphasized
+              />
+              <ResultCard value={ratingCounts[4]} label={ratingLabels[4]} />
             </div>
           )}
           <p className="mt-4 text-sm text-muted-foreground">
             Aktywna nauka: {formatSessionTime(stopwatch.seconds)}
           </p>
-          <Button className="mt-6" onClick={onClose}>
+          <Button className="mt-6" onClick={() => void closeSession()}>
             {onCloseLabel}
           </Button>
         </div>
@@ -272,7 +349,9 @@ function LoadedStudySession({
       <main className="grid flex-1 place-items-center p-8">
         <div className="space-y-4 text-center">
           <h1 className="text-2xl font-semibold">
-            {timeExpired ? "10 minut minęło" : "Wszystkie odpowiedzi zapisane"}
+            {timeExpired
+              ? "Upłynął limit czasu sesji"
+              : "Wszystkie odpowiedzi zapisane"}
           </h1>
           <p>
             {timeExpired
@@ -285,7 +364,11 @@ function LoadedStudySession({
           <Button disabled={saving} onClick={() => void finish()}>
             {saving ? "Zapisywanie…" : "Zakończ sesję"}
           </Button>
-          <Button variant="outline" disabled={saving} onClick={onClose}>
+          <Button
+            variant="outline"
+            disabled={saving}
+            onClick={() => void closeSession()}
+          >
             Wróć do bazy pytań
           </Button>
         </div>
@@ -329,6 +412,7 @@ function LoadedStudySession({
     );
 
     try {
+      await stopwatch.flush();
       await repository.answerItem(item.id, rating, optionId, duration);
     } catch {
       answerGuard.current.release(item.id);
@@ -379,13 +463,32 @@ function LoadedStudySession({
           size="sm"
           variant="outline"
           aria-label={onCloseLabel}
-          onClick={onClose}
+          disabled={saving}
+          onClick={() => void closeSession()}
         >
           <ArrowLeft />
           <span className="hidden sm:inline">Wyjdź</span>
         </Button>
       </AppHeaderActions>
       <div className="mx-auto max-w-3xl">
+        {stopwatch.syncFailed && (
+          <Alert variant="destructive" className="mb-4">
+            <AlertDescription>
+              <p>
+                Nie udało się zapisać czasu sesji. Zapisz postęp przed zmianą
+                urządzenia.
+              </p>
+              <Button
+                className="mt-2"
+                size="sm"
+                variant="outline"
+                onClick={() => void stopwatch.flush().catch(() => {})}
+              >
+                Ponów zapis
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         <div className="mb-4 flex flex-wrap justify-between gap-2 text-sm text-muted-foreground">
           <span>
             Pytanie {index + 1} z {session.items.length}
@@ -393,17 +496,21 @@ function LoadedStudySession({
           <span>Czas sesji: {formatSessionTime(stopwatch.seconds)}</span>
           <span>
             {remainingSeconds === null
-              ? session.mode === "test"
-                ? "Test"
-                : "Fiszki"
+              ? studyModeLabel(session.mode)
               : `Pozostało ${formatCountdown(remainingSeconds)}`}
           </span>
         </div>
         <Progress value={((index + 1) / session.items.length) * 100} />
+        <p className="mt-2 hidden text-xs text-muted-foreground sm:block">
+          {session.mode === "flashcards"
+            ? "Skróty: spacja — pokaż odpowiedź, 1–4 — ocena"
+            : "Skróty: 1–9 — odpowiedź, spacja lub Enter — następne pytanie"}
+        </p>
         {flashcardTimerSeconds !== null && (
           <FlashcardTimer
             key={item.id}
             seconds={flashcardTimerSeconds}
+            elapsedSeconds={stopwatch.questionSeconds}
             revealed={revealed}
             onExpire={session.mode === "test" ? () => void choose() : undefined}
           />
@@ -510,7 +617,7 @@ function LoadedStudySession({
                 disabled={saving}
                 onClick={() => void record(1)}
               >
-                Nie pamiętam
+                {ratingLabels[1]}
               </Button>
               <Button
                 size="lg"
@@ -518,14 +625,14 @@ function LoadedStudySession({
                 disabled={saving}
                 onClick={() => void record(2)}
               >
-                Trudne
+                {ratingLabels[2]}
               </Button>
               <Button
                 size="lg"
                 disabled={saving}
                 onClick={() => void record(3)}
               >
-                Pamiętam
+                {ratingLabels[3]}
               </Button>
               <Button
                 size="lg"
@@ -533,7 +640,7 @@ function LoadedStudySession({
                 disabled={saving}
                 onClick={() => void record(4)}
               >
-                Łatwe
+                {ratingLabels[4]}
               </Button>
             </div>
           ) : (

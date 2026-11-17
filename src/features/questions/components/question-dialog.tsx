@@ -1,3 +1,7 @@
+import { ModalStatus } from "@/components/modal-status";
+import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { SectionError } from "./section-error";
+import { useChapterTopics } from "../hooks/use-chapter-topics";
 import type { Chapter, Topic } from "@/features/notes/types/model";
 import {
   Combobox,
@@ -17,7 +21,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Question } from "../model/types";
-import { useEffect, useState } from "react";
+import { useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -37,7 +41,7 @@ type Props = {
   repository: QuestionsRepository;
   loadTopics: (chapterId: string) => Promise<Topic[] | null>;
   onClose: () => void;
-  onSaved: () => void;
+  onSaved: () => void | Promise<void>;
 };
 
 type SelectOption = {
@@ -55,6 +59,8 @@ export function QuestionDialog({
   onClose,
   onSaved,
 }: Props) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const formId = useId();
   const [form, setForm] = useState(() =>
     createQuestionFormValue(question ?? undefined),
   );
@@ -64,15 +70,31 @@ export function QuestionDialog({
   const [topicId, setTopicId] = useState(
     question?.topicId ?? initialTopicId ?? "",
   );
-  const [topics, setTopics] = useState<Topic[]>(
-    chapters.find((item) => item.id === chapterId)?.topics ?? [],
-  );
-  const [topicsLoading, setTopicsLoading] = useState(Boolean(chapterId));
-  const [topicsError, setTopicsError] = useState(false);
+  const {
+    topics,
+    loading: topicsLoading,
+    failed: topicsError,
+    retry: retryTopics,
+  } = useChapterTopics(chapterId, loadTopics);
   const [saving, setSaving] = useState(false);
   const [duplicateStatus, setDuplicateStatus] = useState<
     "exact" | "same_content" | null
   >(null);
+  const pending = useRef(false);
+  const [saved, setSaved] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [initial] = useState(() =>
+    JSON.stringify({
+      form: createQuestionFormValue(question ?? undefined),
+      chapterId: question?.chapterId ?? initialChapterId ?? "",
+      topicId: question?.topicId ?? initialTopicId ?? "",
+    }),
+  );
+  const close = useUnsavedDialog({
+    dirty: !saved && initial !== JSON.stringify({ form, chapterId, topicId }),
+    busy: () => pending.current,
+    onClose,
+  });
   const chapterOptions: SelectOption[] = chapters.map((chapter) => ({
     value: chapter.id,
     label: chapter.title,
@@ -86,218 +108,286 @@ export function QuestionDialog({
   const selectedTopicOption =
     topicOptions.find((option) => option.value === topicId) ?? null;
 
-  useEffect(() => {
-    if (!chapterId) {
-      queueMicrotask(() => {
-        setTopics([]);
-        setTopicsLoading(false);
-        setTopicsError(false);
-      });
-      return;
-    }
-    let cancelled = false;
-    queueMicrotask(() => {
-      if (cancelled) return;
-      setTopicsLoading(true);
-      setTopicsError(false);
-    });
-    void loadTopics(chapterId).then((items) => {
-      if (cancelled) return;
-      setTopics(items ?? []);
-      setTopicsLoading(false);
-      setTopicsError(items === null);
-      setTopicId((current) =>
-        current && !items?.some((topic) => topic.id === current) ? "" : current,
-      );
-    });
-    return () => {
-      cancelled = true;
-    };
-  }, [chapterId, loadTopics]);
   const validationError = validateQuestionForm(form);
 
   async function saveQuestion(allowSameContent = false) {
-    const normalized = normalizeQuestionForm(form);
+    if (pending.current || (!saved && validationError)) return;
+    pending.current = true;
     setSaving(true);
+    setError(null);
+    let written = saved;
     try {
-      const duplicate = await repository.getDuplicateStatus({
-        id: question?.id,
-        content: normalized.content,
-        options: normalized.options,
-      });
-      if (duplicate?.kind === "exact") {
-        setDuplicateStatus("exact");
-        return;
+      if (!written) {
+        const normalized = normalizeQuestionForm(form);
+        const duplicate = await repository.getDuplicateStatus({
+          id: question?.id,
+          content: normalized.content,
+          options: normalized.options,
+        });
+        if (duplicate?.kind === "exact") {
+          setDuplicateStatus("exact");
+          return;
+        }
+        if (duplicate?.kind === "same_content" && !allowSameContent) {
+          setDuplicateStatus("same_content");
+          return;
+        }
+        await repository.save({
+          id: question?.id,
+          chapterId: chapterId || null,
+          topicId: topicId || null,
+          content: normalized.content,
+          explanation: normalized.explanation || null,
+          options: normalized.options,
+        });
+        written = true;
+        setSaved(true);
       }
-      if (duplicate?.kind === "same_content" && !allowSameContent) {
-        setDuplicateStatus("same_content");
-        return;
-      }
-
-      await repository.save({
-        id: question?.id,
-        chapterId: chapterId || null,
-        topicId: topicId || null,
-        content: normalized.content,
-        explanation: normalized.explanation || null,
-        options: normalized.options,
-      });
-      onSaved();
+      await onSaved();
       onClose();
       toast.add({
         data: { type: "success" },
         description: "Zapisano pytanie.",
       });
-    } catch (error: unknown) {
-      toast.add({
-        data: { type: "error" },
-        description:
-          error instanceof Error
-            ? error.message
+    } catch (caught) {
+      setError(
+        written
+          ? "Pytanie zostało zapisane, ale nie udało się odświeżyć listy. Ponów odświeżenie."
+          : caught instanceof Error
+            ? caught.message
             : "Nie udało się zapisać pytania.",
-      });
+      );
     } finally {
+      pending.current = false;
       setSaving(false);
     }
   }
 
   return (
-    <Dialog open onOpenChange={(open) => !open && onClose()}>
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-xl">
-        <DialogHeader>
-          <DialogTitle>
-            {question ? "Edytuj pytanie" : "Dodaj pytanie"}
-          </DialogTitle>
-          <DialogDescription>
-            Dodaj odpowiedzi i wskaż prawidłową. Dwie lub więcej odpowiedzi
-            udostępnią materiał również w testach.
-          </DialogDescription>
-        </DialogHeader>
-        <QuestionFormFields
-          value={form}
-          onChange={(value) => {
-            setForm(value);
-            setDuplicateStatus(null);
+    <Dialog open onOpenChange={(open) => !open && close.requestClose()}>
+      <DialogContent
+        initialFocus={titleRef}
+        showCloseButton={!saving}
+        className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-xl"
+      >
+        {close.confirmation}
+        <ModalStatus message={saving ? "Zapisywanie pytania…" : undefined} />
+        <form
+          noValidate
+          className="flex min-h-0 flex-col gap-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void saveQuestion(duplicateStatus === "same_content");
           }}
-          disabled={saving}
-        />
-        <div className="grid gap-4 sm:grid-cols-2">
-          <div className="space-y-2">
-            <span className="font-medium">Rozdział</span>
-            <Combobox
-              items={chapterOptions}
-              value={selectedChapterOption}
-              onValueChange={(option) => {
-                setChapterId(option?.value ?? "");
-                setTopicId("");
-                setTopics([]);
-                setTopicsError(false);
+        >
+          <DialogHeader>
+            <DialogTitle ref={titleRef} tabIndex={-1}>
+              {question ? "Edytuj pytanie" : "Dodaj pytanie"}
+            </DialogTitle>
+            <DialogDescription>
+              Dodaj odpowiedzi i wskaż prawidłową. Dwie lub więcej odpowiedzi
+              udostępnią materiał również w testach.
+            </DialogDescription>
+          </DialogHeader>
+          <fieldset
+            aria-label="Dane pytania"
+            aria-busy={saving}
+            disabled={saving || saved}
+            className="min-h-0 flex-1 space-y-5 overflow-y-auto pr-1"
+          >
+            <QuestionFormFields
+              value={form}
+              onChange={(value) => {
+                setForm(value);
+                setDuplicateStatus(null);
               }}
-              itemToStringLabel={(option) => option.label}
-              itemToStringValue={(option) => option.value}
-              isItemEqualToValue={(option, value) =>
-                option.value === value.value
+              disabled={saving || saved}
+            />
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div className="space-y-2">
+                <label htmlFor={`${formId}-chapter`} className="font-medium">
+                  Rozdział
+                </label>
+                <Combobox
+                  disabled={saving || saved}
+                  items={chapterOptions}
+                  value={selectedChapterOption}
+                  onValueChange={(option) => {
+                    setChapterId(option?.value ?? "");
+                    setTopicId("");
+                  }}
+                  itemToStringLabel={(option) => option.label}
+                  itemToStringValue={(option) => option.value}
+                  isItemEqualToValue={(option, value) =>
+                    option.value === value.value
+                  }
+                >
+                  <ComboboxInput
+                    className="w-full"
+                    id={`${formId}-chapter`}
+                    aria-describedby={
+                      !chapterId ? `${formId}-chapter-help` : undefined
+                    }
+                    aria-label="Rozdział"
+                    disabled={saving || saved}
+                    placeholder="Wyszukaj rozdział…"
+                    showClear={Boolean(selectedChapterOption)}
+                  />
+                  <ComboboxContent>
+                    <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
+                    <ComboboxList>
+                      <ComboboxCollection>
+                        {(option: SelectOption) => (
+                          <ComboboxItem key={option.value} value={option}>
+                            {option.label}
+                          </ComboboxItem>
+                        )}
+                      </ComboboxCollection>
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+                {!chapterId && (
+                  <span
+                    id={`${formId}-chapter-help`}
+                    className="block text-xs text-muted-foreground"
+                  >
+                    Pozostaw puste, aby nie przypisywać pytania.
+                  </span>
+                )}
+              </div>
+              <div className="space-y-2">
+                <label htmlFor={`${formId}-topic`} className="font-medium">
+                  Temat
+                </label>
+                <Combobox
+                  disabled={saving || saved}
+                  items={topicOptions}
+                  value={selectedTopicOption}
+                  onValueChange={(option) => setTopicId(option?.value ?? "")}
+                  itemToStringLabel={(option) => option.label}
+                  itemToStringValue={(option) => option.value}
+                  isItemEqualToValue={(option, value) =>
+                    option.value === value.value
+                  }
+                >
+                  <ComboboxInput
+                    className="w-full"
+                    id={`${formId}-topic`}
+                    aria-describedby={
+                      !chapterId || topicsLoading || topicsError
+                        ? `${formId}-topic-help`
+                        : undefined
+                    }
+                    aria-label="Temat"
+                    disabled={
+                      saving ||
+                      saved ||
+                      !chapterId ||
+                      topicsLoading ||
+                      topicsError
+                    }
+                    showClear={Boolean(selectedTopicOption)}
+                    placeholder={
+                      !chapterId
+                        ? "Najpierw wybierz rozdział"
+                        : topicsLoading
+                          ? "Ładowanie tematów…"
+                          : topicsError
+                            ? "Nie udało się pobrać tematów"
+                            : "Wyszukaj temat…"
+                    }
+                  />
+                  <ComboboxContent>
+                    <ComboboxEmpty>Nie znaleziono tematu.</ComboboxEmpty>
+                    <ComboboxList>
+                      <ComboboxCollection>
+                        {(option: SelectOption) => (
+                          <ComboboxItem key={option.value} value={option}>
+                            {option.label}
+                          </ComboboxItem>
+                        )}
+                      </ComboboxCollection>
+                    </ComboboxList>
+                  </ComboboxContent>
+                </Combobox>
+                {(!chapterId || topicsLoading || topicsError) && (
+                  <p
+                    id={`${formId}-topic-help`}
+                    className="text-xs text-muted-foreground"
+                  >
+                    {!chapterId
+                      ? "Najpierw wybierz rozdział."
+                      : topicsLoading
+                        ? "Ładowanie tematów…"
+                        : "Nie udało się pobrać tematów. Użyj przycisku Ponów."}
+                  </p>
+                )}
+                {!topicsLoading &&
+                  !topicsError &&
+                  chapterId &&
+                  !topics.length && (
+                    <span className="block text-xs text-muted-foreground">
+                      Ten rozdział nie ma jeszcze tematów.
+                    </span>
+                  )}
+              </div>
+            </div>
+            {duplicateStatus && (
+              <div
+                className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
+                role="alert"
+              >
+                {duplicateStatus === "exact"
+                  ? "Identyczne pytanie już istnieje w tym module. Zmień jego treść lub odpowiedzi."
+                  : "Pytanie o tej samej treści już istnieje w tym module, ale ma inne odpowiedzi. Możesz zapisać je mimo to."}
+              </div>
+            )}
+            {topicsError && (
+              <SectionError
+                message="Nie udało się pobrać tematów."
+                onRetry={retryTopics}
+              />
+            )}
+          </fieldset>
+          {error && <SectionError message={error} focusOnMount />}
+          {validationError && (
+            <p
+              id={`${formId}-validation`}
+              role="status"
+              className="text-sm text-muted-foreground"
+            >
+              {validationError}
+            </p>
+          )}
+          <DialogFooter className="shrink-0">
+            <Button
+              type="button"
+              variant="outline"
+              disabled={saving}
+              onClick={close.requestClose}
+            >
+              Anuluj
+            </Button>
+            <Button
+              type="submit"
+              aria-describedby={
+                validationError ? `${formId}-validation` : undefined
+              }
+              loading={saving}
+              loadingText="Zapisywanie…"
+              disabled={
+                !saved &&
+                (Boolean(validationError) || duplicateStatus === "exact")
               }
             >
-              <ComboboxInput
-                className="w-full"
-                placeholder="Wyszukaj rozdział…"
-                showClear={Boolean(selectedChapterOption)}
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
-                <ComboboxList>
-                  <ComboboxCollection>
-                    {(option: SelectOption) => (
-                      <ComboboxItem key={option.value} value={option}>
-                        {option.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxCollection>
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            {!chapterId && (
-              <span className="block text-xs text-muted-foreground">
-                Pozostaw puste, aby nie przypisywać pytania.
-              </span>
-            )}
-          </div>
-          <div className="space-y-2">
-            <span className="font-medium">Temat</span>
-            <Combobox
-              items={topicOptions}
-              value={selectedTopicOption}
-              onValueChange={(option) => setTopicId(option?.value ?? "")}
-              itemToStringLabel={(option) => option.label}
-              itemToStringValue={(option) => option.value}
-              isItemEqualToValue={(option, value) =>
-                option.value === value.value
-              }
-            >
-              <ComboboxInput
-                className="w-full"
-                disabled={!chapterId || topicsLoading || topicsError}
-                showClear={Boolean(selectedTopicOption)}
-                placeholder={
-                  !chapterId
-                    ? "Najpierw wybierz rozdział"
-                    : topicsLoading
-                      ? "Ładowanie tematów…"
-                      : topicsError
-                        ? "Nie udało się pobrać tematów"
-                        : "Wyszukaj temat…"
-                }
-              />
-              <ComboboxContent>
-                <ComboboxEmpty>Nie znaleziono tematu.</ComboboxEmpty>
-                <ComboboxList>
-                  <ComboboxCollection>
-                    {(option: SelectOption) => (
-                      <ComboboxItem key={option.value} value={option}>
-                        {option.label}
-                      </ComboboxItem>
-                    )}
-                  </ComboboxCollection>
-                </ComboboxList>
-              </ComboboxContent>
-            </Combobox>
-            {!topicsLoading && !topicsError && chapterId && !topics.length && (
-              <span className="block text-xs text-muted-foreground">
-                Ten rozdział nie ma jeszcze tematów.
-              </span>
-            )}
-          </div>
-        </div>
-        {duplicateStatus && (
-          <div
-            className="rounded-md border border-amber-500/40 bg-amber-500/10 p-3 text-sm"
-            role="alert"
-          >
-            {duplicateStatus === "exact"
-              ? "Identyczne pytanie już istnieje w tym module. Zmień jego treść lub odpowiedzi."
-              : "Pytanie o tej samej treści już istnieje w tym module, ale ma inne odpowiedzi. Możesz zapisać je mimo to."}
-          </div>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
-            Anuluj
-          </Button>
-          <Button
-            disabled={
-              Boolean(validationError) || saving || duplicateStatus === "exact"
-            }
-            onClick={() =>
-              void saveQuestion(duplicateStatus === "same_content")
-            }
-          >
-            {saving
-              ? "Zapisywanie…"
-              : duplicateStatus === "same_content"
-                ? "Zapisz mimo to"
-                : "Zapisz pytanie"}
-          </Button>
-        </DialogFooter>
+              {saved
+                ? "Ponów odświeżenie"
+                : duplicateStatus === "same_content"
+                  ? "Zapisz mimo to"
+                  : "Zapisz pytanie"}
+            </Button>
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

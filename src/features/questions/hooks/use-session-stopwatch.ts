@@ -1,109 +1,180 @@
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { StudySession } from "../model/types";
+import type { StudyProgress, StudySession } from "../model/types";
+export { formatSessionTime } from "../model/study-labels";
 
-export function formatSessionTime(seconds: number) {
-  const total = Math.max(0, Math.floor(seconds));
-  const minutes = Math.floor(total / 60);
-  const remainder = String(total % 60).padStart(2, "0");
-  return minutes < 60
-    ? `${String(minutes).padStart(2, "0")}:${remainder}`
-    : `${Math.floor(minutes / 60)}:${String(minutes % 60).padStart(2, "0")}:${remainder}`;
-}
+type SaveProgress = (
+  sessionId: string,
+  progress: StudyProgress[],
+) => Promise<void>;
 
-// Session IDs identify a single user's session. Keep per-item checkpoints so a
-// saved answer and a restored browser checkpoint never count the same time twice.
 export function useSessionStopwatch(
   session: StudySession,
   itemId: string,
   running: boolean,
+  saveProgress: SaveProgress,
+  revealed = false,
 ) {
-  const key = `study-stopwatch:${session.id}:${session.startedAt}`;
-  const [initial] = useState(() => {
-    let stored: Record<string, number> = {};
-    try {
-      const value: unknown = JSON.parse(localStorage.getItem(key) ?? "{}");
-      if (value && typeof value === "object" && !Array.isArray(value))
-        stored = value as Record<string, number>;
-    } catch {
-      /* Storage may be unavailable. Timing still works in memory. */
-    }
-    return Object.fromEntries(
-      session.items.map((item) => [
-        item.id,
-        Math.max(
-          item.activeDurationSeconds,
-          typeof stored[item.id] === "number" &&
-            Number.isFinite(stored[item.id])
-            ? Math.max(0, stored[item.id])
-            : 0,
-        ),
-      ]),
-    );
-  });
+  const [initial] = useState(
+    () =>
+      new Map(
+        session.items.map((item) => [
+          item.id,
+          {
+            id: item.id,
+            activeDurationMs: Math.max(
+              item.activeDurationMs ?? 0,
+              item.activeDurationSeconds * 1000,
+            ),
+            questionElapsedMs: item.questionElapsedMs ?? 0,
+            answerRevealed: item.answerRevealed ?? false,
+          },
+        ]),
+      ),
+  );
   const clock = useRef({
-    durations: initial,
+    items: initial,
     itemId,
     startedAt: null as number | null,
+    questionRunning: false,
+    dirty: new Set<string>(),
   });
-  const [seconds, setSeconds] = useState(() =>
-    Object.values(initial).reduce((sum, value) => sum + value, 0),
-  );
+  const [snapshot, setSnapshot] = useState({
+    seconds:
+      [...initial.values()].reduce(
+        (sum, item) => sum + item.activeDurationMs,
+        0,
+      ) / 1000,
+    questionSeconds: (initial.get(itemId)?.questionElapsedMs ?? 0) / 1000,
+  });
+  const [syncFailed, setSyncFailed] = useState(false);
+  const inFlight = useRef<Promise<void> | null>(null);
 
   const checkpoint = useCallback(() => {
     const state = clock.current;
+    const item = state.items.get(state.itemId);
     const now = performance.now();
-    if (state.startedAt !== null) {
-      state.durations[state.itemId] =
-        (state.durations[state.itemId] ?? 0) +
-        Math.max(0, now - state.startedAt) / 1000;
+    if (item && state.startedAt !== null) {
+      const delta = Math.max(0, now - state.startedAt);
+      item.activeDurationMs += delta;
+      if (state.questionRunning) item.questionElapsedMs += delta;
+      if (delta > 0) state.dirty.add(item.id);
       state.startedAt = now;
     }
-    try {
-      localStorage.setItem(key, JSON.stringify(state.durations));
-    } catch {
-      /* Best effort. */
+    return {
+      seconds:
+        [...state.items.values()].reduce(
+          (sum, item) => sum + item.activeDurationMs,
+          0,
+        ) / 1000,
+      questionSeconds:
+        (state.items.get(state.itemId)?.questionElapsedMs ?? 0) / 1000,
+    };
+  }, []);
+
+  const flush = useCallback(async () => {
+    checkpoint();
+    // Serialize saves. A snapshot acknowledged by the server can be discarded
+    // only if it has not changed while that request was in flight.
+    while (inFlight.current) await inFlight.current;
+    if (clock.current.dirty.size) {
+      const state = clock.current;
+      const entries = [...state.dirty].map((id) => {
+        const item = state.items.get(id)!;
+        return {
+          ...item,
+          activeDurationMs: Math.floor(item.activeDurationMs),
+          questionElapsedMs: Math.floor(item.questionElapsedMs),
+        };
+      });
+      const task = saveProgress(session.id, entries)
+        .then(() => {
+          for (const saved of entries) {
+            const current = state.items.get(saved.id)!;
+            if (
+              Math.floor(current.activeDurationMs) === saved.activeDurationMs &&
+              Math.floor(current.questionElapsedMs) ===
+                saved.questionElapsedMs &&
+              current.answerRevealed === saved.answerRevealed
+            )
+              state.dirty.delete(saved.id);
+          }
+          setSyncFailed(false);
+        })
+        .catch((error: unknown) => {
+          setSyncFailed(true);
+          throw error;
+        });
+      inFlight.current = task;
+      try {
+        await task;
+      } finally {
+        inFlight.current = null;
+      }
     }
-    return Object.values(state.durations).reduce(
-      (sum, value) => sum + value,
-      0,
-    );
-  }, [key]);
+  }, [checkpoint, saveProgress, session.id]);
 
   useEffect(() => {
     const state = clock.current;
     state.itemId = itemId;
+    const item = state.items.get(itemId);
+    if (
+      item &&
+      revealed &&
+      session.mode === "flashcards" &&
+      !item.answerRevealed
+    ) {
+      item.answerRevealed = true;
+      state.dirty.add(itemId);
+    }
+    state.questionRunning = !revealed;
     const update = () => {
-      const total = checkpoint();
+      setSnapshot(checkpoint());
       state.startedAt =
         running && document.visibilityState === "visible"
           ? performance.now()
           : null;
-      setSeconds(total);
     };
-    update();
-    const interval = window.setInterval(update, 1000);
+    const persist = () => {
+      void flush().catch(() => {});
+    };
+    const visibility = () => {
+      update();
+      persist();
+    };
     const pause = () => {
       checkpoint();
       state.startedAt = null;
+      persist();
     };
-    document.addEventListener("visibilitychange", update);
+    update();
+    const tick = window.setInterval(update, 250);
+    const autosave = window.setInterval(persist, 5000);
+    document.addEventListener("visibilitychange", visibility);
     window.addEventListener("pagehide", pause);
     window.addEventListener("pageshow", update);
+    window.addEventListener("online", persist);
     return () => {
       checkpoint();
       state.startedAt = null;
-      window.clearInterval(interval);
-      document.removeEventListener("visibilitychange", update);
+      persist();
+      window.clearInterval(tick);
+      window.clearInterval(autosave);
+      document.removeEventListener("visibilitychange", visibility);
       window.removeEventListener("pagehide", pause);
       window.removeEventListener("pageshow", update);
+      window.removeEventListener("online", persist);
     };
-  }, [checkpoint, itemId, running]);
+  }, [checkpoint, flush, itemId, running, revealed, session.mode]);
 
   return {
-    seconds,
+    ...snapshot,
+    syncFailed,
+    flush,
     itemSeconds: () => {
       checkpoint();
-      return Math.max(1, Math.round(clock.current.durations[itemId] ?? 0));
+      return Math.floor(
+        (clock.current.items.get(itemId)?.activeDurationMs ?? 0) / 1000,
+      );
     },
   };
 }

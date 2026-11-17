@@ -42,6 +42,9 @@ function createSession(hideFlashcardOptions: boolean): StudySessionModel {
         selectedOptionId: null,
         result: null,
         activeDurationSeconds: 0,
+        activeDurationMs: 0,
+        questionElapsedMs: 0,
+        answerRevealed: false,
         rating: null,
         fsrs: {
           dueAt: new Date().toISOString(),
@@ -65,6 +68,7 @@ function createSession(hideFlashcardOptions: boolean): StudySessionModel {
 function createRepository(session: StudySessionModel): QuestionsRepository {
   return {
     getSession: vi.fn().mockResolvedValue(session),
+    saveProgress: vi.fn().mockResolvedValue(undefined),
   } as unknown as QuestionsRepository;
 }
 
@@ -131,10 +135,55 @@ it("preserves the exact flashcard self-rating in the session summary", async () 
   fireEvent.click(screen.getByRole("button", { name: "Trudne" }));
 
   await waitFor(() =>
-    expect(repository.answerItem).toHaveBeenCalledWith("item", 2, undefined, 1),
+    expect(repository.answerItem).toHaveBeenCalledWith(
+      "item",
+      2,
+      undefined,
+      expect.any(Number),
+    ),
   );
   fireEvent.click(await screen.findByRole("button", { name: "Zakończ sesję" }));
 
   expect(await screen.findByText("Oceniono 1 fiszkę")).toBeTruthy();
   expect(screen.getAllByText("Trudne").length).toBeGreaterThan(0);
+});
+
+it("restores question countdown from the database rather than restarting it", async () => {
+  const session = createSession(false);
+  session.configuration.questionTimerSeconds = 30;
+  session.items[0].activeDurationMs = 10000;
+  session.items[0].questionElapsedMs = 10000;
+  render(
+    <StudySession
+      sessionId="session"
+      repository={createRepository(session)}
+      onClose={vi.fn()}
+    />,
+  );
+  expect(await screen.findByText("Czas na pytanie: 20 s")).toBeTruthy();
+  expect(screen.getByText("Czas sesji: 00:10")).toBeTruthy();
+});
+
+it("supports revealing and rating a flashcard with the keyboard", async () => {
+  const repository = createRepository(createSession(false));
+  repository.answerItem = vi.fn().mockResolvedValue(undefined);
+  render(
+    <StudySession
+      sessionId="session"
+      repository={repository}
+      onClose={vi.fn()}
+    />,
+  );
+  await screen.findByRole("button", { name: "Pokaż prawidłową odpowiedź" });
+  fireEvent.keyDown(document.body, { code: "Space", key: " " });
+  expect(screen.getByRole("button", { name: "Łatwe" })).toBeTruthy();
+  fireEvent.keyDown(document.body, { key: "4" });
+  await waitFor(() =>
+    expect(repository.answerItem).toHaveBeenCalledWith(
+      "item",
+      4,
+      undefined,
+      expect.any(Number),
+    ),
+  );
 });

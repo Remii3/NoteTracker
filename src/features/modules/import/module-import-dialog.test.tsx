@@ -1,6 +1,12 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  render,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import { ModuleImportDialog } from "./module-import-dialog";
@@ -291,4 +297,27 @@ it("previews and submits an Anki text export", async () => {
       ],
     }),
   );
+});
+
+it("asks before discarding pasted import data", async () => {
+  const onClose = vi.fn();
+  render(
+    <ModuleImportDialog
+      existingModuleNames={[]}
+      allowedSources={["quizlet"]}
+      onClose={onClose}
+      onImport={vi.fn()}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Fiszki z Quizleta"), {
+    target: { value: "Pytanie\tOdpowiedź" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Anuluj" }));
+  expect(await screen.findByRole("alertdialog")).toBeTruthy();
+  expect(onClose).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Kontynuuj edycję" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  expect(
+    (screen.getByLabelText("Fiszki z Quizleta") as HTMLTextAreaElement).value,
+  ).toBe("Pytanie\tOdpowiedź");
 });

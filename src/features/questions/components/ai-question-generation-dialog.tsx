@@ -1,4 +1,7 @@
-import { useEffect, useMemo, useState } from "react";
+import { ModalStatus } from "@/components/modal-status";
+import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { SectionError } from "./section-error";
+import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
   ChevronDown,
   LoaderCircle,
@@ -50,6 +53,9 @@ export function AiQuestionGenerationDialog({
   onClose,
   onApproved,
 }: Props) {
+  const titleRef = useRef<HTMLHeadingElement>(null);
+  const formId = useId();
+  const previewFocus = useRef<string | null>(null);
   const [step, setStep] = useState<"scope" | "preview">("scope");
   const [topicsByChapter, setTopicsByChapter] = useState<
     Record<string, Topic[]>
@@ -68,6 +74,18 @@ export function AiQuestionGenerationDialog({
   const [generating, setGenerating] = useState(false);
   const [approving, setApproving] = useState(false);
   const [rerollingId, setRerollingId] = useState<string | null>(null);
+  const pending = useRef(false);
+  const [hasDraft, setHasDraft] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [approvedResult, setApprovedResult] = useState<{
+    created: number;
+    duplicatesSkipped: number;
+  } | null>(null);
+  const close = useUnsavedDialog({
+    dirty: hasDraft && approvedResult === null,
+    busy: () => pending.current,
+    onClose,
+  });
   const questions = useMemo(
     () => generatedTopics.flatMap((topic) => topic.questions),
     [generatedTopics],
@@ -86,6 +104,17 @@ export function AiQuestionGenerationDialog({
     };
   }, [service]);
 
+  useEffect(() => {
+    titleRef.current?.focus();
+  }, [step]);
+  useEffect(() => {
+    if (previewFocus.current) {
+      document
+        .getElementById(`${formId}-question-${previewFocus.current}`)
+        ?.focus();
+      previewFocus.current = null;
+    }
+  }, [formId, generatedTopics]);
   async function ensureTopics(chapterId: string) {
     if (topicsByChapter[chapterId]) return topicsByChapter[chapterId];
     setLoadingChapterIds((current) => new Set(current).add(chapterId));
@@ -95,13 +124,11 @@ export function AiQuestionGenerationDialog({
       setTopicsByChapter((current) => ({ ...current, [chapterId]: topics }));
       return topics;
     } catch (error) {
-      toast.add({
-        data: { type: "error" },
-        description:
-          error instanceof Error
-            ? error.message
-            : "Nie udało się pobrać tematów.",
-      });
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Nie udało się pobrać tematów.",
+      );
       return null;
     } finally {
       setLoadingChapterIds((current) => {
@@ -113,6 +140,7 @@ export function AiQuestionGenerationDialog({
   }
 
   function toggleTopic(topicId: string) {
+    if (pending.current || approvedResult) return;
     setSelectedTopicIds((current) => {
       const next = new Set(current);
       if (next.has(topicId)) next.delete(topicId);
@@ -127,8 +155,9 @@ export function AiQuestionGenerationDialog({
   }
 
   async function toggleChapter(chapterId: string) {
+    if (pending.current || approvedResult) return;
     const topics = await ensureTopics(chapterId);
-    if (!topics?.length) return;
+    if (pending.current || !topics?.length) return;
     const ids = topics.map((topic) => topic.id);
     setSelectedTopicIds((current) => {
       const next = new Set(current);
@@ -151,7 +180,9 @@ export function AiQuestionGenerationDialog({
   }
 
   async function generate() {
-    if (!selectedTopicIds.size) return;
+    if (pending.current || !selectedTopicIds.size) return;
+    pending.current = true;
+    setError(null);
     setGenerating(true);
     try {
       const result = await service.generate({
@@ -161,6 +192,7 @@ export function AiQuestionGenerationDialog({
       });
       setMaxTopics(result.maxTopics);
       setGeneratedTopics(result.topics);
+      setHasDraft(true);
       setStep("preview");
       const cachedCount = result.topics.filter((topic) => topic.cached).length;
       if (cachedCount) {
@@ -170,19 +202,19 @@ export function AiQuestionGenerationDialog({
         });
       }
     } catch (error) {
-      toast.add({
-        data: { type: "error" },
-        description:
-          error instanceof Error
-            ? error.message
-            : "Nie udało się wygenerować pytań.",
-      });
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Nie udało się wygenerować pytań.",
+      );
     } finally {
+      pending.current = false;
       setGenerating(false);
     }
   }
 
   function updateQuestion(id: string, form: QuestionFormValue) {
+    if (pending.current || approvedResult) return;
     setGeneratedTopics((current) =>
       current.map((topic) => ({
         ...topic,
@@ -201,6 +233,11 @@ export function AiQuestionGenerationDialog({
   }
 
   function removeQuestion(id: string) {
+    if (pending.current || approvedResult) return;
+    const index = questions.findIndex((question) => question.id === id);
+    previewFocus.current =
+      (questions[index + 1] ?? questions[index - 1])?.id ?? null;
+    if (!previewFocus.current) titleRef.current?.focus();
     setGeneratedTopics((current) =>
       current
         .map((topic) => ({
@@ -215,7 +252,9 @@ export function AiQuestionGenerationDialog({
     const topic = generatedTopics.find(
       (item) => item.topicId === question.topicId,
     );
-    if (!topic) return;
+    if (pending.current || approvedResult || !topic) return;
+    pending.current = true;
+    setError(null);
     setRerollingId(question.id);
     try {
       const replacement = await service.reroll({
@@ -224,6 +263,7 @@ export function AiQuestionGenerationDialog({
         replaceId: question.id,
         currentQuestions: topic.questions,
       });
+      previewFocus.current = replacement.id;
       setGeneratedTopics((current) =>
         current.map((item) =>
           item.topicId === question.topicId
@@ -238,283 +278,340 @@ export function AiQuestionGenerationDialog({
         ),
       );
     } catch (error) {
-      toast.add({
-        data: { type: "error" },
-        description:
-          error instanceof Error
-            ? error.message
-            : "Nie udało się wygenerować pytania ponownie.",
-      });
+      setError(
+        error instanceof Error
+          ? error.message
+          : "Nie udało się wygenerować pytania ponownie.",
+      );
     } finally {
+      pending.current = false;
       setRerollingId(null);
     }
   }
 
   async function approve() {
-    if (!questions.length) return;
-    const invalid = questions.find((question) =>
-      validateQuestionForm(createQuestionFormValue(question)),
-    );
-    if (invalid) {
-      toast.add({
-        data: { type: "error" },
-        description:
-          validateQuestionForm(createQuestionFormValue(invalid)) ??
-          "Popraw nieprawidłowe pytanie.",
-      });
-      return;
+    if (pending.current || (!approvedResult && !questions.length)) return;
+    if (!approvedResult) {
+      const invalid = questions
+        .map((question) =>
+          validateQuestionForm(createQuestionFormValue(question)),
+        )
+        .find(Boolean);
+      if (invalid) {
+        setError(invalid);
+        return;
+      }
     }
+    pending.current = true;
     setApproving(true);
+    setError(null);
+    let written = approvedResult;
     try {
-      const result = await repository.approveGeneratedQuestions(
-        questions.map((question) => ({
-          topicId: question.topicId,
-          content: question.content,
-          explanation: question.explanation,
-          options: question.options,
-        })),
-      );
+      if (!written) {
+        written = await repository.approveGeneratedQuestions(
+          questions.map((question) => ({
+            topicId: question.topicId,
+            content: question.content,
+            explanation: question.explanation,
+            options: question.options,
+          })),
+        );
+        setApprovedResult(written);
+      }
+      await onApproved();
       toast.add({
         data: { type: "success" },
-        description: `Utworzono: ${result.created}. Pominięto duplikaty: ${result.duplicatesSkipped}.`,
+        description: `Utworzono: ${written.created}. Pominięto duplikaty: ${written.duplicatesSkipped}.`,
       });
-      await onApproved();
       onClose();
-    } catch (error) {
-      toast.add({
-        data: { type: "error" },
-        description:
-          error instanceof Error
-            ? error.message
+    } catch (caught) {
+      setError(
+        written
+          ? "Pytania zostały zapisane, ale nie udało się odświeżyć listy. Ponów odświeżenie."
+          : caught instanceof Error
+            ? caught.message
             : "Nie udało się zapisać pytań.",
-      });
+      );
+    } finally {
+      pending.current = false;
       setApproving(false);
     }
   }
 
   const busy = generating || approving || rerollingId !== null;
+  const locked = busy || approvedResult !== null;
   return (
-    <Dialog open onOpenChange={(open) => !open && !busy && onClose()}>
-      <DialogContent className="flex h-[min(52rem,calc(100dvh-2rem))] w-[min(70rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden sm:max-w-fit">
-        <DialogHeader>
-          <DialogTitle>Generuj pytania z AI</DialogTitle>
-          <DialogDescription>
-            {step === "scope"
-              ? `Wybierz maksymalnie ${maxTopics} tematów. AI skorzysta wyłącznie z tekstu notatek.`
-              : "Sprawdź i popraw propozycje przed dodaniem ich do bazy pytań."}
-          </DialogDescription>
-        </DialogHeader>
+    <Dialog open onOpenChange={(open) => !open && close.requestClose()}>
+      <DialogContent
+        initialFocus={titleRef}
+        showCloseButton={!busy}
+        className="flex h-[min(52rem,calc(100dvh-2rem))] w-[min(70rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden sm:max-w-fit"
+      >
+        {close.confirmation}
+        <ModalStatus
+          message={busy ? "Trwa przygotowywanie pytań…" : undefined}
+        />
+        <form
+          noValidate
+          className="flex min-h-0 flex-1 flex-col gap-6"
+          onSubmit={(event) => {
+            event.preventDefault();
+            void (step === "scope" ? generate() : approve());
+          }}
+        >
+          <DialogHeader>
+            <DialogTitle ref={titleRef} tabIndex={-1}>
+              Generuj pytania z AI
+            </DialogTitle>
+            <DialogDescription>
+              {step === "scope"
+                ? `Wybierz maksymalnie ${maxTopics} tematów. AI skorzysta wyłącznie z tekstu notatek.`
+                : "Sprawdź i popraw propozycje przed dodaniem ich do bazy pytań."}
+            </DialogDescription>
+          </DialogHeader>
 
-        {step === "scope" ? (
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <div className="mb-5 flex flex-wrap items-end gap-4 rounded-xl border p-4">
-              <label className="space-y-2">
-                <span className="block font-medium">Pytania na temat</span>
-                <select
-                  className="h-9 rounded-md border bg-background px-3"
-                  value={questionCount}
-                  onChange={(event) =>
-                    setQuestionCount(Number(event.target.value))
-                  }
-                >
-                  {Array.from({ length: 10 }, (_, index) => index + 1).map(
-                    (count) => (
-                      <option key={count} value={count}>
-                        {count}
-                      </option>
-                    ),
-                  )}
-                </select>
-              </label>
-              <p className="text-sm text-muted-foreground">
-                Wybrano {selectedTopicIds.size} / {maxTopics} tematów
-              </p>
-            </div>
-            <div className="space-y-3">
-              {chapters.map((chapter) => {
-                const topics = topicsByChapter[chapter.id];
-                const selectedInChapter = topics?.filter((topic) =>
-                  selectedTopicIds.has(topic.id),
-                ).length;
-                return (
-                  <details
-                    key={chapter.id}
-                    className="group rounded-xl border px-4"
-                    onToggle={(event) => {
-                      if ((event.currentTarget as HTMLDetailsElement).open)
-                        void ensureTopics(chapter.id);
-                    }}
+          <fieldset
+            aria-label={
+              step === "scope" ? "Zakres generowania" : "Propozycje pytań"
+            }
+            aria-busy={busy}
+            disabled={locked}
+            className="flex min-h-0 flex-1 flex-col overflow-hidden"
+          >
+            {step === "scope" ? (
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <div className="mb-5 flex flex-wrap items-end gap-4 rounded-xl border p-4">
+                  <label className="space-y-2">
+                    <span className="block font-medium">Pytania na temat</span>
+                    <select
+                      className="h-9 rounded-md border bg-background px-3"
+                      value={questionCount}
+                      onChange={(event) =>
+                        setQuestionCount(Number(event.target.value))
+                      }
+                    >
+                      {Array.from({ length: 10 }, (_, index) => index + 1).map(
+                        (count) => (
+                          <option key={count} value={count}>
+                            {count}
+                          </option>
+                        ),
+                      )}
+                    </select>
+                  </label>
+                  <p
+                    role="status"
+                    aria-atomic="true"
+                    className="text-sm text-muted-foreground"
                   >
-                    <summary className="flex cursor-pointer list-none items-center gap-3 py-4">
-                      <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-                      <span className="min-w-0 flex-1 font-medium">
-                        {chapter.title}
-                      </span>
-                      {selectedInChapter ? (
-                        <span className="text-xs text-muted-foreground">
-                          Wybrano: {selectedInChapter}
-                        </span>
-                      ) : null}
-                      <Button
-                        type="button"
-                        size="sm"
-                        variant="outline"
-                        disabled={loadingChapterIds.has(chapter.id)}
-                        onClick={(event) => {
-                          event.preventDefault();
-                          void toggleChapter(chapter.id);
+                    Wybrano {selectedTopicIds.size} / {maxTopics} tematów
+                  </p>
+                </div>
+                <div className="space-y-3">
+                  {chapters.map((chapter) => {
+                    const topics = topicsByChapter[chapter.id];
+                    const selectedInChapter = topics?.filter((topic) =>
+                      selectedTopicIds.has(topic.id),
+                    ).length;
+                    return (
+                      <details
+                        key={chapter.id}
+                        className="group rounded-xl border px-4"
+                        onToggle={(event) => {
+                          if ((event.currentTarget as HTMLDetailsElement).open)
+                            void ensureTopics(chapter.id);
                         }}
                       >
-                        {loadingChapterIds.has(chapter.id) ? (
-                          <LoaderCircle className="animate-spin" />
-                        ) : null}
-                        {topics?.length &&
-                        topics.every((topic) => selectedTopicIds.has(topic.id))
-                          ? "Odznacz cały"
-                          : "Wybierz cały"}
-                      </Button>
-                    </summary>
-                    <div className="space-y-2 pb-4 pl-7">
-                      {loadingChapterIds.has(chapter.id) && !topics ? (
-                        <p className="text-sm text-muted-foreground">
-                          Wczytywanie tematów…
-                        </p>
-                      ) : topics?.length ? (
-                        topics.map((topic) => (
-                          <label
-                            key={topic.id}
-                            className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted"
+                        <summary className="flex cursor-pointer list-none items-center gap-3 py-4">
+                          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
+                          <span
+                            id={`${formId}-chapter-${chapter.id}`}
+                            className="min-w-0 flex-1 font-medium"
                           >
-                            <input
-                              type="checkbox"
-                              checked={selectedTopicIds.has(topic.id)}
-                              onChange={() => toggleTopic(topic.id)}
-                            />
-                            <span>{topic.title}</span>
-                          </label>
-                        ))
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          Ten rozdział nie ma tematów.
-                        </p>
-                      )}
-                    </div>
-                  </details>
-                );
-              })}
-            </div>
-          </div>
-        ) : (
-          <div className="min-h-0 flex-1 overflow-y-auto pr-1">
-            <div className="space-y-7">
-              {generatedTopics.map((topic) => (
-                <section key={topic.topicId}>
-                  <div className="mb-3 flex items-center gap-2">
-                    <h3 className="font-semibold">
-                      {topic.chapterTitle} · {topic.topicTitle}
-                    </h3>
-                    {topic.cached && (
-                      <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
-                        Zapisane
-                      </span>
-                    )}
-                  </div>
-                  <div className="space-y-4">
-                    {topic.questions.map((question, index) => (
-                      <article
-                        key={question.id}
-                        className="rounded-xl border p-5"
-                      >
-                        <div className="mb-4 flex items-center justify-between gap-3">
-                          <span className="font-medium">
-                            Pytanie {index + 1}
+                            {chapter.title}
                           </span>
-                          <div className="flex gap-1">
-                            <Button
-                              type="button"
-                              size="sm"
-                              variant="outline"
-                              disabled={busy}
-                              onClick={() => void reroll(question)}
-                            >
-                              {rerollingId === question.id ? (
-                                <LoaderCircle className="animate-spin" />
-                              ) : (
-                                <RefreshCw />
-                              )}
-                              Generuj ponownie
-                            </Button>
-                            <Button
-                              type="button"
-                              size="icon-sm"
-                              variant="ghost"
-                              aria-label="Usuń propozycję"
-                              disabled={busy}
-                              onClick={() => removeQuestion(question.id)}
-                            >
-                              <Trash2 />
-                            </Button>
-                          </div>
+                          {selectedInChapter ? (
+                            <span className="text-xs text-muted-foreground">
+                              Wybrano: {selectedInChapter}
+                            </span>
+                          ) : null}
+                          <Button
+                            type="button"
+                            size="sm"
+                            variant="outline"
+                            disabled={
+                              locked || loadingChapterIds.has(chapter.id)
+                            }
+                            aria-describedby={`${formId}-chapter-${chapter.id}`}
+                            onClick={(event) => {
+                              event.preventDefault();
+                              void toggleChapter(chapter.id);
+                            }}
+                          >
+                            {loadingChapterIds.has(chapter.id) ? (
+                              <LoaderCircle className="animate-spin" />
+                            ) : null}
+                            {topics?.length &&
+                            topics.every((topic) =>
+                              selectedTopicIds.has(topic.id),
+                            )
+                              ? "Odznacz cały"
+                              : "Wybierz cały"}
+                          </Button>
+                        </summary>
+                        <div className="space-y-2 pb-4 pl-7">
+                          {loadingChapterIds.has(chapter.id) && !topics ? (
+                            <p className="text-sm text-muted-foreground">
+                              Wczytywanie tematów…
+                            </p>
+                          ) : topics?.length ? (
+                            topics.map((topic) => (
+                              <label
+                                key={topic.id}
+                                className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted"
+                              >
+                                <input
+                                  type="checkbox"
+                                  checked={selectedTopicIds.has(topic.id)}
+                                  onChange={() => toggleTopic(topic.id)}
+                                />
+                                <span>{topic.title}</span>
+                              </label>
+                            ))
+                          ) : (
+                            <p className="text-sm text-muted-foreground">
+                              Ten rozdział nie ma tematów.
+                            </p>
+                          )}
                         </div>
-                        <QuestionFormFields
-                          idPrefix={`ai-${question.id}`}
-                          value={createQuestionFormValue(question)}
-                          disabled={busy}
-                          onChange={(form) => updateQuestion(question.id, form)}
-                        />
-                      </article>
-                    ))}
-                  </div>
-                </section>
-              ))}
-              {!questions.length && (
-                <div className="rounded-xl border border-dashed py-12 text-center text-muted-foreground">
-                  Wszystkie propozycje zostały usunięte.
+                      </details>
+                    );
+                  })}
                 </div>
-              )}
-            </div>
-          </div>
-        )}
-
-        <DialogFooter>
-          {step === "scope" ? (
-            <>
-              <Button variant="outline" disabled={busy} onClick={onClose}>
-                Anuluj
-              </Button>
-              <Button
-                disabled={busy || selectedTopicIds.size === 0}
-                onClick={() => void generate()}
-              >
-                {generating ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <Sparkles />
-                )}
-                {generating ? "Generowanie…" : "Generuj propozycje"}
-              </Button>
-            </>
-          ) : (
-            <>
-              <Button
-                variant="outline"
-                disabled={busy}
-                onClick={() => setStep("scope")}
-              >
-                Zmień zakres
-              </Button>
-              <Button
-                disabled={busy || questions.length === 0}
-                onClick={() => void approve()}
-              >
-                {approving && <LoaderCircle className="animate-spin" />}
-                {approving
-                  ? "Zapisywanie…"
-                  : `Zatwierdź wszystkie (${questions.length})`}
-              </Button>
-            </>
-          )}
-        </DialogFooter>
+              </div>
+            ) : (
+              <div className="min-h-0 flex-1 overflow-y-auto pr-1">
+                <div className="space-y-7">
+                  {generatedTopics.map((topic) => (
+                    <section key={topic.topicId}>
+                      <div className="mb-3 flex items-center gap-2">
+                        <h3 className="font-semibold">
+                          {topic.chapterTitle} · {topic.topicTitle}
+                        </h3>
+                        {topic.cached && (
+                          <span className="rounded-full bg-muted px-2 py-1 text-xs text-muted-foreground">
+                            Zapisane
+                          </span>
+                        )}
+                      </div>
+                      <div className="space-y-4">
+                        {topic.questions.map((question, index) => (
+                          <fieldset
+                            key={question.id}
+                            aria-labelledby={`${formId}-question-${question.id}`}
+                            className="rounded-xl border p-5"
+                          >
+                            <legend
+                              id={`${formId}-question-${question.id}`}
+                              tabIndex={-1}
+                              className="font-medium"
+                            >
+                              Pytanie {index + 1} · {topic.topicTitle}
+                            </legend>
+                            <div className="mb-4 flex justify-end gap-3">
+                              <div className="flex gap-1">
+                                <Button
+                                  type="button"
+                                  size="sm"
+                                  variant="outline"
+                                  disabled={locked}
+                                  loading={rerollingId === question.id}
+                                  loadingText="Generowanie…"
+                                  aria-describedby={`${formId}-question-${question.id}`}
+                                  onClick={() => void reroll(question)}
+                                >
+                                  <RefreshCw />
+                                  Generuj ponownie
+                                </Button>
+                                <Button
+                                  type="button"
+                                  size="icon-sm"
+                                  variant="ghost"
+                                  aria-label={`Usuń propozycję ${index + 1}: ${topic.topicTitle}`}
+                                  disabled={locked}
+                                  onClick={() => removeQuestion(question.id)}
+                                >
+                                  <Trash2 />
+                                </Button>
+                              </div>
+                            </div>
+                            <QuestionFormFields
+                              idPrefix={`ai-${question.id}`}
+                              value={createQuestionFormValue(question)}
+                              disabled={locked}
+                              onChange={(form) =>
+                                updateQuestion(question.id, form)
+                              }
+                            />
+                          </fieldset>
+                        ))}
+                      </div>
+                    </section>
+                  ))}
+                  {!questions.length && (
+                    <div className="rounded-xl border border-dashed py-12 text-center text-muted-foreground">
+                      Wszystkie propozycje zostały usunięte.
+                    </div>
+                  )}
+                </div>
+              </div>
+            )}
+          </fieldset>
+          {error && <SectionError message={error} focusOnMount />}
+          <DialogFooter className="shrink-0">
+            {step === "scope" ? (
+              <>
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-busy={busy}
+                  disabled={busy}
+                  onClick={close.requestClose}
+                >
+                  Anuluj
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={busy || selectedTopicIds.size === 0}
+                  loading={generating}
+                  loadingText="Generowanie…"
+                >
+                  <Sparkles /> Generuj propozycje
+                </Button>
+              </>
+            ) : (
+              <>
+                <Button
+                  variant="outline"
+                  disabled={locked}
+                  onClick={() => setStep("scope")}
+                >
+                  Zmień zakres
+                </Button>
+                <Button
+                  type="submit"
+                  disabled={busy || (!approvedResult && questions.length === 0)}
+                  loading={approving}
+                  loadingText="Zapisywanie…"
+                >
+                  {approvedResult
+                    ? "Ponów odświeżenie"
+                    : `Zatwierdź wszystkie (${questions.length})`}
+                </Button>
+              </>
+            )}
+          </DialogFooter>
+        </form>
       </DialogContent>
     </Dialog>
   );

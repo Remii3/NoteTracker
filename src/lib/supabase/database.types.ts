@@ -301,6 +301,9 @@ export type Database = {
           topic_id_snapshot: string | null;
           chapter_title_snapshot: string | null;
           topic_title_snapshot: string | null;
+          active_duration_ms: number;
+          question_elapsed_ms: number;
+          answer_revealed: boolean;
           active_duration_seconds: number;
         };
         Insert: {
@@ -316,12 +319,18 @@ export type Database = {
           topic_id_snapshot?: string | null;
           chapter_title_snapshot?: string | null;
           topic_title_snapshot?: string | null;
+          active_duration_ms?: number;
+          question_elapsed_ms?: number;
+          answer_revealed?: boolean;
           active_duration_seconds?: number;
         };
         Update: {
           selected_option_id?: string | null;
           result?: "remembered" | "forgotten" | "correct" | "incorrect" | null;
           answered_at?: string | null;
+          active_duration_ms?: number;
+          question_elapsed_ms?: number;
+          answer_revealed?: boolean;
           active_duration_seconds?: number;
         };
         Relationships: [];
@@ -575,6 +584,36 @@ export type Database = {
       };
     };
     Functions: {
+      save_study_session_progress: {
+        Args: { target_session_id: string; progress: Json };
+        Returns: undefined;
+      };
+      list_study_session_summaries: {
+        Args: {
+          target_module_id: string;
+          session_status?: string | null;
+          page_offset?: number;
+          page_limit?: number;
+        };
+        Returns: Json;
+      };
+      create_question_study_session: {
+        Args: {
+          target_module_id: string;
+          study_mode: string;
+          scope_mode: string;
+          selected_chapter_id?: string | null;
+          selected_topic_id?: string | null;
+          random_chapter_count?: number;
+          requested_question_count?: number | null;
+          hide_flashcard_options?: boolean;
+          selected_ratings?: number[];
+          selected_question_ids?: string[] | null;
+          question_timer_seconds?: number | null;
+        };
+        Returns: string;
+      };
+
       filtered_flashcard_count: {
         Args: {
           target_module_id: string;

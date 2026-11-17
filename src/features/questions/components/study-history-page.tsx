@@ -1,14 +1,4 @@
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   BookOpenCheck,
   CheckCircle2,
   Clock3,
@@ -28,13 +18,21 @@ import type {
   StudySession,
   StudySessionSummary,
 } from "../model/types";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { QuestionsRepository } from "../data/questions-repository";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/components/ui/toast";
+import { useAsyncResource } from "@/hooks/use-async-resource";
+import { SectionError } from "./section-error";
+import { AbandonSessionDialog } from "./abandon-session-dialog";
+import {
+  formatSessionTime,
+  ratingLabels,
+  studyModeLabel,
+  studyScopeLabel,
+} from "../model/study-labels";
 
 const PAGE_SIZE = 20;
 
@@ -49,37 +47,29 @@ export function StudyHistoryPage({
   repository,
   onOpenSession,
 }: Props) {
-  const [sessions, setSessions] = useState<StudySessionSummary[]>([]);
-  const [total, setTotal] = useState(0);
+  const headingRef = useRef<HTMLHeadingElement>(null);
+  useEffect(() => {
+    headingRef.current?.focus({ preventScroll: true });
+  }, []);
   const [page, setPage] = useState(1);
-  const [loading, setLoading] = useState(true);
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [abandoning, setAbandoning] = useState<StudySessionSummary | null>(
     null,
   );
 
-  const load = useCallback(async () => {
-    setLoading(true);
-    try {
-      const result = await repository.listSessions({
+  const load = useCallback(
+    () =>
+      repository.listSessions({
         offset: (page - 1) * PAGE_SIZE,
         limit: PAGE_SIZE,
-      });
-      setSessions(result.sessions);
-      setTotal(result.total);
-    } catch {
-      toast.add({
-        data: { type: "error" },
-        description: "Nie udało się pobrać historii nauki.",
-      });
-    } finally {
-      setLoading(false);
-    }
-  }, [page, repository]);
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
-  }, [load]);
+      }),
+    [page, repository],
+  );
+  const resource = useAsyncResource(load);
+  const sessions = resource.value?.sessions ?? [];
+  const total = resource.value?.total ?? 0;
+  const loading = resource.loading;
+  const closeDetails = useCallback(() => setDetailsId(null), []);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
@@ -88,7 +78,9 @@ export function StudyHistoryPage({
       <div className="mx-auto max-w-5xl">
         <div>
           <p className="mb-2 text-sm font-medium text-primary">{moduleName}</p>
-          <h1 className="text-3xl font-semibold">Historia nauki</h1>
+          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold">
+            Historia nauki
+          </h1>
           <p className="mt-2 text-muted-foreground">
             Wyniki testów i sesji z fiszkami.
           </p>
@@ -99,6 +91,11 @@ export function StudyHistoryPage({
             Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className="h-32 rounded-xl" />
             ))
+          ) : resource.failed ? (
+            <SectionError
+              message="Nie udało się pobrać historii nauki."
+              onRetry={resource.retry}
+            />
           ) : sessions.length ? (
             sessions.map((session) => (
               <SessionCard
@@ -123,7 +120,7 @@ export function StudyHistoryPage({
           <div className="mt-6 flex items-center justify-center gap-3">
             <Button
               variant="outline"
-              disabled={page === 1}
+              disabled={loading || page === 1}
               onClick={() => setPage((value) => value - 1)}
             >
               Poprzednia
@@ -133,7 +130,7 @@ export function StudyHistoryPage({
             </span>
             <Button
               variant="outline"
-              disabled={page === pages}
+              disabled={loading || page >= pages}
               onClick={() => setPage((value) => value + 1)}
             >
               Następna
@@ -144,53 +141,22 @@ export function StudyHistoryPage({
 
       {detailsId && (
         <SessionDetails
+          key={detailsId}
           sessionId={detailsId}
           repository={repository}
-          onClose={() => setDetailsId(null)}
+          onClose={closeDetails}
         />
       )}
 
-      <AlertDialog
-        open={Boolean(abandoning)}
-        onOpenChange={(open) => !open && setAbandoning(null)}
-      >
-        <AlertDialogContent className="sm:max-w-xl">
-          <AlertDialogHeader>
-            <AlertDialogTitle>Porzucić tę sesję?</AlertDialogTitle>
-            <AlertDialogDescription>
-              Zapisane odpowiedzi pozostaną w historii, ale tej sesji nie będzie
-              już można wznowić.
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>Anuluj</AlertDialogCancel>
-            <AlertDialogAction
-              variant="destructive"
-              onClick={() => {
-                if (!abandoning) return;
-                void repository
-                  .abandonSession(abandoning.id)
-                  .then(() => {
-                    setAbandoning(null);
-                    toast.add({
-                      data: { type: "success" },
-                      description: "Sesja została oznaczona jako porzucona.",
-                    });
-                    void load();
-                  })
-                  .catch(() => {
-                    toast.add({
-                      data: { type: "error" },
-                      description: "Nie udało się porzucić sesji.",
-                    });
-                  });
-              }}
-            >
-              Porzuć sesję
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      {abandoning && (
+        <AbandonSessionDialog
+          onClose={() => setAbandoning(null)}
+          onAbandon={async () => {
+            await repository.abandonSession(abandoning.id);
+            resource.retry();
+          }}
+        />
+      )}
     </main>
   );
 }
@@ -221,16 +187,17 @@ function SessionCard({
             ) : (
               <Layers3 className="size-5 text-primary" />
             )}
-            <h2 className="font-semibold">
-              {session.mode === "test" ? "Test" : "Fiszki"}
-            </h2>
+            <h2 className="font-semibold">{studyModeLabel(session.mode)}</h2>
             <StatusBadge status={session.status} />
           </div>
           <p className="mt-2 text-sm text-muted-foreground">
             {formatDate(session.startedAt)} ·{" "}
-            {scopeLabel(session.configuration)}
+            {studyScopeLabel(session.configuration)}
           </p>
-          <div className="mt-4 flex items-center gap-3">
+          <p className="mt-2 text-sm text-muted-foreground">
+            Czas nauki: {formatSessionTime(session.activeDurationSeconds ?? 0)}
+          </p>
+          <div className="mt-4 flex flex-wrap items-center gap-3">
             <Progress
               className="max-w-sm"
               value={
@@ -275,20 +242,12 @@ function SessionDetails({
   repository: QuestionsRepository;
   onClose: () => void;
 }) {
-  const [session, setSession] = useState<StudySession | null>(null);
-
-  useEffect(() => {
-    void repository
-      .getSession(sessionId)
-      .then(setSession)
-      .catch(() => {
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać szczegółów sesji.",
-        });
-        onClose();
-      });
-  }, [onClose, repository, sessionId]);
+  const load = useCallback(
+    () => repository.getSession(sessionId),
+    [repository, sessionId],
+  );
+  const resource = useAsyncResource(load);
+  const session: StudySession | undefined = resource.value;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -297,11 +256,16 @@ function SessionDetails({
           <DialogTitle>Szczegóły sesji</DialogTitle>
           <DialogDescription>
             {session
-              ? `${session.mode === "test" ? "Test" : "Fiszki"} · ${formatDate(session.startedAt)}`
+              ? `${studyModeLabel(session.mode)} · ${formatDate(session.startedAt)}`
               : "Ładowanie odpowiedzi…"}
           </DialogDescription>
         </DialogHeader>
-        {!session ? (
+        {resource.failed ? (
+          <SectionError
+            message="Nie udało się pobrać szczegółów sesji."
+            onRetry={resource.retry}
+          />
+        ) : !session ? (
           <div className="space-y-3 py-4">
             <Skeleton className="h-28 rounded-xl" />
             <Skeleton className="h-28 rounded-xl" />
@@ -345,7 +309,12 @@ function SessionDetails({
                             </p>
                           )}
                           {session.mode === "flashcards" && (
-                            <p>Ocena: {ratingLabel(item.rating)}</p>
+                            <p>
+                              Ocena:{" "}
+                              {item.rating
+                                ? ratingLabels[item.rating]
+                                : "Brak oceny"}
+                            </p>
                           )}
                         </div>
                       ) : (
@@ -370,14 +339,6 @@ function SessionDetails({
   );
 }
 
-function ratingLabel(rating: StudySession["items"][number]["rating"]) {
-  if (rating === 1) return "Nie pamiętam";
-  if (rating === 2) return "Trudne";
-  if (rating === 3) return "Pamiętam";
-  if (rating === 4) return "Łatwe";
-  return "Brak oceny";
-}
-
 function StatusBadge({ status }: { status: StudySessionSummary["status"] }) {
   const label =
     status === "completed"
@@ -390,16 +351,6 @@ function StatusBadge({ status }: { status: StudySessionSummary["status"] }) {
       {label}
     </span>
   );
-}
-
-function scopeLabel(configuration: Record<string, unknown>) {
-  const scope = configuration.scope;
-  if (scope === "selected") return "zaznaczone pytania";
-  if (scope === "chapter") return "wybrany rozdział";
-  if (scope === "topic") return "wybrany temat";
-  if (scope === "random_chapters") return "losowe rozdziały";
-  if (scope === "unassigned") return "nieprzypisane";
-  return "wszystkie pytania";
 }
 
 function formatDate(value: string) {

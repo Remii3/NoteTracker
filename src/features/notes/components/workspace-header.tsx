@@ -182,75 +182,126 @@ export function WorkspaceHeader({
 function SyncIndicator({ status }: { status: NoteSyncStatus }) {
   const presentation = getSyncPresentation(status);
   const Icon = presentation.Icon;
+  const healthy =
+    status.isOnline &&
+    !status.pendingCount &&
+    !status.conflictCount &&
+    !status.isSyncing &&
+    !status.error;
+  const label = `Synchronizacja notatek: ${presentation.label}${status.pendingCount ? ` (${status.pendingCount})` : ""}`;
   return (
-    <Popover>
-      <PopoverTrigger
-        render={
-          <Button
-            type="button"
-            size="sm"
-            variant={
-              status.conflictCount || status.error ? "destructive" : "outline"
-            }
-            aria-label={`Synchronizacja: ${presentation.label}`}
-          />
-        }
+    <>
+      <span
+        role="status"
+        aria-live="polite"
+        aria-atomic="true"
+        className="sr-only"
       >
-        <Icon
-          className={
-            status.isSyncing ? "animate-spin motion-reduce:animate-none" : ""
-          }
-        />
-        <span className="hidden md:inline">{presentation.label}</span>
-        {status.pendingCount > 0 && (
-          <span className="rounded-full bg-foreground/10 px-1.5 text-xs tabular-nums">
-            {status.pendingCount}
-          </span>
-        )}
-      </PopoverTrigger>
-      <PopoverContent align="end" className="w-80">
-        <PopoverHeader>
-          <PopoverTitle>Synchronizacja notatek</PopoverTitle>
-        </PopoverHeader>
-        <div className="space-y-2 text-sm">
-          <p>{presentation.description}</p>
-          {status.lastSyncedAt && (
-            <p className="text-xs text-muted-foreground">
-              Ostatnia synchronizacja: {formatSyncDate(status.lastSyncedAt)}
+        {label}
+      </span>
+      {healthy ? (
+        <Tooltip>
+          <TooltipTrigger
+            render={
+              <span
+                tabIndex={0}
+                role="img"
+                aria-label={label}
+                className="inline-flex size-6 shrink-0 cursor-default items-center justify-center rounded-sm text-primary outline-none focus-visible:ring-2 focus-visible:ring-ring"
+              />
+            }
+          >
+            <Icon className="size-4" aria-hidden="true" />
+          </TooltipTrigger>
+          <TooltipContent>
+            <p>
+              {presentation.label}. {presentation.description}
             </p>
-          )}
-          {status.error && (
-            <p role="alert" className="text-xs text-destructive">
-              {status.error}
-            </p>
-          )}
-        </div>
-        <div className="flex flex-wrap justify-end gap-2">
-          {status.conflictCount > 0 && (
-            <Button
-              type="button"
-              size="sm"
-              variant="destructive"
-              onClick={status.onOpenConflicts}
-            >
-              Rozwiąż konflikt
-            </Button>
-          )}
-          {(status.pendingCount > status.conflictCount || status.error) && (
-            <Button
-              type="button"
-              size="sm"
-              variant="outline"
-              disabled={!status.isOnline || status.isSyncing}
-              onClick={status.onRetry}
-            >
-              <RefreshCw />
-              Spróbuj ponownie
-            </Button>
-          )}
-        </div>
-      </PopoverContent>
-    </Popover>
+            {status.lastSyncedAt && (
+              <p>
+                Ostatnia synchronizacja: {formatSyncDate(status.lastSyncedAt)}
+              </p>
+            )}
+          </TooltipContent>
+        </Tooltip>
+      ) : (
+        <Popover>
+          <PopoverTrigger
+            render={
+              <Button
+                type="button"
+                size="icon-sm"
+                variant="ghost"
+                className={
+                  status.conflictCount || status.error
+                    ? "relative size-7 text-destructive"
+                    : "relative size-7 text-muted-foreground"
+                }
+                aria-label={label}
+              />
+            }
+          >
+            <Icon
+              className={
+                status.isSyncing
+                  ? "size-4 animate-spin motion-reduce:animate-none"
+                  : "size-4"
+              }
+            />
+            {status.pendingCount > 0 && (
+              <span
+                aria-hidden="true"
+                className="absolute -top-0.5 -right-0.5 min-w-3.5 rounded-full bg-muted px-0.5 text-[9px] leading-3.5 tabular-nums"
+              >
+                {status.pendingCount}
+              </span>
+            )}
+          </PopoverTrigger>
+          <PopoverContent align="end" className="w-80 max-w-[calc(100vw-2rem)]">
+            <PopoverHeader>
+              <PopoverTitle>Synchronizacja notatek</PopoverTitle>
+            </PopoverHeader>
+            <div className="space-y-2 text-sm">
+              <p>{presentation.description}</p>
+              {status.lastSyncedAt && (
+                <p className="text-xs text-muted-foreground">
+                  Ostatnia synchronizacja: {formatSyncDate(status.lastSyncedAt)}
+                </p>
+              )}
+              {status.error && (
+                <p role="alert" className="text-xs text-destructive">
+                  {status.error}
+                </p>
+              )}
+            </div>
+            <div className="flex flex-wrap justify-end gap-2">
+              {status.conflictCount > 0 && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="destructive"
+                  onClick={status.onOpenConflicts}
+                >
+                  Rozwiąż konflikt
+                </Button>
+              )}
+              {(status.pendingCount > status.conflictCount || status.error) && (
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="outline"
+                  disabled={!status.isOnline || status.isSyncing}
+                  onClick={status.onRetry}
+                >
+                  <RefreshCw />
+                  Spróbuj ponownie
+                </Button>
+              )}
+            </div>
+          </PopoverContent>
+        </Popover>
+      )}
+    </>
   );
 }
 

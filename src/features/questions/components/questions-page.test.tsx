@@ -7,7 +7,7 @@ import {
   screen,
   waitFor,
 } from "@testing-library/react";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -17,11 +17,15 @@ vi.mock("@/layout/app-header-actions", () => ({
   AppHeaderActions: ({ children }: { children: ReactNode }) => children,
 }));
 
+beforeAll(() => {
+  HTMLElement.prototype.scrollTo = vi.fn();
+});
 afterEach(cleanup);
 
 it("requests the default sort order and exposes the sorting control", async () => {
   const list = vi.fn().mockResolvedValue({ questions: [], total: 0 });
   const repository = {
+    listSessions: vi.fn().mockResolvedValue({ sessions: [], total: 0 }),
     list,
     getAvailability: vi.fn().mockResolvedValue({
       flashcardsCount: 0,
@@ -51,6 +55,7 @@ it("requests the default sort order and exposes the sorting control", async () =
 
 it("lets the user select questions and open bulk assignment", async () => {
   const repository = {
+    listSessions: vi.fn().mockResolvedValue({ sessions: [], total: 0 }),
     list: vi.fn().mockResolvedValue({
       questions: [
         {
@@ -99,6 +104,7 @@ it("lets the user select questions and open bulk assignment", async () => {
 it("passes the flashcard answer visibility setting to the new session", async () => {
   const createSession = vi.fn().mockResolvedValue("session");
   const repository = {
+    listSessions: vi.fn().mockResolvedValue({ sessions: [], total: 0 }),
     list: vi.fn().mockResolvedValue({ questions: [], total: 0 }),
     getAvailability: vi.fn().mockResolvedValue({
       flashcardsCount: 2,
@@ -126,7 +132,7 @@ it("passes the flashcard answer visibility setting to the new session", async ()
   );
   fireEvent.click(openFlashcards);
 
-  expect(await screen.findByText("Dostępnych pytań: 2.")).toBeTruthy();
+  expect(await screen.findByText(/Dostępnych pytań: 2\./)).toBeTruthy();
   const visibilitySwitch = screen.getByRole("switch", {
     name: "Ukryj odpowiedzi",
   });
@@ -145,7 +151,51 @@ it("passes the flashcard answer visibility setting to the new session", async ()
       randomChapterCount: 3,
       questionCount: 20,
       hideFlashcardOptions: true,
+      questionTimerSeconds: null,
+      ratings: [],
+      questionIds: undefined,
     }),
   );
   expect(onOpenSession).toHaveBeenCalledWith("flashcards", "session");
+});
+
+it("keeps the saved question dialog open when the list refresh fails and retries only the refresh", async () => {
+  const list = vi
+    .fn()
+    .mockResolvedValueOnce({ questions: [], total: 0 })
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue({ questions: [], total: 0 });
+  const save = vi.fn().mockResolvedValue("saved");
+  const repository = {
+    list,
+    save,
+    listSessions: vi.fn().mockResolvedValue({ sessions: [], total: 0 }),
+    getAvailability: vi
+      .fn()
+      .mockResolvedValue({ flashcardsCount: 0, testQuestionsCount: 0 }),
+    getDuplicateStatus: vi.fn().mockResolvedValue(null),
+  } as unknown as QuestionsRepository;
+  render(
+    <QuestionsPage
+      chapters={[]}
+      repository={repository}
+      loadTopics={vi.fn()}
+      onOpenSession={vi.fn()}
+      onOpenHistory={vi.fn()}
+    />,
+  );
+  await waitFor(() => expect(list).toHaveBeenCalledTimes(1));
+  fireEvent.click(screen.getByRole("button", { name: "Dodaj pytanie" }));
+  fireEvent.change(screen.getByLabelText("Pytanie"), {
+    target: { value: "Nowe pytanie" },
+  });
+  fireEvent.change(screen.getByLabelText("Odpowiedź 1"), {
+    target: { value: "Odpowiedź" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Zapisz pytanie" }));
+  expect(await screen.findByText(/Pytanie zostało zapisane, ale/)).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ponów odświeżenie" }));
+  await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
+  expect(save).toHaveBeenCalledTimes(1);
+  expect(list).toHaveBeenCalledTimes(3);
 });

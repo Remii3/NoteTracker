@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 
-import { cleanup, render, screen } from "@testing-library/react";
+import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -35,4 +35,18 @@ it("calculates a completed test result from answered questions", async () => {
     await screen.findByText("5/5 (100%) · odpowiedziano 5/10"),
   ).toBeTruthy();
   expect(screen.queryByText("5/10 (50%)")).toBeNull();
+});
+
+it("distinguishes a loading error from empty history and allows retry", async () => {
+  const listSessions = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValueOnce({ sessions: [], total: 0 });
+  const repository = { listSessions } as unknown as QuestionsRepository;
+  render(<StudyHistoryPage repository={repository} onOpenSession={vi.fn()} />);
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  expect(screen.queryByText("Brak historii nauki")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Ponów" }));
+  expect(await screen.findByText("Brak historii nauki")).toBeTruthy();
+  expect(listSessions).toHaveBeenCalledTimes(2);
 });

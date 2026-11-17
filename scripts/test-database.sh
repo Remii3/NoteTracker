@@ -40,4 +40,5 @@ for migration in supabase/migrations/*.sql; do
 done
 run_sql supabase/tests/rls.sql
 run_sql supabase/tests/today-combo.sql
+run_sql supabase/tests/study-timing.sql
 printf 'Database bootstrap and RLS tests passed.\n'

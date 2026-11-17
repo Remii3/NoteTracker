@@ -141,19 +141,22 @@ const router = createBrowserRouter([
                 ({ QuestionsPage }) => ({ Component: QuestionsPage }),
               ),
             handle: { activeView: "questions" },
-          },
-          {
-            path: "questions/history",
-            lazy: () =>
-              import("@/features/notes/pages/question-history-page").then(
-                ({ QuestionHistoryPage }) => ({
-                  Component: QuestionHistoryPage,
-                }),
-              ),
-            handle: {
-              moduleView: "question-history",
-              activeView: "questions",
-            },
+            children: [
+              { index: true, element: null },
+              {
+                path: "history",
+                lazy: () =>
+                  import("@/features/notes/pages/question-history-page").then(
+                    ({ QuestionHistoryPage }) => ({
+                      Component: QuestionHistoryPage,
+                    }),
+                  ),
+                handle: {
+                  moduleView: "question-history",
+                  activeView: "questions",
+                },
+              },
+            ],
           },
           {
             path: "study/:studyMode/:sessionId",

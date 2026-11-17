@@ -71,13 +71,19 @@ function ComboboxInput({
           <InputGroupButton
             size="icon-xs"
             variant="ghost"
+            aria-label={`Pokaż opcje: ${typeof props["aria-label"] === "string" ? props["aria-label"] : "wybór"}`}
             render={<ComboboxTrigger />}
             data-slot="input-group-button"
             className="group-has-data-[slot=combobox-clear]/input-group:hidden data-pressed:bg-transparent"
             disabled={disabled}
           />
         )}
-        {showClear && <ComboboxClear disabled={disabled} />}
+        {showClear && (
+          <ComboboxClear
+            disabled={disabled}
+            aria-label={`Wyczyść: ${typeof props["aria-label"] === "string" ? props["aria-label"] : "wybór"}`}
+          />
+        )}
       </InputGroupAddon>
       {children}
     </InputGroup>
