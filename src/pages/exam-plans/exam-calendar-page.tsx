@@ -5,8 +5,8 @@ import { useEffect, useMemo, useState, type ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
-import type { ExamCalendar } from "../model/types";
-import { SupabaseExamPlansRepository } from "../data/supabase-exam-plans-repository";
+import type { ExamCalendar } from "@/features/exam-plans/model/types";
+import { SupabaseExamPlansRepository } from "@/features/exam-plans/data/supabase-exam-plans-repository";
 import { supabase } from "@/lib/supabase/client";
 import { toast } from "@/components/ui/toast";
 import { useNavigate } from "react-router";

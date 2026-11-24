@@ -11,9 +11,9 @@ import {
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/features/theme";
-import { getAuthErrorMessage } from "./auth-error";
+import { getAuthErrorMessage } from "@/features/auth/auth-error";
 import { passwordSchema } from "@/features/auth/auth-schema";
-import { useAuth } from "./auth-context";
+import { useAuth } from "@/features/auth/auth-context";
 import { zodResolver } from "@hookform/resolvers/zod";
 
 const formSchema = z

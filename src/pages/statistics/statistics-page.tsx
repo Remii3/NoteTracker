@@ -1,5 +1,5 @@
-import { StatisticsPage as StatisticsDashboard } from "../components/statistics-page";
-import { SupabaseStatisticsRepository } from "../data/supabase-statistics-repository";
+import { StatisticsPage as StatisticsDashboard } from "@/features/statistics/components/statistics-page";
+import { SupabaseStatisticsRepository } from "@/features/statistics/data/supabase-statistics-repository";
 import { supabase } from "@/lib/supabase/client";
 import { useMemo } from "react";
 import { useUser } from "@/features/auth";

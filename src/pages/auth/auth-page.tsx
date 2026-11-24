@@ -17,9 +17,9 @@ import { BookOpen } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { ThemeToggle } from "@/features/theme";
-import { getAuthErrorMessage } from "./auth-error";
-import { TurnstileWidget } from "./turnstile-widget";
-import { useAuth } from "./auth-context";
+import { getAuthErrorMessage } from "@/features/auth/auth-error";
+import { TurnstileWidget } from "@/features/auth/turnstile-widget";
+import { useAuth } from "@/features/auth/auth-context";
 import { useState } from "react";
 import { zodResolver } from "@hookform/resolvers/zod";
 

@@ -3,8 +3,8 @@ import { useNavigate } from "react-router";
 
 import { getUserDisplayName, useUser } from "@/features/auth";
 import { supabase } from "@/lib/supabase/client";
-import { SupabaseTodayRepository } from "../data/supabase-today-repository";
-import { TodayDashboardPage } from "../components/today-dashboard-page";
+import { SupabaseTodayRepository } from "@/features/today/data/supabase-today-repository";
+import { TodayDashboardPage } from "@/features/today/components/today-dashboard-page";
 
 export function TodayPage() {
   const user = useUser();

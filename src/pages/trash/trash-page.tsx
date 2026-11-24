@@ -25,7 +25,7 @@ import {
   type TrashItem,
   type TrashItemType,
   type TrashTreeNode,
-} from "./trash-repository";
+} from "@/features/trash/trash-repository";
 
 const PAGE_SIZE = 10;
 const repository = new TrashRepository(

@@ -1,10 +1,10 @@
 import { forgetRecentModule, reconcileRecentModules } from "@/lib/memory-cache";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
-import type { Module } from "../data/modules-repository";
-import { ModulePicker } from "../module-picker";
+import type { Module } from "@/features/modules/data/modules-repository";
+import { ModulePicker } from "@/features/modules/module-picker";
 import { R2TopicImagesService } from "@/features/notes/data/r2-topic-images-service";
-import { SupabaseModulesRepository } from "../data/supabase-modules-repository";
+import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { supabase } from "@/lib/supabase/client";
 import { useNavigate, useSearchParams } from "react-router";
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";

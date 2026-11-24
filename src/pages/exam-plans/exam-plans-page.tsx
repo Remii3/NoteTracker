@@ -37,10 +37,13 @@ import { toast } from "@/components/ui/toast";
 import { useUser } from "@/features/auth";
 import { useModuleContext } from "@/features/notes/components/module-context";
 import { supabase } from "@/lib/supabase/client";
-import { ExamPlanBuilder } from "../components/exam-plan-builder";
-import { SupabaseExamPlansRepository } from "../data/supabase-exam-plans-repository";
-import { buildOverloadSuggestions } from "../domain/overload-suggestions";
-import type { ExamPlan, ExamPlanDetails } from "../model/types";
+import { ExamPlanBuilder } from "@/features/exam-plans/components/exam-plan-builder";
+import { SupabaseExamPlansRepository } from "@/features/exam-plans/data/supabase-exam-plans-repository";
+import { buildOverloadSuggestions } from "@/features/exam-plans/domain/overload-suggestions";
+import type {
+  ExamPlan,
+  ExamPlanDetails,
+} from "@/features/exam-plans/model/types";
 
 function localDate(offsetDays = 0) {
   const date = new Date();
@@ -283,7 +286,7 @@ function ExamTimeline({ planId }: { planId: string }) {
         data: { type: "success" },
         description: "Plan został trwale usunięty.",
       });
-      navigate("../exams", { replace: true });
+      navigate("@/features/exam-plans/exams", { replace: true });
     } catch {
       toast.add({
         data: { type: "error" },
@@ -340,7 +343,7 @@ function ExamTimeline({ planId }: { planId: string }) {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => navigate("../exams")}
+                onClick={() => navigate("@/features/exam-plans/exams")}
               >
                 <ArrowLeft />
               </Button>

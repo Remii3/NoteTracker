@@ -3,9 +3,9 @@
 import { cleanup, fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
-import { AuthPage } from "./auth-page";
+import { AuthPage } from "@/pages/auth/auth-page";
 
-vi.mock("./auth-context", () => ({
+vi.mock("@/features/auth/auth-context", () => ({
   useAuth: () => ({
     requestPasswordReset: vi.fn(),
     signIn: vi.fn(),
@@ -13,7 +13,9 @@ vi.mock("./auth-context", () => ({
   }),
 }));
 
-vi.mock("./turnstile-widget", () => ({ TurnstileWidget: () => null }));
+vi.mock("@/features/auth/turnstile-widget", () => ({
+  TurnstileWidget: () => null,
+}));
 vi.mock("@/features/theme", () => ({ ThemeToggle: () => null }));
 
 afterEach(cleanup);

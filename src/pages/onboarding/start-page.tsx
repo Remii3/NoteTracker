@@ -4,10 +4,10 @@ import { useCallback, useMemo } from "react";
 import { AppLoading } from "@/components/app-loading";
 import { useUser } from "@/features/auth";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
-import { TodayPage } from "@/features/today/pages/today-page";
+import { TodayPage } from "@/pages/today/today-page";
 import { useAsyncResource } from "@/hooks/use-async-resource";
 import { supabase } from "@/lib/supabase/client";
-import { isOnboardingDismissed } from "../lib/onboarding-storage";
+import { isOnboardingDismissed } from "@/features/onboarding/lib/onboarding-storage";
 
 export function StartPage() {
   const user = useUser();

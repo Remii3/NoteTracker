@@ -1,4 +1,6 @@
-import { AuthPage, PasswordRecoveryPage, useAuth } from "@/features/auth";
+import { AuthPage } from "@/pages/auth/auth-page";
+import { PasswordRecoveryPage } from "@/pages/auth/password-recovery-page";
+import { useAuth } from "@/features/auth";
 import {
   Navigate,
   Outlet,
@@ -7,7 +9,7 @@ import {
   useLocation,
   useNavigate,
 } from "react-router";
-import type { AuthMode } from "@/features/auth/auth-page";
+import type { AuthMode } from "@/pages/auth/auth-page";
 
 import { AppLoading } from "@/components/app-loading";
 import { GlobalRoutes } from "@/layout/global-routes";
@@ -38,15 +40,15 @@ const router = createBrowserRouter([
           {
             index: true,
             lazy: () =>
-              import("@/features/onboarding/pages/start-page").then(
-                ({ StartPage }) => ({ Component: StartPage }),
-              ),
+              import("@/pages/onboarding/start-page").then(({ StartPage }) => ({
+                Component: StartPage,
+              })),
             HydrateFallback: AppLoading,
           },
           {
             path: "welcome",
             lazy: () =>
-              import("@/features/onboarding/pages/welcome-page").then(
+              import("@/pages/onboarding/welcome-page").then(
                 ({ WelcomePage }) => ({ Component: WelcomePage }),
               ),
             HydrateFallback: AppLoading,
@@ -54,7 +56,7 @@ const router = createBrowserRouter([
           {
             path: "modules",
             lazy: () =>
-              import("@/features/modules/pages/modules-page").then(
+              import("@/pages/modules/modules-page").then(
                 ({ ModulesPage }) => ({ Component: ModulesPage }),
               ),
             HydrateFallback: AppLoading,
@@ -62,7 +64,7 @@ const router = createBrowserRouter([
           {
             path: "calendar",
             lazy: () =>
-              import("@/features/exam-plans/pages/exam-calendar-page").then(
+              import("@/pages/exam-plans/exam-calendar-page").then(
                 ({ ExamCalendarPage }) => ({ Component: ExamCalendarPage }),
               ),
             HydrateFallback: AppLoading,
@@ -70,7 +72,7 @@ const router = createBrowserRouter([
           {
             path: "statistics",
             lazy: () =>
-              import("@/features/statistics/pages/statistics-page").then(
+              import("@/pages/statistics/statistics-page").then(
                 ({ StatisticsPage }) => ({ Component: StatisticsPage }),
               ),
             HydrateFallback: AppLoading,
@@ -78,7 +80,7 @@ const router = createBrowserRouter([
           {
             path: "trash",
             lazy: () =>
-              import("@/features/trash/trash-page").then(({ TrashPage }) => ({
+              import("@/pages/trash/trash-page").then(({ TrashPage }) => ({
                 Component: TrashPage,
               })),
             HydrateFallback: AppLoading,
@@ -129,7 +131,7 @@ const router = createBrowserRouter([
           {
             path: "exams/:examPlanId?",
             lazy: () =>
-              import("@/features/exam-plans/pages/exam-plans-page").then(
+              import("@/pages/exam-plans/exam-plans-page").then(
                 ({ ExamPlansPage }) => ({ Component: ExamPlansPage }),
               ),
             handle: { activeView: "exams", moduleView: "exams" },
