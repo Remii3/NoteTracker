@@ -1,5 +1,5 @@
-import { GalleryPage as Gallery } from "../components/gallery-page";
-import { useModuleContext } from "../components/module-context";
+import { GalleryPage as Gallery } from "@/features/notes/components/gallery-page";
+import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function GalleryPage() {
   const { moduleId, sortMode, imagesService, openChapter, moduleName } =

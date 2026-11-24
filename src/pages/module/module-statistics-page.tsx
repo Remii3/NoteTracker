@@ -1,5 +1,5 @@
 import { StatisticsPage } from "@/features/statistics/components/statistics-page";
-import { useModuleContext } from "../components/module-context";
+import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function ModuleStatisticsPage() {
   const {

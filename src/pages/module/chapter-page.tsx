@@ -1,5 +1,5 @@
-import { ChapterWorkspace } from "../components/chapter-workspace";
-import { useModuleContext } from "../components/module-context";
+import { ChapterWorkspace } from "@/features/notes/components/chapter-workspace";
+import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function ChapterPage() {
   const { chapterWorkspaceProps, moduleName } = useModuleContext();

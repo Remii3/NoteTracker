@@ -2,8 +2,8 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getUserDisplayName, useAuth } from "@/features/auth";
 import { supabase } from "@/lib/supabase/client";
-import { R2TopicImagesService } from "../data/r2-topic-images-service";
-import { SupabaseNotesRepository } from "../data/supabase-notes-repository";
+import { R2TopicImagesService } from "@/features/notes/data/r2-topic-images-service";
+import { SupabaseNotesRepository } from "@/features/notes/data/supabase-notes-repository";
 import { SupabaseQuestionsRepository } from "@/features/questions/data/supabase-questions-repository";
 import { OpenAiQuestionGenerationService } from "@/features/questions/data/openai-question-generation-service";
 import { OpenAiSummaryGenerationService } from "@/features/summaries/data/openai-summary-generation-service";
@@ -13,10 +13,10 @@ import { useAsyncResource } from "@/hooks/use-async-resource";
 import { LoadError } from "@/components/load-error";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { SupabaseStatisticsRepository } from "@/features/statistics/data/supabase-statistics-repository";
-import { ModuleProvider } from "../components/module-provider";
-import { OfflineModuleService } from "../offline/offline-module-service";
-import { OfflineNotesRepository } from "../data/offline-notes-repository";
-import { OfflineTopicImagesService } from "../data/offline-topic-images-service";
+import { ModuleProvider } from "@/features/notes/components/module-provider";
+import { OfflineModuleService } from "@/features/notes/offline/offline-module-service";
+import { OfflineNotesRepository } from "@/features/notes/data/offline-notes-repository";
+import { OfflineTopicImagesService } from "@/features/notes/data/offline-topic-images-service";
 import {
   readMemoryCache,
   rememberRecentModule,

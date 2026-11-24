@@ -17,7 +17,7 @@ import { useMemo, type ReactNode } from "react";
 import {
   ModuleContext,
   type ModuleContextValue,
-} from "../components/module-context";
+} from "@/features/notes/components/module-context";
 import type { QuestionsRepository } from "@/features/questions/data/questions-repository";
 import { QuestionsPage } from "./questions-page";
 import { QuestionHistoryPage } from "./question-history-page";

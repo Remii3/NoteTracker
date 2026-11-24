@@ -1,5 +1,5 @@
 import { QuestionsPage as Questions } from "@/features/questions/components/questions-page";
-import { useModuleContext } from "../components/module-context";
+import { useModuleContext } from "@/features/notes/components/module-context";
 import { Outlet, useMatch, useSearchParams } from "react-router";
 import { useUser } from "@/features/auth";
 import { dismissOnboarding } from "@/features/onboarding/lib/onboarding-storage";

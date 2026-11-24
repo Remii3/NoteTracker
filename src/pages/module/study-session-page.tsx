@@ -1,7 +1,7 @@
 import { useNavigate, useParams, useSearchParams } from "react-router";
 
 import { StudySession } from "@/features/questions/components/study-session";
-import { useModuleContext } from "../components/module-context";
+import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function StudySessionPage() {
   const { sessionId = "" } = useParams<{ sessionId: string }>();

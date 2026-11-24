@@ -1,5 +1,5 @@
-import { ChaptersOverview } from "../components/chapters-overview";
-import { useModuleContext } from "../components/module-context";
+import { ChaptersOverview } from "@/features/notes/components/chapters-overview";
+import { useModuleContext } from "@/features/notes/components/module-context";
 import { useState } from "react";
 import { ModuleImportDialog } from "@/features/modules/import/module-import-dialog";
 import { toast } from "@/components/ui/toast";

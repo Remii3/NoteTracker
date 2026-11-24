@@ -88,7 +88,7 @@ const router = createBrowserRouter([
       {
         path: "/:moduleSlug",
         lazy: () =>
-          import("@/features/notes").then(({ ModulePage }) => ({
+          import("@/pages/module/module-page").then(({ ModulePage }) => ({
             Component: ModulePage,
           })),
         HydrateFallback: AppLoading,
@@ -96,30 +96,30 @@ const router = createBrowserRouter([
           {
             index: true,
             lazy: () =>
-              import("@/features/notes/pages/chapters-page").then(
+              import("@/pages/module/chapters-page").then(
                 ({ ChaptersPage }) => ({ Component: ChaptersPage }),
               ),
           },
           {
             path: "chapters/:chapterSlug/:topicSlug?",
             lazy: () =>
-              import("@/features/notes/pages/chapter-page").then(
-                ({ ChapterPage }) => ({ Component: ChapterPage }),
-              ),
+              import("@/pages/module/chapter-page").then(({ ChapterPage }) => ({
+                Component: ChapterPage,
+              })),
             handle: { activeView: "notes" },
           },
           {
             path: "gallery",
             lazy: () =>
-              import("@/features/notes/pages/gallery-page").then(
-                ({ GalleryPage }) => ({ Component: GalleryPage }),
-              ),
+              import("@/pages/module/gallery-page").then(({ GalleryPage }) => ({
+                Component: GalleryPage,
+              })),
             handle: { activeView: "gallery" },
           },
           {
             path: "statistics",
             lazy: () =>
-              import("@/features/notes/pages/module-statistics-page").then(
+              import("@/pages/module/module-statistics-page").then(
                 ({ ModuleStatisticsPage }) => ({
                   Component: ModuleStatisticsPage,
                 }),
@@ -137,7 +137,7 @@ const router = createBrowserRouter([
           {
             path: "questions",
             lazy: () =>
-              import("@/features/notes/pages/questions-page").then(
+              import("@/pages/module/questions-page").then(
                 ({ QuestionsPage }) => ({ Component: QuestionsPage }),
               ),
             handle: { activeView: "questions" },
@@ -146,7 +146,7 @@ const router = createBrowserRouter([
               {
                 path: "history",
                 lazy: () =>
-                  import("@/features/notes/pages/question-history-page").then(
+                  import("@/pages/module/question-history-page").then(
                     ({ QuestionHistoryPage }) => ({
                       Component: QuestionHistoryPage,
                     }),
@@ -161,7 +161,7 @@ const router = createBrowserRouter([
           {
             path: "study/:studyMode/:sessionId",
             lazy: () =>
-              import("@/features/notes/pages/study-session-page").then(
+              import("@/pages/module/study-session-page").then(
                 ({ StudySessionPage }) => ({ Component: StudySessionPage }),
               ),
             handle: { activeView: "questions" },
