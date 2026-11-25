@@ -1,4 +1,4 @@
 SUPABASE_URL=https://your-project.supabase.co
 SUPABASE_PUBLISHABLE_KEY=your-publishable-key
 SUPABASE_SECRET_KEY=your-backend-secret-key
-ALLOWED_ORIGINS=https://note-tracker-orcin.vercel.app,https://app.sylabio.com
+ALLOWED_ORIGINS=http://localhost:8080,http://127.0.0.1:8080,https://note-tracker-orcin.vercel.app,https://app.sylabio.com
