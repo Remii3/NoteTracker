@@ -1,3 +1,4 @@
+import { questionKeys, userKeys } from "@/lib/query-keys";
 import { ratingLabels, studyModeLabel } from "../model/study-labels";
 import {
   formatSessionTime,
@@ -26,9 +27,12 @@ import { LoadError } from "@/components/load-error";
 import { Progress } from "@/components/ui/progress";
 import type { QuestionsRepository } from "../data/questions-repository";
 import { toast } from "@/components/ui/toast";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { studyKeys, studySessionQueryOptions } from "../data/study-query";
 
 type Props = {
+  userId: string;
+  moduleId: string;
   sessionId: string;
   repository: QuestionsRepository;
   onClose: () => void;
@@ -36,30 +40,32 @@ type Props = {
   timeLimitMinutes?: number;
 };
 export function StudySession({
+  userId,
+  moduleId,
   sessionId,
   repository,
   onClose,
   onCloseLabel = "Wróć do bazy pytań",
   timeLimitMinutes,
 }: Props) {
-  const load = useCallback(
-    () => repository.getSession(sessionId),
-    [repository, sessionId],
-  );
-  const resource = useAsyncResource(load);
-  if (resource.failed)
+  const resource = useQuery({
+    ...studySessionQueryOptions(userId, moduleId, sessionId, repository),
+    refetchOnMount: "always",
+    refetchOnReconnect: false,
+  });
+  if (resource.isError)
     return (
       <LoadError
         message="Nie udało się pobrać sesji."
-        onRetry={resource.retry}
+        onRetry={() => void resource.refetch()}
         onBack={onClose}
       />
     );
-  if (resource.loading || !resource.value)
+  if (resource.isPending || resource.isFetching || !resource.data)
     return (
       <main className="grid flex-1 place-items-center">Ładowanie sesji…</main>
     );
-  const data = resource.value;
+  const data = resource.data;
   if (
     !data.items.length ||
     data.items.some((item) => !item.options.some((option) => option.isCorrect))
@@ -73,6 +79,8 @@ export function StudySession({
   }
   return (
     <LoadedStudySession
+      userId={userId}
+      moduleId={moduleId}
       key={sessionId}
       initialSession={data}
       repository={repository}
@@ -84,12 +92,39 @@ export function StudySession({
 }
 
 function LoadedStudySession({
+  userId,
+  moduleId,
   initialSession,
   repository,
   onClose,
   onCloseLabel,
   timeLimitMinutes,
 }: Omit<Props, "sessionId"> & { initialSession: Session }) {
+  const queryClient = useQueryClient();
+  const invalidateStudyData = useCallback(() => {
+    // Mark queries stale without interrupting the active session.
+    void queryClient.invalidateQueries({
+      queryKey: userKeys.detail(userId),
+      refetchType: "none",
+    });
+    void queryClient.invalidateQueries({
+      queryKey: questionKeys.all,
+      refetchType: "none",
+    });
+  }, [queryClient, userId]);
+  const { mutateAsync: persistProgress } = useMutation({
+    mutationFn: ([id, progress]: Parameters<
+      QuestionsRepository["saveProgress"]
+    >) => repository.saveProgress(id, progress),
+    networkMode: "always",
+  });
+  const { mutateAsync: answerItem } = useMutation({
+    mutationFn: (args: Parameters<QuestionsRepository["answerItem"]>) =>
+      repository.answerItem(...args),
+  });
+  const { mutateAsync: completeSession } = useMutation({
+    mutationFn: (id: string) => repository.completeSession(id),
+  });
   const [session, setSession] = useState(initialSession);
   const flashcardTimerSeconds =
     initialSession.configuration.questionTimerSeconds ?? null;
@@ -134,8 +169,14 @@ function LoadedStudySession({
     (
       id: string,
       progress: Parameters<QuestionsRepository["saveProgress"]>[1],
-    ) => repository.saveProgress(id, progress),
-    [repository],
+    ) =>
+      persistProgress([id, progress]).then(() => {
+        void queryClient.invalidateQueries({
+          queryKey: studyKeys.session(userId, moduleId, id),
+          refetchType: "none",
+        });
+      }),
+    [persistProgress, queryClient, userId, moduleId],
   );
 
   useEffect(() => {
@@ -189,7 +230,8 @@ function LoadedStudySession({
     setSaving(true);
     try {
       await stopwatch.flush();
-      await repository.completeSession(session.id);
+      await completeSession(session.id);
+      invalidateStudyData();
       setSession((current) => ({ ...current, status: "completed" }));
     } catch {
       toast.add({
@@ -208,12 +250,8 @@ function LoadedStudySession({
       setSaving(true);
       try {
         await stopwatch.flush();
-        await repository.answerItem(
-          item.id,
-          rating,
-          selectedOptionId,
-          duration,
-        );
+        await answerItem([item.id, rating, selectedOptionId, duration]);
+        invalidateStudyData();
         const result: StudyResult = rating === 1 ? "forgotten" : "remembered";
         const items = session.items.map((entry) =>
           entry.id === item.id
@@ -242,7 +280,15 @@ function LoadedStudySession({
         setSaving(false);
       }
     },
-    [activeSeconds, index, repository, saving, session, stopwatch],
+    [
+      activeSeconds,
+      index,
+      answerItem,
+      saving,
+      session,
+      stopwatch,
+      invalidateStudyData,
+    ],
   );
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
@@ -413,7 +459,8 @@ function LoadedStudySession({
 
     try {
       await stopwatch.flush();
-      await repository.answerItem(item.id, rating, optionId, duration);
+      await answerItem([item.id, rating, optionId, duration]);
+      invalidateStudyData();
     } catch {
       answerGuard.current.release(item.id);
       if (optionId === undefined) setFailedTimeoutId(item.id);

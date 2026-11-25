@@ -1,3 +1,6 @@
+import { aiKeys } from "@/lib/query-keys";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useApproveQuestions } from "../hooks/use-question-mutations";
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
@@ -54,6 +57,16 @@ export function AiQuestionGenerationDialog({
   onClose,
   onApproved,
 }: Props) {
+  const queryClient = useQueryClient();
+  const generateMutation = useMutation({
+    mutationFn: (input: Parameters<QuestionGenerationService["generate"]>[0]) =>
+      service.generate(input),
+  });
+  const rerollMutation = useMutation({
+    mutationFn: (input: Parameters<QuestionGenerationService["reroll"]>[0]) =>
+      service.reroll(input),
+  });
+  const approveQuestions = useApproveQuestions(repository);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const formId = useId();
   const previewFocus = useRef<string | null>(null);
@@ -94,8 +107,11 @@ export function AiQuestionGenerationDialog({
 
   useEffect(() => {
     let cancelled = false;
-    void service
-      .getConfig()
+    void queryClient
+      .fetchQuery({
+        queryKey: aiKeys.config,
+        queryFn: () => service.getConfig(),
+      })
       .then((config) => {
         if (!cancelled) setMaxTopics(config.maxTopics);
       })
@@ -103,7 +119,7 @@ export function AiQuestionGenerationDialog({
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, queryClient]);
 
   useEffect(() => {
     titleRef.current?.focus();
@@ -186,7 +202,7 @@ export function AiQuestionGenerationDialog({
     setError(null);
     setGenerating(true);
     try {
-      const result = await service.generate({
+      const result = await generateMutation.mutateAsync({
         moduleId,
         topicIds: [...selectedTopicIds],
         questionCount,
@@ -258,7 +274,7 @@ export function AiQuestionGenerationDialog({
     setError(null);
     setRerollingId(question.id);
     try {
-      const replacement = await service.reroll({
+      const replacement = await rerollMutation.mutateAsync({
         moduleId,
         topicId: question.topicId,
         replaceId: question.id,
@@ -309,7 +325,7 @@ export function AiQuestionGenerationDialog({
     let written = approvedResult;
     try {
       if (!written) {
-        written = await repository.approveGeneratedQuestions(
+        written = await approveQuestions.mutateAsync(
           questions.map((question) => ({
             topicId: question.topicId,
             content: question.content,

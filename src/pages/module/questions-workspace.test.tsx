@@ -2,10 +2,11 @@
 import {
   cleanup,
   fireEvent,
-  render,
+  render as testingRender,
   screen,
   waitFor,
 } from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import {
   createMemoryRouter,
@@ -32,6 +33,15 @@ beforeAll(() => {
   HTMLElement.prototype.scrollTo = vi.fn();
 });
 afterEach(cleanup);
+function render(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  return testingRender(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
+
 function setup(path = "/biology/questions") {
   const list = vi.fn().mockResolvedValue({ questions: [], total: 0 });
   const repository = {

@@ -1,3 +1,4 @@
+import { userKeys } from "@/lib/query-keys";
 import { useEffect, useMemo, useState } from "react";
 import { BellRing, Brain, Laptop, Moon, Sun, Target } from "lucide-react";
 
@@ -14,7 +15,7 @@ import {
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
 import { useTheme, type Theme } from "@/features/theme";
-import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
 import {
   DEFAULT_USER_PREFERENCES,
@@ -49,36 +50,48 @@ export function PreferencesPanel({ userId }: { userId: string }) {
   const [savedPreferences, setSavedPreferences] =
     useState<UserPreferences | null>(null);
   const [goalInput, setGoalInput] = useState("5");
-  const [loading, setLoading] = useState(true);
-  const [saving, setSaving] = useState(false);
-  const [optimizing, setOptimizing] = useState(false);
-
-  useEffect(() => {
-    let active = true;
-    void repository
-      .get()
-      .then((value) => {
-        if (!active) return;
-        setPreferences(value);
-        setSavedPreferences(value);
-        setGoalInput(String(value.weeklyTopics));
-      })
-      .catch(() => {
-        if (!active) return;
-        setPreferences(DEFAULT_USER_PREFERENCES);
-        setSavedPreferences(DEFAULT_USER_PREFERENCES);
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać preferencji.",
-        });
-      })
-      .finally(() => {
-        if (active) setLoading(false);
+  const client = useQueryClient();
+  const preferenceKey = userKeys.preferences(userId);
+  const resource = useQuery({
+    queryKey: preferenceKey,
+    queryFn: () => repository.get(),
+    staleTime: 0,
+  });
+  const saveMutation = useMutation({
+    mutationFn: (next: UserPreferences) => repository.save(next),
+    onSuccess: (_, next) => {
+      client.setQueryData(preferenceKey, next);
+      void client.invalidateQueries({
+        queryKey: userKeys.detail(userId),
+        refetchType: "none",
       });
-    return () => {
-      active = false;
-    };
-  }, [repository]);
+    },
+  });
+  const optimizeMutation = useMutation({
+    mutationFn: async () => {
+      await repository.optimizeFsrs();
+      return repository.get();
+    },
+    onSuccess: (next) => {
+      client.setQueryData(preferenceKey, next);
+      void client.invalidateQueries({
+        queryKey: userKeys.detail(userId),
+        refetchType: "none",
+      });
+    },
+  });
+  const loading = resource.isPending;
+  const saving = saveMutation.isPending;
+  const optimizing = optimizeMutation.isPending;
+  useEffect(() => {
+    if (preferences || (!resource.data && !resource.isError)) return;
+    const value = resource.data ?? DEFAULT_USER_PREFERENCES;
+    queueMicrotask(() => {
+      setPreferences(value);
+      setSavedPreferences(value);
+      setGoalInput(String(value.weeklyTopics));
+    });
+  }, [preferences, resource.data, resource.isError]);
 
   async function save() {
     if (!preferences) return;
@@ -108,13 +121,11 @@ export function PreferencesPanel({ userId }: { userId: string }) {
         : preferences.lastReviewReminderAt,
     };
 
-    setSaving(true);
     try {
-      await repository.save(next);
+      await saveMutation.mutateAsync(next);
       setPreferences(next);
       setSavedPreferences(next);
       setGoalInput(String(weeklyTopics));
-      clearMemoryCacheByPrefix(`statistics:${userId}:`);
       toast.add({
         data: { type: "success" },
         description: "Preferencje zostały zapisane.",
@@ -124,16 +135,12 @@ export function PreferencesPanel({ userId }: { userId: string }) {
         data: { type: "error" },
         description: "Nie udało się zapisać preferencji.",
       });
-    } finally {
-      setSaving(false);
     }
   }
 
   async function optimizeFsrs() {
-    setOptimizing(true);
     try {
-      await repository.optimizeFsrs();
-      const next = await repository.get();
+      const next = await optimizeMutation.mutateAsync();
       setPreferences(next);
       setSavedPreferences(next);
       toast.add({
@@ -148,8 +155,6 @@ export function PreferencesPanel({ userId }: { userId: string }) {
             ? error.message
             : "Nie udało się zoptymalizować FSRS.",
       });
-    } finally {
-      setOptimizing(false);
     }
   }
 

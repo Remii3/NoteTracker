@@ -1,19 +1,41 @@
 // @vitest-environment jsdom
+import { render } from "@/test/render";
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { QuestionsRepository } from "../data/questions-repository";
 import type { StudySession as StudySessionModel } from "../model/types";
 import { StudySession } from "./study-session";
+import { QueryClient } from "@tanstack/react-query";
+import { studyKeys } from "../data/study-query";
 
 afterEach(cleanup);
+
+it("loads fresh session state before resuming a cached session", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  client.setQueryData(
+    studyKeys.session("user", "module", "session"),
+    createSession(false),
+  );
+  const repository = createRepository(createSession(true));
+  render(
+    <StudySession
+      userId="user"
+      moduleId="module"
+      sessionId="session"
+      repository={repository}
+      onClose={vi.fn()}
+    />,
+    client,
+  );
+  expect(screen.queryByText("A. Warszawa")).toBeNull();
+  await screen.findByRole("button", { name: "Pokaż prawidłową odpowiedź" });
+  expect(repository.getSession).toHaveBeenCalledTimes(1);
+  expect(screen.queryByText("A. Warszawa")).toBeNull();
+});
 
 function createSession(hideFlashcardOptions: boolean): StudySessionModel {
   return {
@@ -75,6 +97,8 @@ function createRepository(session: StudySessionModel): QuestionsRepository {
 it("shows all variants on a multi-answer flashcard and marks the correct one", async () => {
   render(
     <StudySession
+      userId="user"
+      moduleId="module"
       sessionId="session"
       repository={createRepository(createSession(false))}
       onClose={vi.fn()}
@@ -97,6 +121,8 @@ it("shows all variants on a multi-answer flashcard and marks the correct one", a
 it("keeps variants hidden until reveal when the session option is enabled", async () => {
   render(
     <StudySession
+      userId="user"
+      moduleId="module"
       sessionId="session"
       repository={createRepository(createSession(true))}
       onClose={vi.fn()}
@@ -123,6 +149,8 @@ it("preserves the exact flashcard self-rating in the session summary", async () 
 
   render(
     <StudySession
+      userId="user"
+      moduleId="module"
       sessionId="session"
       repository={repository}
       onClose={vi.fn()}
@@ -155,6 +183,8 @@ it("restores question countdown from the database rather than restarting it", as
   session.items[0].questionElapsedMs = 10000;
   render(
     <StudySession
+      userId="user"
+      moduleId="module"
       sessionId="session"
       repository={createRepository(session)}
       onClose={vi.fn()}
@@ -169,6 +199,8 @@ it("supports revealing and rating a flashcard with the keyboard", async () => {
   repository.answerItem = vi.fn().mockResolvedValue(undefined);
   render(
     <StudySession
+      userId="user"
+      moduleId="module"
       sessionId="session"
       repository={repository}
       onClose={vi.fn()}

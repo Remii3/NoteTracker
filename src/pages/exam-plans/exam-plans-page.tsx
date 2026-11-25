@@ -1,3 +1,5 @@
+import { userKeys, examKeys } from "@/lib/query-keys";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   DndContext,
   KeyboardSensor,
@@ -18,7 +20,7 @@ import {
   Plus,
   Trash2,
 } from "lucide-react";
-import { useEffect, useMemo, useState, type ReactNode } from "react";
+import { useMemo, useState, type ReactNode } from "react";
 import { useNavigate, useParams } from "react-router";
 
 import {
@@ -40,10 +42,6 @@ import { supabase } from "@/lib/supabase/client";
 import { ExamPlanBuilder } from "@/features/exam-plans/components/exam-plan-builder";
 import { SupabaseExamPlansRepository } from "@/features/exam-plans/data/supabase-exam-plans-repository";
 import { buildOverloadSuggestions } from "@/features/exam-plans/domain/overload-suggestions";
-import type {
-  ExamPlan,
-  ExamPlanDetails,
-} from "@/features/exam-plans/model/types";
 
 function localDate(offsetDays = 0) {
   const date = new Date();
@@ -76,30 +74,17 @@ function ExamPlanList() {
   const { moduleId, moduleName } = useModuleContext();
   const repository = useExamRepository();
   const navigate = useNavigate();
-  const [plans, setPlans] = useState<ExamPlan[]>([]);
   const [showBuilder, setShowBuilder] = useState(false);
-  const [loading, setLoading] = useState(true);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   const [today] = useState(localDate);
 
-  useEffect(() => {
-    let active = true;
-    repository
-      .list(moduleId)
-      .then((result) => active && setPlans(result))
-      .catch(() => {
-        if (active) setLoadError(true);
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać terminów egzaminów.",
-        });
-      })
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [moduleId, reloadKey, repository]);
+  const resource = useQuery({
+    queryKey: examKeys.list(moduleId),
+    queryFn: () => repository.list(moduleId),
+    staleTime: 0,
+  });
+  const plans = resource.data ?? [];
+  const loading = resource.isPending;
+  const loadError = resource.isError && !resource.data;
 
   if (showBuilder)
     return (
@@ -133,9 +118,7 @@ function ExamPlanList() {
           <LoadError
             message="Nie udało się pobrać terminów egzaminów."
             onRetry={() => {
-              setLoading(true);
-              setLoadError(false);
-              setReloadKey((value) => value + 1);
+              void resource.refetch();
             }}
           />
         ) : plans.length ? (
@@ -202,35 +185,56 @@ function ExamPlanList() {
 function ExamTimeline({ planId }: { planId: string }) {
   const repository = useExamRepository();
   const navigate = useNavigate();
-  const [details, setDetails] = useState<ExamPlanDetails>();
-  const [movingTopicId, setMovingTopicId] = useState<string>();
   const [editing, setEditing] = useState(false);
   const [deleteOpen, setDeleteOpen] = useState(false);
-  const [removing, setRemoving] = useState(false);
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
     useSensor(KeyboardSensor),
   );
 
-  useEffect(() => {
-    let active = true;
-    repository
-      .rebuildAdaptivePlans()
-      .then(() => repository.get(planId))
-      .then((result) => active && setDetails(result))
-      .catch(() => {
-        if (active) setLoadError(true);
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać planu egzaminu.",
-        });
-      });
-    return () => {
-      active = false;
-    };
-  }, [planId, reloadKey, repository]);
+  const client = useQueryClient();
+  const resource = useQuery({
+    queryKey: examKeys.detail(planId),
+    queryFn: async () => {
+      await repository.rebuildAdaptivePlans();
+      return repository.get(planId);
+    },
+    staleTime: 0,
+  });
+  const details = resource.data;
+  const loadError = resource.isError && !details;
+  const invalidate = () => {
+    void client.invalidateQueries({
+      queryKey: examKeys.all,
+      refetchType: "none",
+    });
+    void client.invalidateQueries({
+      queryKey: userKeys.all,
+      refetchType: "none",
+    });
+  };
+  const deleteMutation = useMutation({
+    mutationFn: () => repository.delete(planId),
+    onSuccess: invalidate,
+  });
+  const moveMutation = useMutation({
+    mutationFn: ({
+      topicId,
+      targetDate,
+    }: {
+      topicId: string;
+      targetDate: string;
+    }) => repository.moveAssignment(planId, topicId, targetDate),
+    onSuccess: (next) => {
+      client.setQueryData(examKeys.detail(planId), next);
+      invalidate();
+    },
+  });
+
+  const movingTopicId = moveMutation.isPending
+    ? moveMutation.variables?.topicId
+    : undefined;
+  const removing = deleteMutation.isPending;
 
   if (loadError)
     return (
@@ -238,9 +242,7 @@ function ExamTimeline({ planId }: { planId: string }) {
         <LoadError
           message="Nie udało się pobrać planu egzaminu."
           onRetry={() => {
-            setDetails(undefined);
-            setLoadError(false);
-            setReloadKey((value) => value + 1);
+            void resource.refetch();
           }}
         />
       </div>
@@ -254,20 +256,10 @@ function ExamTimeline({ planId }: { planId: string }) {
       <ExamPlanBuilder
         initialDetails={details}
         onCancel={() => setEditing(false)}
-        onSaved={(id) => {
-          repository
-            .get(id)
-            .then((result) => {
-              setDetails(result);
-              setEditing(false);
-            })
-            .catch(() =>
-              toast.add({
-                data: { type: "error" },
-                description:
-                  "Plan zapisano, ale nie udało się odświeżyć widoku.",
-              }),
-            );
+        onSaved={() => {
+          void client.invalidateQueries({ queryKey: examKeys.all }).then(() => {
+            setEditing(false);
+          });
         }}
       />
     );
@@ -279,28 +271,24 @@ function ExamTimeline({ planId }: { planId: string }) {
   );
 
   async function remove() {
-    setRemoving(true);
     try {
-      await repository.delete(planId);
+      await deleteMutation.mutateAsync();
       toast.add({
         data: { type: "success" },
         description: "Plan został trwale usunięty.",
       });
-      navigate("@/features/exam-plans/exams", { replace: true });
+      navigate("..", { replace: true });
     } catch {
       toast.add({
         data: { type: "error" },
         description: "Nie udało się usunąć planu.",
       });
-    } finally {
-      setRemoving(false);
     }
   }
 
   async function moveTopic(topicId: string, targetDate: string) {
-    setMovingTopicId(topicId);
     try {
-      setDetails(await repository.moveAssignment(planId, topicId, targetDate));
+      await moveMutation.mutateAsync({ topicId, targetDate });
       toast.add({
         data: { type: "success" },
         description: "Temat został przeniesiony i zablokowany w tym dniu.",
@@ -313,8 +301,6 @@ function ExamTimeline({ planId }: { planId: string }) {
             ? error.message
             : "Nie udało się przenieść tematu.",
       });
-    } finally {
-      setMovingTopicId(undefined);
     }
   }
 
@@ -343,7 +329,7 @@ function ExamTimeline({ planId }: { planId: string }) {
               <Button
                 variant="ghost"
                 size="icon"
-                onClick={() => navigate("@/features/exam-plans/exams")}
+                onClick={() => navigate("..")}
               >
                 <ArrowLeft />
               </Button>

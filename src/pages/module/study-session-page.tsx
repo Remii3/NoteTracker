@@ -1,18 +1,23 @@
 import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useUser } from "@/features/auth";
 
 import { StudySession } from "@/features/questions/components/study-session";
 import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function StudySessionPage() {
+  const user = useUser();
   const { sessionId = "" } = useParams<{ sessionId: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
-  const { questionsRepository, navigateQuestions } = useModuleContext();
+  const { moduleId, questionsRepository, navigateQuestions } =
+    useModuleContext();
 
   if (!questionsRepository || !sessionId) return null;
 
   return (
     <StudySession
+      userId={user.id}
+      moduleId={moduleId}
       key={sessionId}
       sessionId={sessionId}
       repository={questionsRepository}

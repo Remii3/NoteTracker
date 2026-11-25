@@ -1,14 +1,15 @@
+import { examKeys } from "@/lib/query-keys";
 import { AlertTriangle, CalendarRange, Clock3 } from "lucide-react";
 import { pl } from "date-fns/locale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { useEffect, useMemo, useState, type ComponentProps } from "react";
+import { useMemo, useState, type ComponentProps } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Calendar, CalendarDayButton } from "@/components/ui/calendar";
 import type { ExamCalendar } from "@/features/exam-plans/model/types";
 import { SupabaseExamPlansRepository } from "@/features/exam-plans/data/supabase-exam-plans-repository";
 import { supabase } from "@/lib/supabase/client";
-import { toast } from "@/components/ui/toast";
+import { useQuery } from "@tanstack/react-query";
 import { useNavigate } from "react-router";
 import { useUser } from "@/features/auth";
 
@@ -116,31 +117,19 @@ export function ExamCalendarPage() {
     () => new SupabaseExamPlansRepository(supabase, user.id),
     [user.id],
   );
-  const [calendar, setCalendar] = useState<ExamCalendar>();
-  const [loadError, setLoadError] = useState(false);
-  const [reloadKey, setReloadKey] = useState(0);
   const [today] = useState(todayKey);
   const [selectedDate, setSelectedDate] = useState(() => dateFromKey(today));
   const [visibleMonth, setVisibleMonth] = useState(() =>
     startOfMonth(dateFromKey(today)),
   );
 
-  useEffect(() => {
-    let active = true;
-    repository
-      .getCalendar(today)
-      .then((result) => active && setCalendar(result))
-      .catch(() => {
-        if (active) setLoadError(true);
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać kalendarza egzaminów.",
-        });
-      });
-    return () => {
-      active = false;
-    };
-  }, [reloadKey, repository, today]);
+  const resource = useQuery({
+    queryKey: examKeys.calendar(user.id, today),
+    queryFn: () => repository.getCalendar(today),
+    staleTime: 0,
+  });
+  const calendar = resource.data;
+  const loadError = resource.isError && !calendar;
 
   const daysByDate = useMemo(
     () => new Map(calendar?.days.map((day) => [day.date, day]) ?? []),
@@ -211,9 +200,7 @@ export function ExamCalendarPage() {
               <Button
                 variant="outline"
                 onClick={() => {
-                  setCalendar(undefined);
-                  setLoadError(false);
-                  setReloadKey((value) => value + 1);
+                  void resource.refetch();
                 }}
               >
                 Spróbuj ponownie

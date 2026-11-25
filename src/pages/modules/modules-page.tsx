@@ -72,7 +72,7 @@ export function ModulesPage() {
         repository={repository}
         imagesService={imagesService}
         offlineService={offlineService}
-        cacheKey={`modules:${user.id}`}
+        userId={user.id}
         onLoaded={handleModulesLoaded}
         onDeleted={(module) => forgetRecentModule(user.id, module.id)}
         onSelect={(module) =>

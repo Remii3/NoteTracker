@@ -1,3 +1,5 @@
+import { statisticsKeys } from "@/lib/query-keys";
+import { useInfiniteQuery } from "@tanstack/react-query";
 import {
   ArrowUpDown,
   Award,
@@ -5,7 +7,7 @@ import {
   Brain,
   LoaderCircle,
 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -20,7 +22,6 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "@/lib/utils";
 import type { StatisticsRepository } from "../data/statistics-repository";
 import type {
-  ProgressTopic,
   ProgressTopicCursor,
   ProgressTopicFilter,
   ProgressTopicSort,
@@ -200,60 +201,26 @@ function TopicProgress({
 }) {
   const [sort, setSort] = useState<ProgressTopicSort>("chapter");
   const [filter, setFilter] = useState<ProgressTopicFilter>("all");
-  const [topics, setTopics] = useState<ProgressTopic[]>([]);
-  const [cursor, setCursor] = useState<ProgressTopicCursor | null>(null);
-  const [loading, setLoading] = useState(true);
-  const [loadingMore, setLoadingMore] = useState(false);
-  const [error, setError] = useState(false);
-  const [reloadToken, setReloadToken] = useState(0);
-
-  useEffect(() => {
-    let active = true;
-    void repository
-      .getTopicsPage({
+  const resource = useInfiniteQuery({
+    queryKey: statisticsKeys.topics(moduleId, sort, filter),
+    initialPageParam: null as ProgressTopicCursor | null,
+    queryFn: ({ pageParam }) =>
+      repository.getTopicsPage({
         moduleId,
         sort,
         filter,
-        cursor: null,
+        cursor: pageParam,
         pageSize: PROGRESS_PAGE_SIZE,
-      })
-      .then((page) => {
-        if (!active) return;
-        setTopics(page.items);
-        setCursor(page.nextCursor);
-      })
-      .catch(() => {
-        if (active) setError(true);
-      })
-      .finally(() => {
-        if (active) setLoading(false);
-      });
-    return () => {
-      active = false;
-    };
-  }, [filter, moduleId, reloadToken, repository, sort]);
-
-  async function loadMore() {
-    if (!cursor || loadingMore) return;
-    setLoadingMore(true);
-    setError(false);
-    try {
-      const page = await repository.getTopicsPage({
-        moduleId,
-        sort,
-        filter,
-        cursor,
-        pageSize: PROGRESS_PAGE_SIZE,
-      });
-      setTopics((current) => [...current, ...page.items]);
-      setCursor(page.nextCursor);
-    } catch {
-      setError(true);
-    } finally {
-      setLoadingMore(false);
-    }
-  }
-
+      }),
+    getNextPageParam: (page) => page.nextCursor ?? undefined,
+    staleTime: 0,
+  });
+  const topics = resource.data?.pages.flatMap((page) => page.items) ?? [];
+  const cursor = resource.hasNextPage;
+  const loading = resource.isPending;
+  const loadingMore = resource.isFetchingNextPage;
+  const error = resource.isError;
+  const loadMore = () => resource.fetchNextPage();
   return (
     <section className="overflow-hidden rounded-2xl border">
       <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
@@ -290,10 +257,6 @@ function TopicProgress({
                 aria-pressed={filter === value}
                 onClick={() => {
                   if (value === filter) return;
-                  setTopics([]);
-                  setCursor(null);
-                  setError(false);
-                  setLoading(true);
                   if (value !== "all") setSort("chapter");
                   setFilter(value);
                 }}
@@ -308,10 +271,6 @@ function TopicProgress({
               onValueChange={(value) => {
                 const nextSort = value as ProgressTopicSort;
                 if (nextSort === sort) return;
-                setTopics([]);
-                setCursor(null);
-                setError(false);
-                setLoading(true);
                 setSort(nextSort);
               }}
             >
@@ -385,9 +344,7 @@ function TopicProgress({
             size="sm"
             variant="outline"
             onClick={() => {
-              setError(false);
-              setLoading(true);
-              setReloadToken((value) => value + 1);
+              void resource.refetch();
             }}
           >
             Spróbuj ponownie

@@ -1,9 +1,9 @@
 // @vitest-environment jsdom
+import { render } from "@/test/render";
 import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";
@@ -24,6 +24,7 @@ it("retries availability without closing setup and saves timer configuration wit
   } as unknown as QuestionsRepository;
   render(
     <StudySetup
+      moduleId="module"
       mode="flashcards"
       chapters={[]}
       repository={repository}
@@ -65,6 +66,7 @@ it("prevents closing and submitting twice while creating a session", async () =>
   const onOpenSession = vi.fn();
   render(
     <StudySetup
+      moduleId="module"
       mode="test"
       chapters={[]}
       repository={repository}
@@ -104,6 +106,7 @@ it("keeps a session creation error inside the dialog", async () => {
   } as unknown as QuestionsRepository;
   render(
     <StudySetup
+      moduleId="module"
       mode="test"
       chapters={[]}
       repository={repository}

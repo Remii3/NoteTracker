@@ -24,7 +24,12 @@ import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import type { QuestionsRepository } from "../data/questions-repository";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  studyKeys,
+  studyHistoryQueryOptions,
+  studySessionQueryOptions,
+} from "../data/study-query";
 import { SectionError } from "./section-error";
 import { AbandonSessionDialog } from "./abandon-session-dialog";
 import {
@@ -37,12 +42,16 @@ import {
 const PAGE_SIZE = 20;
 
 type Props = {
+  userId: string;
+  moduleId: string;
   moduleName?: string;
   repository: QuestionsRepository;
   onOpenSession: (mode: StudyMode, id: string) => void;
 };
 
 export function StudyHistoryPage({
+  userId,
+  moduleId,
   moduleName,
   repository,
   onOpenSession,
@@ -57,18 +66,16 @@ export function StudyHistoryPage({
     null,
   );
 
-  const load = useCallback(
-    () =>
-      repository.listSessions({
-        offset: (page - 1) * PAGE_SIZE,
-        limit: PAGE_SIZE,
-      }),
-    [page, repository],
+  const queryClient = useQueryClient();
+  const abandonSession = useMutation({
+    mutationFn: (id: string) => repository.abandonSession(id),
+  });
+  const resource = useQuery(
+    studyHistoryQueryOptions(userId, moduleId, page, repository),
   );
-  const resource = useAsyncResource(load);
-  const sessions = resource.value?.sessions ?? [];
-  const total = resource.value?.total ?? 0;
-  const loading = resource.loading;
+  const sessions = resource.data?.sessions ?? [];
+  const total = resource.data?.total ?? 0;
+  const loading = resource.isPending;
   const closeDetails = useCallback(() => setDetailsId(null), []);
 
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
@@ -91,10 +98,10 @@ export function StudyHistoryPage({
             Array.from({ length: 4 }, (_, index) => (
               <Skeleton key={index} className="h-32 rounded-xl" />
             ))
-          ) : resource.failed ? (
+          ) : resource.isError && !resource.data ? (
             <SectionError
               message="Nie udało się pobrać historii nauki."
-              onRetry={resource.retry}
+              onRetry={() => void resource.refetch()}
             />
           ) : sessions.length ? (
             sessions.map((session) => (
@@ -141,6 +148,8 @@ export function StudyHistoryPage({
 
       {detailsId && (
         <SessionDetails
+          userId={userId}
+          moduleId={moduleId}
           key={detailsId}
           sessionId={detailsId}
           repository={repository}
@@ -152,8 +161,10 @@ export function StudyHistoryPage({
         <AbandonSessionDialog
           onClose={() => setAbandoning(null)}
           onAbandon={async () => {
-            await repository.abandonSession(abandoning.id);
-            resource.retry();
+            await abandonSession.mutateAsync(abandoning.id);
+            await queryClient.invalidateQueries({
+              queryKey: studyKeys.all(userId, moduleId),
+            });
           }}
         />
       )}
@@ -234,20 +245,22 @@ function SessionCard({
 }
 
 function SessionDetails({
+  userId,
+  moduleId,
   sessionId,
   repository,
   onClose,
 }: {
+  userId: string;
+  moduleId: string;
   sessionId: string;
   repository: QuestionsRepository;
   onClose: () => void;
 }) {
-  const load = useCallback(
-    () => repository.getSession(sessionId),
-    [repository, sessionId],
+  const resource = useQuery(
+    studySessionQueryOptions(userId, moduleId, sessionId, repository),
   );
-  const resource = useAsyncResource(load);
-  const session: StudySession | undefined = resource.value;
+  const session: StudySession | undefined = resource.data;
 
   return (
     <Dialog open onOpenChange={(open) => !open && onClose()}>
@@ -260,10 +273,10 @@ function SessionDetails({
               : "Ładowanie odpowiedzi…"}
           </DialogDescription>
         </DialogHeader>
-        {resource.failed ? (
+        {resource.isError && !resource.data ? (
           <SectionError
             message="Nie udało się pobrać szczegółów sesji."
-            onRetry={resource.retry}
+            onRetry={() => void resource.refetch()}
           />
         ) : !session ? (
           <div className="space-y-3 py-4">

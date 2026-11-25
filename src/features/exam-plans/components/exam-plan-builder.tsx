@@ -1,3 +1,5 @@
+import { userKeys, examKeys } from "@/lib/query-keys";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
   AlertTriangle,
   ArrowLeft,
@@ -161,10 +163,54 @@ export function ExamPlanBuilder({
 }) {
   const { moduleId, moduleName } = useModuleContext();
   const user = useUser();
-  const repository = useMemo(
+  const client = useQueryClient();
+  const onlineRepository = useMemo(
     () => new SupabaseExamPlansRepository(supabase, user.id),
     [user.id],
   );
+  const repository = useMemo(
+    () => ({
+      getPlanningScope: (id: string) =>
+        client.fetchQuery({
+          queryKey: examKeys.scope(id),
+          queryFn: () => onlineRepository.getPlanningScope(id),
+          staleTime: 0,
+        }),
+      getPlanningChapters: (
+        ...args: Parameters<SupabaseExamPlansRepository["getPlanningChapters"]>
+      ) =>
+        client.fetchQuery({
+          queryKey: examKeys.chapters(...args),
+          queryFn: () => onlineRepository.getPlanningChapters(...args),
+          staleTime: 0,
+        }),
+      getPlanningTopics: (
+        ...args: Parameters<SupabaseExamPlansRepository["getPlanningTopics"]>
+      ) =>
+        client.fetchQuery({
+          queryKey: examKeys.topics(...args),
+          queryFn: () => onlineRepository.getPlanningTopics(...args),
+          staleTime: 0,
+        }),
+      rebuildAdaptivePlans:
+        onlineRepository.rebuildAdaptivePlans.bind(onlineRepository),
+    }),
+    [client, onlineRepository],
+  );
+  const savePlan = useMutation({
+    mutationFn: (input: Parameters<SupabaseExamPlansRepository["save"]>[0]) =>
+      onlineRepository.save(input),
+    onSuccess: () => {
+      void client.invalidateQueries({
+        queryKey: examKeys.all,
+        refetchType: "none",
+      });
+      void client.invalidateQueries({
+        queryKey: userKeys.detail(user.id),
+        refetchType: "none",
+      });
+    },
+  });
   const defaultName = `Egzamin — ${moduleName ?? "moduł"}`;
   const defaultExamDate = localDate(28);
   const draftKey = `exam-plan-builder:${user.id}:${moduleId}`;
@@ -965,7 +1011,7 @@ export function ExamPlanBuilder({
             0,
           ),
         }));
-      const id = await repository.save({
+      const id = await savePlan.mutateAsync({
         id: initialDetails?.plan.id,
         expectedPlanVersion: initialDetails?.plan.planVersion,
         rebuiltOn: localDate(),

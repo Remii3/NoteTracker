@@ -1,22 +1,28 @@
-import { useCallback } from "react";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { chapterKeys } from "@/lib/query-keys";
+import { useQuery } from "@tanstack/react-query";
 import type { Topic } from "@/features/notes/types/model";
 
 export function useChapterTopics(
   chapterId: string,
   loadTopics: (id: string) => Promise<Topic[] | null>,
 ) {
-  const load = useCallback(async () => {
-    if (!chapterId) return [];
-    const topics = await loadTopics(chapterId);
-    if (topics === null) throw new Error("Nie udało się pobrać tematów.");
-    return topics;
-  }, [chapterId, loadTopics]);
-  const resource = useAsyncResource(load);
+  const resource = useQuery({
+    queryKey: chapterKeys.topics(chapterId),
+    enabled: Boolean(chapterId),
+    staleTime: 0,
+    networkMode: "always",
+    queryFn: async () => {
+      const topics = await loadTopics(chapterId);
+      if (topics === null) throw new Error("Nie udało się pobrać tematów.");
+      return topics;
+    },
+  });
   return {
-    topics: resource.value ?? [],
-    loading: Boolean(chapterId) && resource.loading,
-    failed: resource.failed,
-    retry: resource.retry,
+    topics: resource.data ?? [],
+    loading: Boolean(chapterId) && resource.isPending,
+    failed: resource.isError && !resource.data,
+    retry: () => {
+      void resource.refetch();
+    },
   };
 }

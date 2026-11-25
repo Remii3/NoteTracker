@@ -1,4 +1,5 @@
-import { useCallback, useState, type FormEvent } from "react";
+import { questionKeys, userKeys } from "@/lib/query-keys";
+import { useState, type FormEvent } from "react";
 import type { NavigateFunction } from "react-router";
 import {
   ArrowRight,
@@ -42,7 +43,8 @@ import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { todayKeys, todayQueryOptions } from "../data/today-query";
 import type { TodayRepository } from "../data/today-repository";
 import type {
   TodayDashboard,
@@ -54,23 +56,46 @@ import type {
 type Props = {
   repository: TodayRepository;
   userName: string | null;
-  onChanged: () => void;
+  userId: string;
   onNavigate: NavigateFunction;
 };
 
 export function TodayDashboardPage(props: Props) {
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const load = useCallback(
-    () => props.repository.get(timezone),
-    [props.repository, timezone],
+  const queryClient = useQueryClient();
+  const resource = useQuery(
+    todayQueryOptions(props.userId, timezone, props.repository),
   );
-  const resource = useAsyncResource(load);
-  const [starting, setStarting] = useState(false);
-  const [deferring, setDeferring] = useState<string | null>(null);
+  const refresh = () =>
+    queryClient.invalidateQueries({ queryKey: todayKeys.all(props.userId) });
+  const deferMutation = useMutation({
+    mutationFn: (input: Parameters<TodayRepository["deferTask"]>[0]) =>
+      props.repository.deferTask(input),
+    onSuccess: refresh,
+  });
+  const quickSessionMutation = useMutation({
+    mutationFn: (moduleId: string) =>
+      props.repository.createQuickSession(moduleId, timezone),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({
+        queryKey: questionKeys.all,
+        refetchType: "none",
+      });
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.detail(props.userId),
+        refetchType: "none",
+      });
+    },
+  });
+  const starting = quickSessionMutation.isPending;
+  const deferring =
+    deferMutation.isPending && deferMutation.variables
+      ? `${deferMutation.variables.taskType}:${deferMutation.variables.taskId}`
+      : null;
   const [examOpen, setExamOpen] = useState(false);
 
-  if (resource.loading) return <TodaySkeleton />;
-  if (resource.failed || !resource.value)
+  if (resource.isPending) return <TodaySkeleton />;
+  if ((resource.isError && !resource.data) || !resource.data)
     return (
       <main className="flex-1 overflow-y-auto p-5 sm:p-8">
         <div className="mx-auto max-w-6xl rounded-xl border bg-card p-8 text-center">
@@ -80,23 +105,23 @@ export function TodayDashboardPage(props: Props) {
           <p className="mt-2 text-sm text-muted-foreground">
             Sprawdź połączenie i spróbuj ponownie.
           </p>
-          <Button className="mt-5" onClick={resource.retry}>
+          <Button className="mt-5" onClick={() => void resource.refetch()}>
             <RotateCcw /> Spróbuj ponownie
           </Button>
         </div>
       </main>
     );
 
-  const data = resource.value;
+  const data = resource.data;
 
   async function deferTask(
     taskType: TodayTaskType,
     taskId: string,
     days: number,
   ) {
-    setDeferring(`${taskType}:${taskId}`);
+    if (deferMutation.isPending) return;
     try {
-      await props.repository.deferTask({
+      await deferMutation.mutateAsync({
         taskType,
         taskId,
         until: addDays(data.date, days),
@@ -106,23 +131,19 @@ export function TodayDashboardPage(props: Props) {
         description:
           days === 1 ? "Odroczono do jutra." : `Odroczono o ${days} dni.`,
       });
-      props.onChanged();
     } catch {
       toast.add({
         data: { type: "error" },
         description: "Nie udało się odroczyć zadania.",
       });
-      setDeferring(null);
     }
   }
 
   async function startSession() {
     if (!data.sessionTarget || starting) return;
-    setStarting(true);
     try {
-      const sessionId = await props.repository.createQuickSession(
+      const sessionId = await quickSessionMutation.mutateAsync(
         data.sessionTarget.moduleId,
-        timezone,
       );
       props.onNavigate(
         `/${data.sessionTarget.moduleSlug}/study/flashcards/${sessionId}?from=today`,
@@ -133,7 +154,6 @@ export function TodayDashboardPage(props: Props) {
         data: { type: "error" },
         description: "Nie udało się rozpocząć sesji.",
       });
-      setStarting(false);
     }
   }
 
@@ -276,7 +296,7 @@ export function TodayDashboardPage(props: Props) {
         data={data}
         repository={props.repository}
         onOpenChange={setExamOpen}
-        onSaved={props.onChanged}
+        onSaved={() => void refresh()}
       />
     </main>
   );
@@ -538,7 +558,6 @@ function ExamDialog({
   const [examDate, setExamDate] = useState(
     data.modules.find((module) => module.id === initialModule)?.examDate ?? "",
   );
-  const [saving, setSaving] = useState(false);
 
   function selectModule(value: string) {
     setModuleId(value);
@@ -547,12 +566,15 @@ function ExamDialog({
     );
   }
 
+  const saveExam = useMutation({
+    mutationFn: () => repository.setExamDate(moduleId, examDate || null),
+  });
+  const saving = saveExam.isPending;
   async function submit(event: FormEvent) {
     event.preventDefault();
-    if (!moduleId) return;
-    setSaving(true);
+    if (!moduleId || saving) return;
     try {
-      await repository.setExamDate(moduleId, examDate || null);
+      await saveExam.mutateAsync();
       toast.add({
         data: { type: "success" },
         description: "Termin egzaminu zapisany.",
@@ -564,7 +586,6 @@ function ExamDialog({
         data: { type: "error" },
         description: "Nie udało się zapisać terminu.",
       });
-      setSaving(false);
     }
   }
 

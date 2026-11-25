@@ -1,3 +1,9 @@
+import { questionKeys } from "@/lib/query-keys";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  unfinishedSessionsQueryOptions,
+  invalidateQuestionReads,
+} from "../data/question-query";
 import { SectionError } from "./section-error";
 import { AbandonSessionDialog } from "./abandon-session-dialog";
 import { studyModeLabel, studyScopeLabel } from "../model/study-labels";
@@ -8,8 +14,8 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import type { StudyMode, StudySessionSummary } from "../model/types";
-import { useEffect, useState } from "react";
+import type { StudyMode } from "../model/types";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { Chapter } from "@/features/notes/types/model";
@@ -19,61 +25,36 @@ export function UnfinishedSessions({
   repository,
   chapters,
   onOpenSession,
-  initialData,
+  moduleId,
 }: {
   repository: QuestionsRepository;
   chapters: Chapter[];
   onOpenSession: (mode: StudyMode, id: string) => void;
-  initialData: { sessions: StudySessionSummary[]; total: number } | null;
+  moduleId: string;
 }) {
-  const [sessions, setSessions] = useState<StudySessionSummary[]>(
-    initialData?.sessions ?? [],
-  );
-  const [total, setTotal] = useState(initialData?.total ?? 0);
   const [limit, setLimit] = useState(2);
   const [expanded, setExpanded] = useState(false);
-  const [revision, setRevision] = useState(0);
-  const [loading, setLoading] = useState(false);
-  const [failed, setFailed] = useState(initialData === null);
-  const [busy, setBusy] = useState<string | null>(null);
   const [abandoning, setAbandoning] = useState<string | null>(null);
-
-  useEffect(() => {
-    if (limit === 2 && revision === 0) return;
-    let cancelled = false;
-    repository
-      .listSessions({ status: "in_progress", limit })
-      .then((result) => {
-        if (cancelled) return;
-        setFailed(false);
-        setSessions(result.sessions);
-        setTotal(result.total);
-        setExpanded(limit > 2);
-      })
-      .catch(() => {
-        if (!cancelled) setFailed(true);
-      })
-      .finally(() => {
-        if (!cancelled) setLoading(false);
+  const client = useQueryClient();
+  const resource = useQuery({
+    ...unfinishedSessionsQueryOptions(moduleId, limit, repository),
+    refetchOnMount: false,
+  });
+  const abandonMutation = useMutation({
+    mutationFn: (id: string) => repository.abandonSession(id),
+    onSuccess: async () => {
+      invalidateQuestionReads(client);
+      await client.invalidateQueries({
+        queryKey: questionKeys.unfinishedLists(moduleId),
       });
-    return () => {
-      cancelled = true;
-    };
-  }, [repository, limit, revision]);
-
-  async function abandon(id: string) {
-    setBusy(id);
-    try {
-      await repository.abandonSession(id);
-      setSessions((current) => current.filter((session) => session.id !== id));
-      setTotal((current) => Math.max(0, current - 1));
-      setLoading(true);
-      setRevision((current) => current + 1);
-    } finally {
-      setBusy(null);
-    }
-  }
-
+    },
+  });
+  const sessions = resource.data?.sessions ?? [];
+  const total = resource.data?.total ?? 0;
+  const loading = resource.isFetching;
+  const failed = resource.isError && !resource.data;
+  const busy = abandonMutation.isPending ? abandonMutation.variables : null;
+  const abandon = (id: string) => abandonMutation.mutateAsync(id);
   if (failed)
     return (
       <SectionError
@@ -81,8 +62,7 @@ export function UnfinishedSessions({
         message="Nie udało się pobrać niedokończonych sesji."
         retrying={loading}
         onRetry={() => {
-          setLoading(true);
-          setRevision((value) => value + 1);
+          void resource.refetch();
         }}
       />
     );
@@ -175,9 +155,8 @@ export function UnfinishedSessions({
               setExpanded(true);
               return;
             }
-            setLoading(true);
+            setExpanded(true);
             setLimit(total);
-            setRevision((value) => value + 1);
           }}
         >
           {loading ? "Ładowanie…" : `Pokaż wszystkie (${total})`}

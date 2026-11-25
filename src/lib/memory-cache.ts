@@ -50,9 +50,7 @@ export function clearMemoryCacheByPrefix(prefix: string) {
 }
 
 export function clearUserMemoryCache(userId: string) {
-  clearMemoryCacheByPrefix(`modules:${userId}`);
   clearMemoryCacheByPrefix(`notes:${userId}:`);
-  clearMemoryCacheByPrefix(`statistics:${userId}:`);
 }
 
 export function clearDeletedUserLocalData(userId: string) {

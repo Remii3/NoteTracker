@@ -1,7 +1,6 @@
 import { normalizeTestResult } from "../model/test-answer";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import type { Database, Json } from "@/lib/supabase/database.types";
-import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
 import { throwIfPostgrestError } from "@/features/notes/data/supabase-error";
 import { createQuestionImportPayload } from "@/features/modules/import/import-model";
 import type { QuestionsRepository } from "./questions-repository";
@@ -188,7 +187,6 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
     });
     throwIfPostgrestError(error);
     if (data === null) throw new Error("Nie udało się przypisać pytań.");
-    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
     return data;
   }
 
@@ -203,7 +201,6 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
       },
     );
     throwIfPostgrestError(error);
-    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
     return data ?? 0;
   }
 
@@ -226,7 +223,6 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
       },
     );
     throwIfPostgrestError(error);
-    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
     return data as unknown as { created: number; duplicatesSkipped: number };
   }
 
@@ -286,7 +282,6 @@ export class SupabaseQuestionsRepository implements QuestionsRepository {
       });
       throwIfPostgrestError(error);
     }
-    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
   }
 
   async getSession(id: string) {

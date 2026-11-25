@@ -16,7 +16,6 @@ import type {
 } from "../types/model";
 import { EMPTY_RICH_TEXT } from "../model/rich-text-content";
 import { throwIfPostgrestError } from "./supabase-error";
-import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
 import type { OfflineModuleChanges } from "../offline/offline-types";
 import type { ContentModuleImportDraft } from "@/features/modules/import/import-model";
 import { createContentImportPayload } from "@/features/modules/import/import-model";
@@ -25,11 +24,6 @@ export class SupabaseNotesRepository implements NotesRepository {
   private readonly client: SupabaseClient<Database>;
   private readonly userId: string;
   private readonly moduleId: string;
-
-  private clearStatisticsCache() {
-    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
-    clearMemoryCacheByPrefix(`modules:${this.userId}`);
-  }
 
   constructor(
     client: SupabaseClient<Database>,
@@ -201,7 +195,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       imported_chapters: createContentImportPayload(draft) as unknown as Json,
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
     return data ?? 0;
   }
 
@@ -224,7 +217,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       })),
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async updateChapter(chapterId: string, update: ChapterUpdate) {
@@ -244,7 +236,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       target_id: chapterId,
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async createTopics(chapterId: string, topics: Topic[]) {
@@ -261,7 +252,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       })),
     );
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async updateTopic(chapterId: string, topicId: string, update: TopicUpdate) {
@@ -274,9 +264,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       .select("id")
       .single();
     throwIfPostgrestError(error);
-    if ("completed" in update) {
-      this.clearStatisticsCache();
-    }
   }
 
   async updateTopicContent(
@@ -302,7 +289,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       target_id: topicId,
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async deleteItems(chapterIds: string[], topicIds: string[]) {
@@ -311,7 +297,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       topic_ids: topicIds,
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async setChapterCompleted(chapterId: string, completed: boolean) {
@@ -321,7 +306,6 @@ export class SupabaseNotesRepository implements NotesRepository {
       .eq("chapter_id", chapterId)
       .eq("user_id", this.userId);
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async reorderChapters(chapterIds: string[]) {
@@ -356,6 +340,5 @@ export class SupabaseNotesRepository implements NotesRepository {
       target_topic_ids: targetTopicIds,
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 }

@@ -1,12 +1,27 @@
 // @vitest-environment jsdom
 
-import { cleanup, fireEvent, render, screen } from "@testing-library/react";
+import type { ReactNode } from "react";
+import {
+  cleanup,
+  fireEvent,
+  render as testingRender,
+  screen,
+} from "@testing-library/react";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
 
 import type { QuestionsRepository } from "../data/questions-repository";
 import { StudyHistoryPage } from "./study-history-page";
 
 afterEach(cleanup);
+function render(ui: ReactNode) {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 0 } },
+  });
+  return testingRender(
+    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+  );
+}
 
 it("calculates a completed test result from answered questions", async () => {
   const repository = {
@@ -29,7 +44,14 @@ it("calculates a completed test result from answered questions", async () => {
     }),
   } as unknown as QuestionsRepository;
 
-  render(<StudyHistoryPage repository={repository} onOpenSession={vi.fn()} />);
+  render(
+    <StudyHistoryPage
+      userId="user"
+      moduleId="module"
+      repository={repository}
+      onOpenSession={vi.fn()}
+    />,
+  );
 
   expect(
     await screen.findByText("5/5 (100%) · odpowiedziano 5/10"),
@@ -43,7 +65,14 @@ it("distinguishes a loading error from empty history and allows retry", async ()
     .mockRejectedValueOnce(new Error("offline"))
     .mockResolvedValueOnce({ sessions: [], total: 0 });
   const repository = { listSessions } as unknown as QuestionsRepository;
-  render(<StudyHistoryPage repository={repository} onOpenSession={vi.fn()} />);
+  render(
+    <StudyHistoryPage
+      userId="user"
+      moduleId="module"
+      repository={repository}
+      onOpenSession={vi.fn()}
+    />,
+  );
   expect(await screen.findByRole("alert")).toBeTruthy();
   expect(screen.queryByText("Brak historii nauki")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Ponów" }));

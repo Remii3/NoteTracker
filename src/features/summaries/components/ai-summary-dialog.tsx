@@ -1,3 +1,5 @@
+import { aiKeys } from "@/lib/query-keys";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 import {
   ChevronDown,
@@ -54,6 +56,18 @@ export function AiSummaryDialog({
   onClose,
   onSaved,
 }: Props) {
+  const queryClient = useQueryClient();
+  const generateMutation = useMutation({
+    mutationFn: (input: Parameters<SummaryGenerationService["generate"]>[0]) =>
+      service.generate(input),
+  });
+  const saveMutation = useMutation({
+    mutationFn: (input: Parameters<SummaryGenerationService["save"]>[0]) =>
+      service.save(input),
+    onSuccess: () => {
+      void queryClient.invalidateQueries({ refetchType: "none" });
+    },
+  });
   const [step, setStep] = useState<"scope" | "preview">("scope");
   const [topicsByChapter, setTopicsByChapter] = useState<
     Record<string, Topic[]>
@@ -73,8 +87,11 @@ export function AiSummaryDialog({
 
   useEffect(() => {
     let cancelled = false;
-    void service
-      .getConfig()
+    void queryClient
+      .fetchQuery({
+        queryKey: aiKeys.config,
+        queryFn: () => service.getConfig(),
+      })
       .then((config) => {
         if (!cancelled) setMaxTopics(config.maxTopics);
       })
@@ -82,7 +99,7 @@ export function AiSummaryDialog({
     return () => {
       cancelled = true;
     };
-  }, [service]);
+  }, [service, queryClient]);
 
   async function ensureTopics(chapterId: string) {
     if (topicsByChapter[chapterId]) return topicsByChapter[chapterId];
@@ -152,7 +169,7 @@ export function AiSummaryDialog({
     if (!selectedTopicIds.size) return;
     setGenerating(true);
     try {
-      const next = await service.generate({
+      const next = await generateMutation.mutateAsync({
         moduleId,
         topicIds: [...selectedTopicIds],
         length,
@@ -211,7 +228,7 @@ export function AiSummaryDialog({
     }
     setSaving(true);
     try {
-      const saved = await service.save({
+      const saved = await saveMutation.mutateAsync({
         moduleId,
         title: trimmedTitle,
         content: summaryToNoteContent(result.summary, result.sourceTopics),

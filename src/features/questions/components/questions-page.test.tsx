@@ -1,12 +1,7 @@
 // @vitest-environment jsdom
+import { render } from "@/test/render";
 
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeAll, expect, it, vi } from "vitest";
 import type { ReactNode } from "react";
 

@@ -1,9 +1,14 @@
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  invalidateQuestionReads,
+  questionKeys,
+  topicQuestionsQueryOptions,
+} from "../data/question-query";
 import { SectionError } from "./section-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Chapter, Topic } from "@/features/notes/types/model";
 import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useCallback, useState } from "react";
+import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { Question } from "../model/types";
@@ -31,16 +36,19 @@ export function TopicQuestionsSection({
   const [page, setPage] = useState(0);
   const [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<Question | null | undefined>();
-  const load = useCallback(
-    () =>
-      repository
-        ? repository.list({ topicId: topic.id, offset: page * 100, limit: 100 })
-        : Promise.resolve({ questions: [], total: 0 }),
-    [repository, topic.id, page],
+  const queryClient = useQueryClient();
+  const removeQuestion = useMutation({
+    mutationFn: (id: string) => repository!.remove(id),
+  });
+  const resource = useQuery(
+    topicQuestionsQueryOptions(topic.id, page, repository),
   );
-  const resource = useAsyncResource(load);
-  const questions = resource.value?.questions ?? [];
-  const total = resource.value?.total ?? 0;
+  const refreshQuestions = () => {
+    invalidateQuestionReads(queryClient);
+    void queryClient.invalidateQueries({ queryKey: questionKeys.all });
+  };
+  const questions = resource.data?.questions ?? [];
+  const total = resource.data?.total ?? 0;
   if (!repository) return null;
   return (
     <section>
@@ -48,9 +56,9 @@ export function TopicQuestionsSection({
         <div>
           <h3 className="font-semibold">Pytania</h3>
           <p className="text-sm text-muted-foreground">
-            {resource.loading
+            {resource.isPending
               ? "Ładowanie pytań…"
-              : resource.failed
+              : resource.isError && !resource.data
                 ? "Pytania przypisane do tematu"
                 : `${total} pytań w tym temacie`}
           </p>
@@ -61,12 +69,12 @@ export function TopicQuestionsSection({
           </Button>
         )}
       </div>
-      {resource.loading ? (
+      {resource.isPending ? (
         <Skeleton className="h-28 rounded-xl" />
-      ) : resource.failed ? (
+      ) : resource.isError && !resource.data ? (
         <SectionError
           message="Nie udało się pobrać pytań tematu."
-          onRetry={resource.retry}
+          onRetry={() => void resource.refetch()}
         />
       ) : !questions.length ? (
         <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
@@ -109,12 +117,12 @@ export function TopicQuestionsSection({
                       disabled={removing !== null}
                       onClick={() => {
                         setRemoving(question.id);
-                        void repository
-                          .remove(question.id)
+                        void removeQuestion
+                          .mutateAsync(question.id)
                           .then(() => {
+                            refreshQuestions();
                             if (questions.length === 1 && page > 0)
                               setPage(page - 1);
-                            else resource.retry();
                           })
                           .catch(() =>
                             toast.add({
@@ -139,7 +147,7 @@ export function TopicQuestionsSection({
           <Button
             variant="outline"
             size="sm"
-            disabled={resource.loading || page === 0}
+            disabled={resource.isPending || page === 0}
             onClick={() => setPage(page - 1)}
           >
             Poprzednia
@@ -150,7 +158,7 @@ export function TopicQuestionsSection({
           <Button
             variant="outline"
             size="sm"
-            disabled={resource.loading || (page + 1) * 100 >= total}
+            disabled={resource.isPending || (page + 1) * 100 >= total}
             onClick={() => setPage(page + 1)}
           >
             Następna
@@ -166,7 +174,7 @@ export function TopicQuestionsSection({
           repository={repository}
           loadTopics={loadTopics}
           onClose={() => setEditing(undefined)}
-          onSaved={resource.retry}
+          onSaved={refreshQuestions}
         />
       )}
     </section>

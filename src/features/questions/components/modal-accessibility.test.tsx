@@ -1,11 +1,6 @@
 // @vitest-environment jsdom
-import {
-  cleanup,
-  fireEvent,
-  render,
-  screen,
-  waitFor,
-} from "@testing-library/react";
+import { render } from "@/test/render";
+import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { useState } from "react";
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -127,6 +122,7 @@ it("connects switch explanations and timer errors to their controls", async () =
   } as unknown as QuestionsRepository;
   render(
     <StudySetup
+      moduleId="module"
       mode="flashcards"
       chapters={[]}
       repository={repo}

@@ -1,3 +1,4 @@
+import { statisticsKeys } from "@/lib/query-keys";
 import {
   BarChart3,
   CalendarDays,
@@ -9,8 +10,9 @@ import {
   Target,
   TrendingUp,
 } from "lucide-react";
-import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { toast } from "@/components/ui/toast";
+import { useState, type ReactNode } from "react";
+import { useQuery } from "@tanstack/react-query";
+import { SectionError } from "@/features/questions/components/section-error";
 import { AppHeaderActions } from "@/layout/app-header-actions";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
@@ -28,7 +30,6 @@ import {
   ChartTooltipContent,
   type ChartConfig,
 } from "@/components/ui/chart";
-import { readMemoryCache, writeMemoryCache } from "@/lib/memory-cache";
 import type { StatisticsRepository } from "../data/statistics-repository";
 import { MaterialProgressDashboard } from "./material-progress-dashboard";
 import {
@@ -86,42 +87,20 @@ export function StatisticsPage({
   const [range, setRange] = useState<StatisticsRange>(30);
   const [mode, setMode] = useState<StatisticsMode>("all");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const requestKey = `v5:${moduleId ?? "all"}:${range}:${mode}:${timezone}`;
-  const cacheKey = cacheScope
-    ? `statistics:${cacheScope}:${requestKey}`
-    : undefined;
-  const cachedData = cacheKey
-    ? readMemoryCache<StudyStatistics>(cacheKey)
-    : undefined;
-  const [result, setResult] = useState<{
-    key: string;
-    value: StudyStatistics;
-  } | null>(null);
-  const data = result?.key === requestKey ? result.value : cachedData;
+  const resource = useQuery({
+    queryKey: statisticsKeys.detail(
+      cacheScope ?? "",
+      moduleId,
+      range,
+      mode,
+      timezone,
+    ),
+    queryFn: () => repository.get({ moduleId, range, mode, timezone }),
+    staleTime: 0,
+  });
+  const data = resource.data;
   const [metric, setMetric] = useState<Metric>("completed");
   const [showActivityTrend, setShowActivityTrend] = useState(false);
-
-  const load = useCallback(async () => {
-    try {
-      const next = await repository.get({
-        moduleId,
-        range,
-        mode,
-        timezone,
-      });
-      setResult({ key: requestKey, value: next });
-      if (cacheKey) writeMemoryCache(cacheKey, next);
-    } catch {
-      toast.add({
-        data: { type: "error" },
-        description: "Nie udało się pobrać statystyk.",
-      });
-    }
-  }, [cacheKey, mode, moduleId, range, repository, requestKey, timezone]);
-
-  useEffect(() => {
-    queueMicrotask(() => void load());
-  }, [load]);
 
   const controls = (
     <div className="flex flex-wrap items-center gap-2">
@@ -246,7 +225,12 @@ export function StatisticsPage({
             </div>
           </header>
 
-          {!data ? (
+          {resource.isError && !data ? (
+            <SectionError
+              message="Nie udało się pobrać statystyk."
+              onRetry={() => void resource.refetch()}
+            />
+          ) : !data ? (
             <LoadingState />
           ) : (
             <>

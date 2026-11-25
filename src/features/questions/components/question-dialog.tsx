@@ -1,3 +1,4 @@
+import { useSaveQuestion } from "../hooks/use-question-mutations";
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
@@ -60,6 +61,7 @@ export function QuestionDialog({
   onClose,
   onSaved,
 }: Props) {
+  const saveQuestionMutation = useSaveQuestion(repository);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const formId = useId();
   const [form, setForm] = useState(() =>
@@ -133,7 +135,7 @@ export function QuestionDialog({
           setDuplicateStatus("same_content");
           return;
         }
-        await repository.save({
+        await saveQuestionMutation.mutateAsync({
           id: question?.id,
           chapterId: chapterId || null,
           topicId: topicId || null,

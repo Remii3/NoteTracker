@@ -1,10 +1,10 @@
 // @vitest-environment jsdom
+import { render } from "@/test/render";
 
 import {
   act,
   cleanup,
   fireEvent,
-  render,
   screen,
   waitFor,
 } from "@testing-library/react";

@@ -1,11 +1,12 @@
 import { Navigate } from "react-router";
-import { useCallback, useMemo } from "react";
+import { useMemo } from "react";
 
 import { AppLoading } from "@/components/app-loading";
 import { useUser } from "@/features/auth";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { TodayPage } from "@/pages/today/today-page";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useQuery } from "@tanstack/react-query";
+import { moduleKeys } from "@/features/modules/data/module-query";
 import { supabase } from "@/lib/supabase/client";
 import { isOnboardingDismissed } from "@/features/onboarding/lib/onboarding-storage";
 
@@ -15,13 +16,16 @@ export function StartPage() {
     () => new SupabaseModulesRepository(supabase, user.id),
     [user.id],
   );
-  const load = useCallback(() => repository.listPage("", 0, 1), [repository]);
-  const modules = useAsyncResource(load);
+  const modules = useQuery({
+    queryKey: moduleKeys.onboarding(user.id),
+    queryFn: () => repository.listPage("", 0, 1),
+    staleTime: 0,
+  });
 
-  if (modules.loading) return <AppLoading />;
+  if (modules.isPending) return <AppLoading />;
   if (
-    modules.value &&
-    modules.value.modules.length === 0 &&
+    modules.data &&
+    modules.data.modules.length === 0 &&
     !isOnboardingDismissed(user.id)
   ) {
     return <Navigate to="/welcome" replace />;

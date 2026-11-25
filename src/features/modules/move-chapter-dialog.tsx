@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import { moduleKeys } from "@/lib/query-keys";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
+import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -10,7 +13,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import type { Chapter } from "@/features/notes/types/model";
-import type { Module, ModulesRepository } from "./data/modules-repository";
+import type { ModulesRepository } from "./data/modules-repository";
 import { compareModules } from "./lib/module-validation";
 
 export function MoveChapterDialog({
@@ -26,34 +29,34 @@ export function MoveChapterDialog({
   onClose: () => void;
   onMoved: () => Promise<void>;
 }) {
-  const [modules, setModules] = useState<Module[]>([]);
   const [selectedId, setSelectedId] = useState("");
-  const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
-  useEffect(() => {
-    void repository
-      .list()
-      .then((items) =>
-        setModules(
-          items
-            .filter((item) => item.id !== currentModuleId)
-            .sort(compareModules),
-        ),
-      )
-      .catch(() => setError("Nie udało się pobrać modułów."))
-      .finally(() => setIsLoading(false));
-  }, [currentModuleId, repository]);
+  const client = useQueryClient();
+  const resource = useQuery({
+    queryKey: moduleKeys.choices,
+    queryFn: () => repository.list(),
+    staleTime: 0,
+  });
+  const modules = (resource.data ?? [])
+    .filter((module) => module.id !== currentModuleId)
+    .sort(compareModules);
+  const mutation = useMutation({
+    mutationFn: (id: string) => repository.moveChapter(chapter.id, id),
+    onSuccess: () => {
+      clearMemoryCacheByPrefix("notes:");
+      void client.invalidateQueries({ refetchType: "none" });
+    },
+  });
+  const isLoading = resource.isPending || mutation.isPending;
   async function move() {
     if (!selectedId) return;
-    setIsLoading(true);
     setError(null);
     try {
-      await repository.moveChapter(chapter.id, selectedId);
+      await mutation.mutateAsync(selectedId);
       await onMoved();
       onClose();
     } catch {
       setError("Nie udało się przenieść rozdziału.");
-      setIsLoading(false);
     }
   }
   return (
@@ -90,9 +93,9 @@ export function MoveChapterDialog({
             Utwórz drugi moduł, aby przenieść rozdział.
           </p>
         )}
-        {error && (
+        {(error || resource.isError) && (
           <p role="alert" className="text-sm text-destructive">
-            {error}
+            {error ?? "Nie udało się pobrać modułów."}
           </p>
         )}
         <DialogFooter>

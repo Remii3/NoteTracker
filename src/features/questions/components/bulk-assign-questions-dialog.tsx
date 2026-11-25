@@ -1,3 +1,4 @@
+import { useAssignQuestions } from "../hooks/use-question-mutations";
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
@@ -46,6 +47,7 @@ export function BulkAssignQuestionsDialog({
   onClose,
   onAssigned,
 }: Props) {
+  const assignQuestions = useAssignQuestions(repository);
   const titleRef = useRef<HTMLHeadingElement>(null);
   const formId = useId();
   const [chapterId, setChapterId] = useState("");
@@ -90,7 +92,7 @@ export function BulkAssignQuestionsDialog({
     let written = assignedCount;
     try {
       if (written === null) {
-        written = await repository.bulkAssign({
+        written = await assignQuestions.mutateAsync({
           questionIds,
           chapterId,
           topicId: topicId || null,

@@ -1,3 +1,4 @@
+import { aiKeys } from "@/lib/query-keys";
 import { useCallback, useEffect, useMemo, useState } from "react";
 
 import { getUserDisplayName, useAuth } from "@/features/auth";
@@ -9,7 +10,12 @@ import { OpenAiQuestionGenerationService } from "@/features/questions/data/opena
 import { OpenAiSummaryGenerationService } from "@/features/summaries/data/openai-summary-generation-service";
 import { useLocation, useNavigate, useParams } from "react-router";
 import type { Module } from "@/features/modules/data/modules-repository";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  moduleKeys,
+  moduleQueryOptions,
+  moduleSlugQueryOptions,
+} from "@/features/modules/data/module-query";
 import { LoadError } from "@/components/load-error";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { SupabaseStatisticsRepository } from "@/features/statistics/data/supabase-statistics-repository";
@@ -18,15 +24,10 @@ import { OfflineModuleService } from "@/features/notes/offline/offline-module-se
 import { OfflineNotesRepository } from "@/features/notes/data/offline-notes-repository";
 import { OfflineTopicImagesService } from "@/features/notes/data/offline-topic-images-service";
 import {
-  readMemoryCache,
   rememberRecentModule,
   updateRecentModuleProgress,
-  writeMemoryCache,
 } from "@/lib/memory-cache";
 import { AppLoading } from "@/components/app-loading";
-
-const UUID_PATTERN =
-  /^[0-9a-f]{8}-[0-9a-f]{4}-[1-8][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 export function ModulePage() {
   const { user } = useAuth();
@@ -39,15 +40,6 @@ export function ModulePage() {
     typeof navigationState?.moduleId === "string"
       ? navigationState.moduleId
       : undefined;
-  const modulesCacheKey = `modules:${userId ?? "anonymous"}`;
-  const cachedModule = moduleSlug
-    ? readMemoryCache<Module[]>(modulesCacheKey)?.find(
-        (module) =>
-          module.id === routedModuleId ||
-          module.slug === moduleSlug ||
-          module.id === moduleSlug,
-      )
-    : undefined;
   const modulesRepository = useMemo(
     () => new SupabaseModulesRepository(supabase, userId ?? ""),
     [userId],
@@ -74,52 +66,26 @@ export function ModulePage() {
     () => new SupabaseStatisticsRepository(supabase, userId ?? ""),
     [userId],
   );
-  const loadModule = useCallback(async () => {
-    if (!moduleSlug) return null;
-    let loadedModule: Module | null = null;
-    let requestFailed = false;
-    try {
-      loadedModule = routedModuleId
-        ? await modulesRepository.get(routedModuleId)
-        : UUID_PATTERN.test(moduleSlug)
-          ? await modulesRepository.get(moduleSlug)
-          : await modulesRepository.getBySlug(moduleSlug);
-    } catch {
-      requestFailed = true;
-      // A persisted module remains usable when connectivity detection lags.
-    }
-    if (
-      !loadedModule &&
-      (requestFailed || (typeof navigator !== "undefined" && !navigator.onLine))
-    ) {
-      const offline = await offlineService.find(routedModuleId ?? moduleSlug);
-      loadedModule = offline?.module ?? null;
-    }
-    if (loadedModule) {
-      const cached = readMemoryCache<Module[]>(modulesCacheKey) ?? [];
-      writeMemoryCache(
-        modulesCacheKey,
-        cached.some((module) => module.id === loadedModule.id)
-          ? cached.map((module) =>
-              module.id === loadedModule.id ? loadedModule : module,
-            )
-          : [...cached, loadedModule],
-      );
-    }
-    return loadedModule;
-  }, [
-    moduleSlug,
-    modulesCacheKey,
-    modulesRepository,
-    offlineService,
-    routedModuleId,
-  ]);
-  const moduleResource = useAsyncResource(loadModule, {
-    initialValue: cachedModule,
+  const queryClient = useQueryClient();
+  const queryInput = {
+    userId: userId ?? "",
+    repository: modulesRepository,
+    findOffline: (identifier: string) => offlineService.find(identifier),
+  };
+  const resolvedModule = useQuery({
+    ...moduleSlugQueryOptions(
+      { ...queryInput, moduleSlug: moduleSlug ?? "" },
+      queryClient,
+    ),
+    enabled: Boolean(userId && moduleSlug && !routedModuleId),
   });
-  const selectedModule = moduleResource.value;
+  const resolvedId = routedModuleId ?? resolvedModule.data;
+  const moduleResource = useQuery({
+    ...moduleQueryOptions({ ...queryInput, moduleId: resolvedId ?? "" }),
+    enabled: Boolean(userId && resolvedId),
+  });
+  const selectedModule = resolvedId ? moduleResource.data : undefined;
   const moduleId = selectedModule?.id;
-
   const handleModuleProgressChange = useCallback(
     ({
       completedTopicsCount,
@@ -129,24 +95,24 @@ export function ModulePage() {
       topicsCount: number;
     }) => {
       if (!userId || !moduleId) return;
+      queryClient.setQueryData<Module | null>(
+        moduleKeys.detail(userId, moduleId),
+        (module) =>
+          module?.id === moduleId
+            ? { ...module, completedTopicsCount, topicsCount }
+            : module,
+      );
+      void queryClient.invalidateQueries({
+        queryKey: moduleKeys.lists(userId),
+      });
       updateRecentModuleProgress(
         userId,
         moduleId,
         completedTopicsCount,
         topicsCount,
       );
-      const cached = readMemoryCache<Module[]>(modulesCacheKey);
-      if (cached)
-        writeMemoryCache(
-          modulesCacheKey,
-          cached.map((module) =>
-            module.id === moduleId
-              ? { ...module, completedTopicsCount, topicsCount }
-              : module,
-          ),
-        );
     },
-    [moduleId, modulesCacheKey, userId],
+    [moduleId, queryClient, userId],
   );
 
   useEffect(() => {
@@ -239,8 +205,11 @@ export function ModulePage() {
       return;
     }
     let active = true;
-    void configuredQuestionGenerationService
-      .getConfig()
+    void queryClient
+      .fetchQuery({
+        queryKey: aiKeys.config,
+        queryFn: () => configuredQuestionGenerationService.getConfig(),
+      })
       .then((config) => {
         if (!active) return;
         if (config.available) setAiAvailable(true);
@@ -257,7 +226,7 @@ export function ModulePage() {
     return () => {
       active = false;
     };
-  }, [configuredQuestionGenerationService, disableAi]);
+  }, [configuredQuestionGenerationService, disableAi, queryClient]);
 
   const questionGenerationService = aiAvailable
     ? configuredQuestionGenerationService
@@ -275,17 +244,29 @@ export function ModulePage() {
     return () => window.removeEventListener("online", sync);
   }, [moduleId, offlineService]);
 
+  const resolving = !routedModuleId && resolvedModule.isPending;
+  const loadFailed =
+    (!routedModuleId && resolvedModule.isError) ||
+    (moduleResource.isError && !selectedModule);
+  const moduleMissing =
+    (!routedModuleId && resolvedModule.data === null) ||
+    (Boolean(resolvedId) && !moduleResource.isPending && !selectedModule);
+  const loading =
+    resolving || (Boolean(resolvedId) && moduleResource.isPending);
   if (!user || !moduleSlug) return null;
-  if (moduleResource.loading && !selectedModule) return <AppLoading />;
-  if (moduleResource.failed || (!moduleResource.loading && !selectedModule))
+  if (loading && !loadFailed) return <AppLoading />;
+  if (loadFailed || moduleMissing)
     return (
       <LoadError
         message={
-          moduleResource.failed
+          loadFailed
             ? "Nie udało się pobrać modułu."
             : "Moduł nie istnieje lub jest niedostępny."
         }
-        onRetry={moduleResource.retry}
+        onRetry={() => {
+          if (resolvedId) void moduleResource.refetch();
+          else void resolvedModule.refetch();
+        }}
         onBack={() => navigate("/")}
       />
     );
@@ -308,7 +289,7 @@ export function ModulePage() {
       userName={getUserDisplayName(user)}
       userEmail={user.email}
       moduleName={selectedModule?.name}
-      moduleNameLoading={moduleResource.loading}
+      moduleNameLoading={loading}
       onOpenModules={() => navigate("/")}
       onModuleProgressChange={handleModuleProgressChange}
     />

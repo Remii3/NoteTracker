@@ -1,9 +1,11 @@
-import { useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "react-router";
 import { LoadError } from "@/components/load-error";
 import { AppLoading } from "@/components/app-loading";
 import { toast } from "@/components/ui/toast";
-import { AccountMenu } from "@/features/auth";
+import { AccountMenu, useUser } from "@/features/auth";
+import { invalidateNotesQueries } from "../data/notes-query";
 import { AppLayout } from "@/layout/app-layout";
 import { useWorkspaceActions } from "../hooks/use-workspace-actions";
 import { useNoteDrafts } from "../hooks/use-note-drafts";
@@ -74,6 +76,18 @@ export function ModuleWorkspace({
   onModuleProgressChange,
 }: Props) {
   const appNavigate = useNavigate();
+  const queryClient = useQueryClient();
+  const user = useUser();
+  const onNotesWrite = useCallback(
+    (affectedChapters: Chapter[]) => {
+      void invalidateNotesQueries(queryClient, {
+        userId: user.id,
+        moduleId,
+        chapters: affectedChapters,
+      });
+    },
+    [queryClient, user.id, moduleId],
+  );
   const { isOnline } = usePwa();
   const [isSearchPending, setIsSearchPending] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
@@ -82,6 +96,7 @@ export function ModuleWorkspace({
   >(null);
   const [movedChapter, setMovedChapter] = useState<Chapter | null>(null);
   const notesStore = useNotesStore({
+    onWrite: onNotesWrite,
     repository,
     initialChapters,
     loadOnMount,

@@ -7,7 +7,6 @@ import type {
   ModuleExportChapter,
   ModulesRepository,
 } from "./modules-repository";
-import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
 import type {
   ContentModuleImportDraft,
   QuestionModuleImportDraft,
@@ -21,10 +20,6 @@ import { toModuleNameSearchPattern } from "../lib/module-search";
 export class SupabaseModulesRepository implements ModulesRepository {
   private readonly client: SupabaseClient<Database>;
   private readonly userId: string;
-
-  private clearStatisticsCache() {
-    clearMemoryCacheByPrefix(`statistics:${this.userId}:`);
-  }
 
   constructor(client: SupabaseClient<Database>, userId: string) {
     this.client = client;
@@ -170,7 +165,6 @@ export class SupabaseModulesRepository implements ModulesRepository {
       .single();
     throwIfPostgrestError(error);
     if (!data) throw new Error("Nie udało się utworzyć modułu.");
-    this.clearStatisticsCache();
     return {
       ...data,
       isPinned: false,
@@ -189,7 +183,6 @@ export class SupabaseModulesRepository implements ModulesRepository {
     });
     throwIfPostgrestError(error);
     if (!data) throw new Error("Nie udało się zaimportować modułu.");
-    this.clearStatisticsCache();
     const imported = await this.get(data);
     if (!imported)
       throw new Error("Nie udało się odczytać modułu po imporcie.");
@@ -204,7 +197,6 @@ export class SupabaseModulesRepository implements ModulesRepository {
     });
     throwIfPostgrestError(error);
     if (!data) throw new Error("Nie udało się zaimportować pytań.");
-    this.clearStatisticsCache();
     const imported = await this.get(data);
     if (!imported)
       throw new Error("Nie udało się odczytać modułu po imporcie.");
@@ -225,7 +217,6 @@ export class SupabaseModulesRepository implements ModulesRepository {
     });
     throwIfPostgrestError(error);
     if (!data) throw new Error("Nie udało się utworzyć modułu.");
-    this.clearStatisticsCache();
     const imported = await this.get(data);
     if (!imported)
       throw new Error("Nie udało się odczytać modułu po utworzeniu.");
@@ -241,7 +232,6 @@ export class SupabaseModulesRepository implements ModulesRepository {
       .select("id")
       .single();
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async setPinned(id: string, isPinned: boolean) {
@@ -261,7 +251,6 @@ export class SupabaseModulesRepository implements ModulesRepository {
       target_id: id,
     });
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 
   async reorder(ids: string[]) {
@@ -280,6 +269,5 @@ export class SupabaseModulesRepository implements ModulesRepository {
       .select("id")
       .single();
     throwIfPostgrestError(error);
-    this.clearStatisticsCache();
   }
 }

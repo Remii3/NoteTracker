@@ -1,3 +1,4 @@
+import { userKeys } from "@/lib/query-keys";
 import {
   Select,
   SelectContent,
@@ -8,7 +9,7 @@ import {
 import { ModalStatus } from "@/components/modal-status";
 import { QuestionLocationSelect } from "./question-location-select";
 import { ratingLabels } from "../model/study-labels";
-import { useCallback, useId, useRef, useState } from "react";
+import { useId, useRef, useState } from "react";
 import type { Chapter, Topic } from "@/features/notes/types/model";
 import type { StudyMode, StudyScope } from "../model/types";
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -25,7 +26,8 @@ import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
 import { Switch } from "@/components/ui/switch";
 import { parseTimerSeconds } from "../model/flashcard-timer";
-import { useAsyncResource } from "@/hooks/use-async-resource";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { questionAvailabilityQueryOptions } from "../data/question-query";
 import { useChapterTopics } from "../hooks/use-chapter-topics";
 import { SectionError } from "./section-error";
 
@@ -81,6 +83,7 @@ export function RatingFilter({
 }
 
 export function StudySetup({
+  moduleId,
   questionIds,
   mode,
   chapters,
@@ -89,6 +92,7 @@ export function StudySetup({
   onClose,
   onOpenSession,
 }: {
+  moduleId: string;
   questionIds?: string[];
   mode: StudyMode;
   chapters: Chapter[];
@@ -116,9 +120,15 @@ export function StudySetup({
   function requestClose() {
     if (!pending.current) onClose();
   }
-  const loadAvailability = useCallback(
-    () =>
-      repository.getAvailability({
+  const queryClient = useQueryClient();
+  const createSession = useMutation({
+    mutationFn: (input: Parameters<QuestionsRepository["createSession"]>[0]) =>
+      repository.createSession(input),
+  });
+  const availability = useQuery(
+    questionAvailabilityQueryOptions(
+      moduleId,
+      {
         chapterId:
           scope === "chapter" || scope === "topic"
             ? chapterId || undefined
@@ -127,18 +137,18 @@ export function StudySetup({
         onlyUnassigned: scope === "unassigned",
         ratings: mode === "flashcards" ? ratings : undefined,
         questionIds,
-      }),
-    [repository, chapterId, topicId, scope, ratings, mode, questionIds],
+      },
+      repository,
+    ),
   );
-  const availability = useAsyncResource(loadAvailability);
-  const scopeAvailability = availability.value;
-  const availabilityError = availability.failed;
+  const scopeAvailability = availability.data;
+  const availabilityError = availability.isError;
   const availableCount =
     mode === "test"
       ? scopeAvailability?.testQuestionsCount
       : scopeAvailability?.flashcardsCount;
   const cannotStart =
-    availability.loading ||
+    availability.isPending ||
     availabilityError ||
     (scope === "topic" && (topicResource.loading || topicResource.failed)) ||
     (timerEnabled && validTimerSeconds === null) ||
@@ -152,7 +162,7 @@ export function StudySetup({
     setCreating(true);
     setError(null);
     try {
-      const id = await repository.createSession({
+      const id = await createSession.mutateAsync({
         mode,
         ratings: mode === "flashcards" ? ratings : undefined,
         questionIds,
@@ -166,6 +176,10 @@ export function StudySetup({
         questionCount: count === "all" ? null : Number(count),
         hideFlashcardOptions: mode === "flashcards" && hideFlashcardOptions,
         questionTimerSeconds: timerEnabled ? validTimerSeconds : null,
+      });
+      void queryClient.invalidateQueries({
+        queryKey: userKeys.all,
+        refetchType: "none",
       });
       onOpenSession(mode, id);
     } catch (caught) {
@@ -189,7 +203,7 @@ export function StudySetup({
           message={
             creating
               ? "Tworzenie sesji…"
-              : availability.loading
+              : availability.isPending
                 ? "Sprawdzanie dostępnych pytań…"
                 : undefined
           }
@@ -394,7 +408,7 @@ export function StudySetup({
                 </label>
               )}
             </div>
-            {availability.loading && (
+            {availability.isPending && (
               <p className="text-sm text-muted-foreground">
                 Sprawdzanie dostępnych pytań…
               </p>
@@ -429,7 +443,7 @@ export function StudySetup({
             {availabilityError && (
               <SectionError
                 message="Nie udało się sprawdzić dostępnych pytań."
-                onRetry={availability.retry}
+                onRetry={() => void availability.refetch()}
               />
             )}
           </fieldset>

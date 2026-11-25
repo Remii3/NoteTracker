@@ -1,4 +1,4 @@
-import { useCallback, useMemo, useState } from "react";
+import { useMemo } from "react";
 import { useNavigate } from "react-router";
 
 import { getUserDisplayName, useUser } from "@/features/auth";
@@ -9,19 +9,16 @@ import { TodayDashboardPage } from "@/features/today/components/today-dashboard-
 export function TodayPage() {
   const user = useUser();
   const navigate = useNavigate();
-  const [refreshKey, setRefreshKey] = useState(0);
   const repository = useMemo(
     () => new SupabaseTodayRepository(supabase, user.id),
     [user.id],
   );
-  const refresh = useCallback(() => setRefreshKey((value) => value + 1), []);
 
   return (
     <TodayDashboardPage
-      key={refreshKey}
+      userId={user.id}
       repository={repository}
       userName={getUserDisplayName(user)}
-      onChanged={refresh}
       onNavigate={navigate}
     />
   );

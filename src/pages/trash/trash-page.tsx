@@ -1,3 +1,7 @@
+import { trashKeys, hasQueryKeyPrefix } from "@/lib/query-keys";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { SectionError } from "@/features/questions/components/section-error";
+import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -48,52 +52,51 @@ const deletionDateFormatter = new Intl.DateTimeFormat("pl-PL", {
 });
 
 export function TrashPage() {
-  const [items, setItems] = useState<TrashItem[]>([]);
-  const [totalCount, setTotalCount] = useState(0);
-  const [nextCursor, setNextCursor] = useState<TrashCursor | null>(null);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCursors, setPageCursors] = useState<Array<TrashCursor | null>>([
     null,
   ]);
-  const [reloadKey, setReloadKey] = useState(0);
-  const [loading, setLoading] = useState(true);
   const [pending, setPending] = useState<string | null>(null);
   const [purgedItem, setPurgedItem] = useState<TrashItem | null>(null);
   const cursor = pageCursors[pageIndex] ?? null;
 
+  const client = useQueryClient();
+  const resource = useQuery({
+    queryKey: trashKeys.page(cursor),
+    queryFn: () => repository.listPage(cursor, PAGE_SIZE),
+    staleTime: 0,
+  });
+  const items = resource.data?.items ?? [];
+  const totalCount = resource.data?.totalCount ?? 0;
+  const nextCursor = resource.data?.nextCursor ?? null;
+  const loading = resource.isFetching;
   useEffect(() => {
-    let active = true;
-    void repository
-      .listPage(cursor, PAGE_SIZE)
-      .then((page) => {
-        if (!active) return;
-        if (page.items.length === 0 && pageIndex > 0) {
-          setPageIndex((current) => current - 1);
-          return;
-        }
-        setItems(page.items);
-        setTotalCount(page.totalCount);
-        setNextCursor(page.nextCursor);
-      })
-      .catch(() => {
-        if (!active) return;
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać usuniętych elementów.",
-        });
-      })
-      .finally(() => active && setLoading(false));
-    return () => {
-      active = false;
-    };
-  }, [cursor, pageIndex, reloadKey]);
+    if (resource.data?.items.length === 0 && pageIndex > 0) {
+      queueMicrotask(() => setPageIndex((current) => current - 1));
+    }
+  }, [resource.data, pageIndex]);
+  const invalidate = async () => {
+    clearMemoryCacheByPrefix("notes:");
+    void client.invalidateQueries({
+      predicate: (query) => !hasQueryKeyPrefix(query.queryKey, trashKeys.all),
+      refetchType: "none",
+    });
+    await client.invalidateQueries({ queryKey: trashKeys.all });
+  };
+  const restoreMutation = useMutation({
+    mutationFn: ({ item, node }: { item: TrashItem; node: TrashTreeNode }) =>
+      repository.restoreNode(item.id, node),
+    onSuccess: invalidate,
+  });
+  const purgeMutation = useMutation({
+    mutationFn: (id: string) => repository.purge(id),
+    onSuccess: invalidate,
+  });
 
   async function restore(item: TrashItem, node: TrashTreeNode) {
     setPending(node.id);
     try {
-      await repository.restoreNode(item.id, node);
-      setLoading(true);
-      setReloadKey((current) => current + 1);
+      await restoreMutation.mutateAsync({ item, node });
       toast.add({
         data: { type: "success" },
         description:
@@ -117,10 +120,8 @@ export function TrashPage() {
   async function purge(item: TrashItem) {
     setPending(item.id);
     try {
-      await repository.purge(item.id);
+      await purgeMutation.mutateAsync(item.id);
       setPurgedItem(null);
-      setLoading(true);
-      setReloadKey((current) => current + 1);
       toast.add({
         data: { type: "success" },
         description: "Element został trwale usunięty.",
@@ -137,7 +138,6 @@ export function TrashPage() {
 
   function openNextPage() {
     if (!nextCursor) return;
-    setLoading(true);
     setPageCursors((current) => [
       ...current.slice(0, pageIndex + 1),
       nextCursor,
@@ -147,6 +147,12 @@ export function TrashPage() {
 
   return (
     <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
+      {resource.isError && (
+        <SectionError
+          message="Nie udało się pobrać usuniętych elementów."
+          onRetry={() => void resource.refetch()}
+        />
+      )}
       <div>
         <header>
           <p className="text-sm font-medium text-primary">Kosz</p>
@@ -244,7 +250,6 @@ export function TrashPage() {
                 variant="outline"
                 disabled={pageIndex === 0}
                 onClick={() => {
-                  setLoading(true);
                   setPageIndex((current) => current - 1);
                 }}
               >

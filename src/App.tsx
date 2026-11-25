@@ -4,6 +4,7 @@ import { ThemeProvider } from "@/features/theme";
 import { Toaster } from "@/components/ui/toast";
 import { TooltipProvider } from "@/components/ui/tooltip";
 import { PwaProvider } from "@/features/pwa";
+import { AppQueryProvider } from "@/components/app-query-provider";
 
 function App() {
   return (
@@ -11,7 +12,9 @@ function App() {
       <TooltipProvider>
         <PwaProvider>
           <AuthProvider>
-            <AuthenticatedApp />
+            <AppQueryProvider>
+              <AuthenticatedApp />
+            </AppQueryProvider>
             <Toaster />
           </AuthProvider>
         </PwaProvider>

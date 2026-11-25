@@ -33,6 +33,7 @@ type Options = {
   initialChapters?: Chapter[];
   loadOnMount?: boolean;
   cacheKey?: string;
+  onWrite?: (affectedChapters: Chapter[]) => void;
 };
 
 type NotesCacheSnapshot = {
@@ -52,6 +53,7 @@ export function useNotesStore({
   initialChapters = memoryNotesRepository.getSnapshot(),
   loadOnMount = false,
   cacheKey,
+  onWrite,
 }: Options = {}) {
   const cachedSnapshot = useMemo(
     () =>
@@ -160,6 +162,7 @@ export function useNotesStore({
       setPendingOperations((count) => count + 1);
       try {
         await persist(next);
+        onWrite?.([...previous, ...next]);
         if (refreshChapterData) await refreshAfterWrite();
         return true;
       } catch (caughtError) {
@@ -172,7 +175,7 @@ export function useNotesStore({
         setPendingOperations((count) => Math.max(0, count - 1));
       }
     },
-    [applyChapters, refreshAfterWrite],
+    [applyChapters, refreshAfterWrite, onWrite],
   );
 
   const load = useCallback(async () => {
@@ -438,6 +441,7 @@ export function useNotesStore({
             );
           }
         }
+        onWrite?.([...previous, ...next]);
         await refreshAfterWrite();
         return true;
       } catch (caughtError) {
@@ -454,7 +458,7 @@ export function useNotesStore({
         setPendingOperations((count) => Math.max(0, count - 1));
       }
     },
-    [applyChapters, refreshAfterWrite, repository],
+    [applyChapters, refreshAfterWrite, repository, onWrite],
   );
 
   const addChapterWithTopics = useCallback(
@@ -586,6 +590,7 @@ export function useNotesStore({
       setPendingOperations((count) => count + 1);
       try {
         const imported = await repository.importDocx(draft);
+        onWrite?.(materializeChapters(stateRef.current));
         await refreshSummaries();
         return imported;
       } catch (caughtError) {
@@ -597,7 +602,7 @@ export function useNotesStore({
         setPendingOperations((count) => Math.max(0, count - 1));
       }
     },
-    [refreshSummaries, repository],
+    [refreshSummaries, repository, onWrite],
   );
 
   return {

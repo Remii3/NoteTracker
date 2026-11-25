@@ -1,4 +1,19 @@
+import {
+  useRemoveQuestion,
+  useImportQuestions,
+} from "../hooks/use-question-mutations";
 import { QuestionsHeaderActions } from "./questions-header-actions";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
+  questionsListQueryOptions,
+  questionAvailabilityQueryOptions,
+  unfinishedSessionsQueryOptions,
+  invalidateQuestionReads,
+} from "../data/question-query";
 import { ModalStatus } from "@/components/modal-status";
 import {
   AlertDialog,
@@ -42,7 +57,6 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import {
-  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
@@ -53,7 +67,6 @@ import {
 import { AiQuestionGenerationDialog } from "./ai-question-generation-dialog";
 import { UnfinishedSessions } from "./unfinished-sessions";
 import { Skeleton } from "@/components/ui/skeleton";
-import type { StudySessionSummary } from "../model/types";
 import { BulkAssignQuestionsDialog } from "./bulk-assign-questions-dialog";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -64,7 +77,6 @@ import type { QuestionGenerationService } from "../data/question-generation-serv
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";
 import { toast } from "@/components/ui/toast";
 
-const PAGE_SIZE = 20;
 type FilterOption = { value: string; label: string };
 const SORT_LABELS: Record<QuestionSort, string> = {
   newest: "Najnowsze",
@@ -104,39 +116,9 @@ export function QuestionsPage({
   onboarding = false,
   onFinishOnboarding,
 }: Props) {
-  const [questions, setQuestions] = useState<Question[]>([]);
-  const [total, setTotal] = useState(0);
-  const [loading, setLoading] = useState(true);
-  const [initialQuestionsSettled, setInitialQuestionsSettled] = useState(false);
-  const [initialSessions, setInitialSessions] = useState<
-    { sessions: StudySessionSummary[]; total: number } | null | undefined
-  >(undefined);
-  const [sessionsVersion, setSessionsVersion] = useState(0);
-  const initialLoading =
-    !initialQuestionsSettled || initialSessions === undefined;
-  useEffect(() => {
-    if (view === "history") return;
-    let cancelled = false;
-    repository
-      .listSessions({ status: "in_progress", limit: 2 })
-      .then((result) => {
-        if (!cancelled) {
-          setInitialSessions(result);
-          setSessionsVersion((value) => value + 1);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setInitialSessions(null);
-          setSessionsVersion((value) => value + 1);
-        }
-      });
-    return () => {
-      cancelled = true;
-    };
-  }, [repository, view]);
-  const [loadFailed, setLoadFailed] = useState(false);
-  const [hasMore, setHasMore] = useState(false);
+  const removeQuestion = useRemoveQuestion(repository);
+  const importQuestions = useImportQuestions(repository);
+  const queryClient = useQueryClient();
   const scrollRoot = useRef<HTMLElement | null>(null);
   const listScrollTop = useRef(0);
   const listHeading = useRef<HTMLHeadingElement>(null);
@@ -150,9 +132,6 @@ export function QuestionsPage({
     previousView.current = view;
   }, [view]);
   const loadMoreTarget = useRef<HTMLDivElement | null>(null);
-  const requestVersion = useRef(0);
-  const nextOffset = useRef(0);
-  const fetching = useRef(false);
   const [query, setQuery] = useState("");
   const [ratings, setRatings] = useState<number[]>([]);
   const [selectedFlashcardIds, setSelectedFlashcardIds] = useState<
@@ -189,12 +168,13 @@ export function QuestionsPage({
       // Keep requests bounded even when many loaded questions are selected.
       for (const id of deleteIds) {
         try {
-          await repository.remove(id);
+          await removeQuestion.mutateAsync(id);
         } catch {
           failed.push(id);
         }
       }
       const removed = deleteIds.length - failed.length;
+      if (removed) invalidateQuestionReads(queryClient);
       setDeleteError(
         failed.length
           ? `Przeniesiono do kosza: ${removed}. Nie udało się usunąć: ${failed.length}. Ponów operację dla pozostałych pytań.`
@@ -214,108 +194,84 @@ export function QuestionsPage({
       setDeleting(false);
     }
   }
-  const [availability, setAvailability] = useState<{
-    flashcardsCount: number;
-    testQuestionsCount: number;
-  } | null>(null);
-  const load = useCallback(
-    async (append = false) => {
-      if (append && fetching.current) return;
-      const version = ++requestVersion.current;
-      const offset = append ? nextOffset.current : 0;
-      fetching.current = true;
-      setLoading(true);
-      setLoadFailed(false);
-      if (!append) {
-        listScrollTop.current = 0;
-        scrollRoot.current?.scrollTo({ top: 0 });
-        setQuestions([]);
-        setSelectedIds(new Set());
-        setHasMore(false);
-        nextOffset.current = 0;
-      }
-      try {
-        const [result, nextAvailability] = await Promise.all([
-          repository.list({
-            query,
-            ratings,
-            sort,
-            chapterId: topicFilter ? undefined : chapterFilter || undefined,
-            topicId: topicFilter || undefined,
-            offset,
-            limit: PAGE_SIZE,
-          }),
-          repository.getAvailability(),
-        ]);
-        if (version !== requestVersion.current) return;
-        setQuestions((current) =>
-          append
-            ? [
-                ...new Map(
-                  [...current, ...result.questions].map((question) => [
-                    question.id,
-                    question,
-                  ]),
-                ).values(),
-              ]
-            : result.questions,
-        );
-        nextOffset.current = offset + result.questions.length;
-        setHasMore(
-          result.questions.length > 0 && nextOffset.current < result.total,
-        );
-        setTotal(result.total);
-        setAvailability(nextAvailability);
-        return true;
-      } catch {
-        if (version !== requestVersion.current) return;
-        setLoadFailed(true);
-        toast.add({
-          data: { type: "error" },
-          description: "Nie udało się pobrać bazy pytań.",
-        });
-        return false;
-      } finally {
-        if (version === requestVersion.current) {
-          fetching.current = false;
-          setLoading(false);
-          setInitialQuestionsSettled(true);
-        }
-      }
-    },
-    [chapterFilter, query, ratings, repository, sort, topicFilter],
+  const [debouncedQuery, setDebouncedQuery] = useState(query);
+  useEffect(() => {
+    const timeout = window.setTimeout(() => setDebouncedQuery(query), 200);
+    return () => window.clearTimeout(timeout);
+  }, [query]);
+  const list = useInfiniteQuery(
+    questionsListQueryOptions(
+      moduleId ?? "",
+      {
+        query: debouncedQuery,
+        ratings,
+        sort,
+        chapterId: topicFilter ? undefined : chapterFilter || undefined,
+        topicId: topicFilter || undefined,
+      },
+      repository,
+    ),
   );
-  const refreshAfterMutation = useCallback(async () => {
+  const availabilityQuery = useQuery(
+    questionAvailabilityQueryOptions(moduleId ?? "", undefined, repository),
+  );
+  const unfinished = useQuery({
+    ...unfinishedSessionsQueryOptions(moduleId ?? "", 2, repository),
+    enabled: view === "questions",
+  });
+  const questions = [
+    ...new Map(
+      (list.data?.pages.flatMap((page) => page.questions) ?? []).map(
+        (question) => [question.id, question],
+      ),
+    ).values(),
+  ];
+  const total = list.data?.pages[0]?.total ?? 0;
+  const availability = availabilityQuery.data ?? null;
+  const loading = list.isFetching;
+  const loadFailed = list.isError;
+  const hasMore = list.hasNextPage;
+  const initialLoading =
+    list.isPending ||
+    availabilityQuery.isPending ||
+    (view === "questions" && unfinished.isPending);
+  const { fetchNextPage, refetch, isFetching } = list;
+  const { refetch: refetchAvailability } = availabilityQuery;
+  async function load(append = false) {
+    const result = append ? await fetchNextPage() : await refetch();
+    return !result.isError;
+  }
+  async function refreshAfterMutation() {
+    invalidateQuestionReads(queryClient);
+    await refetchAvailability();
     if (!(await load()))
       throw new Error("Nie udało się odświeżyć listy pytań.");
-  }, [load]);
+  }
   useEffect(() => {
-    const timeout = window.setTimeout(() => void load(), 200);
-    return () => {
-      window.clearTimeout(timeout);
-      requestVersion.current += 1;
-      fetching.current = true;
-    };
-  }, [load]);
+    listScrollTop.current = 0;
+    scrollRoot.current?.scrollTo({ top: 0 });
+    queueMicrotask(() => setSelectedIds(new Set()));
+  }, [debouncedQuery, ratings, sort, chapterFilter, topicFilter]);
   useEffect(() => {
+    const target = loadMoreTarget.current;
     if (
       view === "history" ||
       initialLoading ||
-      loading ||
+      isFetching ||
       loadFailed ||
       !hasMore ||
-      !loadMoreTarget.current
+      !target
     )
       return;
     const observer = new IntersectionObserver(
       ([entry]) => {
-        if (entry.isIntersecting) void load(true);
+        if (entry.isIntersecting) void fetchNextPage();
       },
       { root: scrollRoot.current, rootMargin: "300px" },
     );
-    observer.observe(loadMoreTarget.current);
+    observer.observe(target);
     return () => observer.disconnect();
-  }, [view, initialLoading, hasMore, loading, loadFailed, load]);
+  }, [view, initialLoading, hasMore, isFetching, loadFailed, fetchNextPage]);
   const pageQuestionIds = questions.map((question) => question.id);
   const allPageQuestionsSelected =
     pageQuestionIds.length > 0 &&
@@ -433,8 +389,7 @@ export function QuestionsPage({
           ) : (
             <>
               <UnfinishedSessions
-                key={sessionsVersion}
-                initialData={initialSessions ?? null}
+                moduleId={moduleId ?? ""}
                 repository={repository}
                 chapters={chapters}
                 onOpenSession={onOpenSession}
@@ -676,8 +631,8 @@ export function QuestionsPage({
                                 variant="ghost"
                                 size="icon-sm"
                                 onClick={() =>
-                                  void repository
-                                    .remove(question.id)
+                                  void removeQuestion
+                                    .mutateAsync(question.id)
                                     .then(() => {
                                       setSelectedIds((current) => {
                                         const next = new Set(current);
@@ -837,6 +792,7 @@ export function QuestionsPage({
           )}
           {studyMode && (
             <StudySetup
+              moduleId={moduleId ?? ""}
               questionIds={selectedFlashcardIds}
               mode={studyMode}
               chapters={chapters}
@@ -862,7 +818,8 @@ export function QuestionsPage({
                     "Ten widok obsługuje wyłącznie pytania i fiszki.",
                   );
                 }
-                const imported = await repository.importQuestions(draft);
+                const imported = await importQuestions.mutateAsync(draft);
+                invalidateQuestionReads(queryClient);
                 setImportOpen(false);
                 toast.add({
                   data: { type: "success" },
