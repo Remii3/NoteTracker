@@ -41,7 +41,7 @@ export const ModuleContext = createContext<ModuleContextValue | null>(null);
 export function useModuleContext() {
   const context = useContext(ModuleContext);
   if (!context) {
-    throw new Error("useModuleContext must be used inside ModuleProvider");
+    throw new Error("useModuleContext must be used inside ModuleWorkspace");
   }
   return context;
 }

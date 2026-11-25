@@ -12,7 +12,7 @@ import {
 import type { AuthMode } from "@/pages/auth/auth-page";
 
 import { AppLoading } from "@/components/app-loading";
-import { GlobalRoutes } from "@/layout/global-routes";
+import { GlobalWorkspace } from "@/pages/global-workspace";
 
 const router = createBrowserRouter([
   {
@@ -35,7 +35,7 @@ const router = createBrowserRouter([
     element: <RequireAuthentication />,
     children: [
       {
-        element: <GlobalRoutes />,
+        element: <GlobalWorkspace />,
         children: [
           {
             index: true,

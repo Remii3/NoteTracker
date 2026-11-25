@@ -54,7 +54,7 @@ type Props = {
   }) => void;
 };
 
-export function ModuleProvider({
+export function ModuleWorkspace({
   moduleId,
   draftScope,
   repository,

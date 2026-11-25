@@ -41,7 +41,7 @@ const navigation = [
   { to: "/trash", label: "Kosz", icon: Trash2, end: false },
 ] as const;
 
-export function GlobalRoutes() {
+export function GlobalWorkspace() {
   const user = useUser();
   const userId = user.id;
   const navigate = useNavigate();

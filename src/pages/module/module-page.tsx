@@ -13,7 +13,7 @@ import { useAsyncResource } from "@/hooks/use-async-resource";
 import { LoadError } from "@/components/load-error";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { SupabaseStatisticsRepository } from "@/features/statistics/data/supabase-statistics-repository";
-import { ModuleProvider } from "@/features/notes/components/module-provider";
+import { ModuleWorkspace } from "@/features/notes/components/module-workspace";
 import { OfflineModuleService } from "@/features/notes/offline/offline-module-service";
 import { OfflineNotesRepository } from "@/features/notes/data/offline-notes-repository";
 import { OfflineTopicImagesService } from "@/features/notes/data/offline-topic-images-service";
@@ -291,7 +291,7 @@ export function ModulePage() {
     );
 
   return (
-    <ModuleProvider
+    <ModuleWorkspace
       moduleId={moduleId ?? ""}
       key={`${user.id}:${moduleId}`}
       draftScope={`${user.id}:${moduleId}`}
