@@ -1,5 +1,6 @@
+import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
-import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { SectionError } from "./section-error";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
 import {
@@ -81,7 +82,7 @@ export function AiQuestionGenerationDialog({
     created: number;
     duplicatesSkipped: number;
   } | null>(null);
-  const close = useUnsavedDialog({
+  const close = useUnsavedChanges({
     dirty: hasDraft && approvedResult === null,
     busy: () => pending.current,
     onClose,
@@ -347,7 +348,7 @@ export function AiQuestionGenerationDialog({
         showCloseButton={!busy}
         className="flex h-[min(52rem,calc(100dvh-2rem))] w-[min(70rem,calc(100vw-2rem))] max-w-none flex-col overflow-hidden sm:max-w-fit"
       >
-        {close.confirmation}
+        <UnsavedChangesDialog {...close.dialogProps} />
         <ModalStatus
           message={busy ? "Trwa przygotowywanie pytań…" : undefined}
         />

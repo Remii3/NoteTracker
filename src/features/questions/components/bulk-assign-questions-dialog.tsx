@@ -1,5 +1,6 @@
+import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
-import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { SectionError } from "./section-error";
 import { useChapterTopics } from "../hooks/use-chapter-topics";
 import { useId, useRef, useState } from "react";
@@ -59,7 +60,7 @@ export function BulkAssignQuestionsDialog({
   const pending = useRef(false);
   const [assignedCount, setAssignedCount] = useState<number | null>(null);
   const [error, setError] = useState<string | null>(null);
-  const close = useUnsavedDialog({
+  const close = useUnsavedChanges({
     dirty: assignedCount === null && Boolean(chapterId || topicId),
     busy: () => pending.current,
     onClose,
@@ -123,7 +124,7 @@ export function BulkAssignQuestionsDialog({
         showCloseButton={!saving}
         className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-xl"
       >
-        {close.confirmation}
+        <UnsavedChangesDialog {...close.dialogProps} />
         <ModalStatus message={saving ? "Przypisywanie pytań…" : undefined} />
         <form
           noValidate

@@ -1,5 +1,6 @@
+import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
-import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import {
   useEffect,
@@ -126,7 +127,7 @@ export function ModuleImportDialog({
     titleRef.current?.focus();
   }, [step]);
   const pending = useRef(false);
-  const close = useUnsavedDialog({
+  const close = useUnsavedChanges({
     dirty: Boolean(draft || quizletText.trim() || fileName || ankiFileName),
     busy: () => pending.current,
     onClose,
@@ -266,7 +267,7 @@ export function ModuleImportDialog({
         showCloseButton={!isParsing && !isImporting}
         className="flex h-[calc(100dvh-1rem)] w-[calc(100%-1rem)] max-w-none flex-col gap-3 overflow-hidden p-3 sm:h-[min(52rem,calc(100dvh-2rem))] sm:w-[calc(100%-2rem)] sm:max-w-[70rem] sm:gap-5 sm:p-6"
       >
-        {close.confirmation}
+        <UnsavedChangesDialog {...close.dialogProps} />
         <ModalStatus
           message={
             isParsing

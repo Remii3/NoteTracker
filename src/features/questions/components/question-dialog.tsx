@@ -1,5 +1,6 @@
+import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
-import { useUnsavedDialog } from "@/hooks/use-unsaved-dialog";
+import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { SectionError } from "./section-error";
 import { useChapterTopics } from "../hooks/use-chapter-topics";
 import type { Chapter, Topic } from "@/features/notes/types/model";
@@ -90,7 +91,7 @@ export function QuestionDialog({
       topicId: question?.topicId ?? initialTopicId ?? "",
     }),
   );
-  const close = useUnsavedDialog({
+  const close = useUnsavedChanges({
     dirty: !saved && initial !== JSON.stringify({ form, chapterId, topicId }),
     busy: () => pending.current,
     onClose,
@@ -170,7 +171,7 @@ export function QuestionDialog({
         showCloseButton={!saving}
         className="flex max-h-[calc(100dvh-2rem)] flex-col overflow-hidden sm:max-w-xl"
       >
-        {close.confirmation}
+        <UnsavedChangesDialog {...close.dialogProps} />
         <ModalStatus message={saving ? "Zapisywanie pytania…" : undefined} />
         <form
           noValidate
