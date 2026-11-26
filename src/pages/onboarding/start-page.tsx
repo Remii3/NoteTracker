@@ -22,7 +22,7 @@ export function StartPage() {
     staleTime: 0,
   });
 
-  if (modules.isPending) return <AppLoading />;
+  if (modules.isPending) return <AppLoading fullScreen={false} />;
   if (
     modules.data &&
     modules.data.modules.length === 0 &&

@@ -43,7 +43,7 @@ const router = createBrowserRouter([
               import("@/pages/onboarding/start-page").then(({ StartPage }) => ({
                 Component: StartPage,
               })),
-            HydrateFallback: AppLoading,
+            HydrateFallback: WorkspaceLoading,
           },
           {
             path: "welcome",
@@ -51,7 +51,7 @@ const router = createBrowserRouter([
               import("@/pages/onboarding/welcome-page").then(
                 ({ WelcomePage }) => ({ Component: WelcomePage }),
               ),
-            HydrateFallback: AppLoading,
+            HydrateFallback: WorkspaceLoading,
           },
           {
             path: "modules",
@@ -59,7 +59,7 @@ const router = createBrowserRouter([
               import("@/pages/modules/modules-page").then(
                 ({ ModulesPage }) => ({ Component: ModulesPage }),
               ),
-            HydrateFallback: AppLoading,
+            HydrateFallback: WorkspaceLoading,
           },
           {
             path: "calendar",
@@ -67,7 +67,7 @@ const router = createBrowserRouter([
               import("@/pages/exam-plans/exam-calendar-page").then(
                 ({ ExamCalendarPage }) => ({ Component: ExamCalendarPage }),
               ),
-            HydrateFallback: AppLoading,
+            HydrateFallback: WorkspaceLoading,
           },
           {
             path: "statistics",
@@ -75,7 +75,7 @@ const router = createBrowserRouter([
               import("@/pages/statistics/statistics-page").then(
                 ({ StatisticsPage }) => ({ Component: StatisticsPage }),
               ),
-            HydrateFallback: AppLoading,
+            HydrateFallback: WorkspaceLoading,
           },
           {
             path: "trash",
@@ -83,7 +83,7 @@ const router = createBrowserRouter([
               import("@/pages/trash/trash-page").then(({ TrashPage }) => ({
                 Component: TrashPage,
               })),
-            HydrateFallback: AppLoading,
+            HydrateFallback: WorkspaceLoading,
           },
         ],
       },
@@ -177,6 +177,10 @@ const router = createBrowserRouter([
 
 export function AuthenticatedApp() {
   return <RouterProvider router={router} />;
+}
+
+function WorkspaceLoading() {
+  return <AppLoading fullScreen={false} />;
 }
 
 function PublicAuthRoute({ mode }: { mode: AuthMode }) {

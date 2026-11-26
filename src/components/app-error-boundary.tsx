@@ -27,7 +27,7 @@ export class AppErrorBoundary extends Component<Props, State> {
         <div className="max-w-md space-y-4 text-center">
           <h1 className="text-xl font-semibold">Coś poszło nie tak</h1>
           <p className="text-sm text-muted-foreground">
-            Błąd został zapisany. Odśwież aplikację i spróbuj ponownie.
+            Odśwież aplikację i spróbuj ponownie.
           </p>
           <Button onClick={() => window.location.reload()}>
             Odśwież aplikację

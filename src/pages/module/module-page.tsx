@@ -258,6 +258,7 @@ export function ModulePage() {
   if (loadFailed || moduleMissing)
     return (
       <LoadError
+        fullScreen
         message={
           loadFailed
             ? "Nie udało się pobrać modułu."
