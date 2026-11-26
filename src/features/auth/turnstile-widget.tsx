@@ -12,7 +12,8 @@ type Props = {
 };
 
 export function TurnstileWidget({ action, onTokenChange, resetKey }: Props) {
-  const [failedResetKey, setFailedResetKey] = useState<number | null>(null);
+  const widgetKey = `${action}-${resetKey}`;
+  const [failedWidgetKey, setFailedWidgetKey] = useState<string | null>(null);
 
   useEffect(() => {
     onTokenChange(null);
@@ -28,21 +29,24 @@ export function TurnstileWidget({ action, onTokenChange, resetKey }: Props) {
 
   const handleFailure = () => {
     onTokenChange(null);
-    setFailedResetKey(resetKey);
+    setFailedWidgetKey(widgetKey);
   };
   return (
     <div className="space-y-2">
       <Turnstile
-        key={`${action}-${resetKey}`}
+        key={widgetKey}
         siteKey={turnstileSiteKey}
         options={{ action, theme: "auto" }}
-        onSuccess={onTokenChange}
+        onSuccess={(token) => {
+          setFailedWidgetKey(null);
+          onTokenChange(token);
+        }}
         onExpire={() => onTokenChange(null)}
         onError={handleFailure}
         onTimeout={handleFailure}
         onUnsupported={handleFailure}
       />
-      {failedResetKey === resetKey && (
+      {failedWidgetKey === widgetKey && (
         <p role="alert" className="text-sm text-destructive">
           Nie udało się uruchomić ochrony antybotowej. Odśwież stronę i spróbuj
           ponownie.

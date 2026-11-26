@@ -2,6 +2,7 @@
 
 import {
   cleanup,
+  act,
   fireEvent,
   render,
   screen,
@@ -46,6 +47,9 @@ vi.mock("./turnstile-widget", () => ({
 }));
 
 vi.mock("@/features/pwa", () => ({ InstallAppButton: () => null }));
+vi.mock("@/features/preferences/components/preferences-panel", () => ({
+  PreferencesPanel: () => <div>Preferencje użytkownika</div>,
+}));
 vi.mock("@/lib/user-local-data", () => ({
   clearDeletedUserLocalData: vi.fn(),
 }));
@@ -159,3 +163,52 @@ it.each(["drafts", "offline"])(
     expect(auth.deleteAccount).toHaveBeenCalledOnce();
   },
 );
+
+it("blocks repeated sign-out clicks while the request is pending", async () => {
+  let complete!: () => void;
+  auth.signOut.mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      complete = resolve;
+    }),
+  );
+  render(
+    <RouterProvider
+      router={createMemoryRouter([{ path: "/", element: <AccountSettings /> }])}
+    />,
+  );
+  fireEvent.click(screen.getByRole("button", { name: "Wyloguj" }));
+  const pending = screen.getByRole("button", { name: "Wylogowywanie…" });
+  expect((pending as HTMLButtonElement).disabled).toBe(true);
+  fireEvent.click(pending);
+  expect(auth.signOut).toHaveBeenCalledOnce();
+  await act(async () => {
+    complete();
+  });
+});
+
+it("connects settings tabs to panels and supports keyboard navigation without losing edits", async () => {
+  render(
+    <RouterProvider
+      router={createMemoryRouter([{ path: "/", element: <AccountSettings /> }])}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Imię"), {
+    target: { value: "Nowe imię" },
+  });
+  const account = screen.getByRole("tab", { name: "Konto" });
+  const preferences = screen.getByRole("tab", { name: "Preferencje" });
+  expect(account.getAttribute("aria-controls")).toBe(
+    screen.getByRole("tabpanel", { name: "Konto" }).id,
+  );
+  act(() => account.focus());
+  fireEvent.keyDown(account, { key: "ArrowRight" });
+  await waitFor(() => expect(document.activeElement).toBe(preferences));
+  fireEvent.click(preferences);
+  expect(
+    screen.getByRole("tabpanel", { name: "Preferencje" }).textContent,
+  ).toContain("Preferencje użytkownika");
+  fireEvent.click(account);
+  expect((screen.getByLabelText("Imię") as HTMLInputElement).value).toBe(
+    "Nowe imię",
+  );
+});

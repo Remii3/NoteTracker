@@ -18,19 +18,27 @@ function hasPendingPasswordRecovery() {
 
   const hashParameters = new URLSearchParams(window.location.hash.slice(1));
   const queryParameters = new URLSearchParams(window.location.search);
-
-  return (
-    window.sessionStorage.getItem(passwordRecoveryStorageKey) === "true" ||
+  if (
     hashParameters.get("type") === "recovery" ||
     queryParameters.get("type") === "recovery"
-  );
+  )
+    return true;
+  try {
+    return window.sessionStorage.getItem(passwordRecoveryStorageKey) === "true";
+  } catch {
+    return false;
+  }
 }
 
 function setPendingPasswordRecovery(isPending: boolean) {
-  if (isPending) {
-    window.sessionStorage.setItem(passwordRecoveryStorageKey, "true");
-  } else {
-    window.sessionStorage.removeItem(passwordRecoveryStorageKey);
+  try {
+    if (isPending) {
+      window.sessionStorage.setItem(passwordRecoveryStorageKey, "true");
+    } else {
+      window.sessionStorage.removeItem(passwordRecoveryStorageKey);
+    }
+  } catch {
+    // Recovery still works in memory when browser storage is unavailable.
   }
 }
 
@@ -186,14 +194,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const cancelPasswordRecovery = useCallback(async () => {
-    try {
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error) throw error;
-    } finally {
-      setPendingPasswordRecovery(false);
-      window.history.replaceState(null, "", "/login");
-      setIsPasswordRecovery(false);
-    }
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error) throw error;
+    setPendingPasswordRecovery(false);
+    window.history.replaceState(null, "", "/login");
+    setIsPasswordRecovery(false);
   }, []);
 
   const value = useMemo<AuthContextValue>(

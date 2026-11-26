@@ -1,11 +1,8 @@
 import { LoaderCircle, LogOut, Map } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast-manager";
-import { useAuth } from "./auth-context";
-import { useState } from "react";
+import { useSignOut } from "./use-sign-out";
 import { useSidebar } from "@/components/ui/sidebar";
-import { removeOfflineDataByUser } from "@/features/notes/offline/offline-storage";
 
 type Props = {
   userName?: string;
@@ -20,9 +17,8 @@ export function AccountMenu({
   onOpenAccount,
   onOpenGuide,
 }: Props) {
-  const { signOut, user } = useAuth();
+  const { isSigningOut, handleSignOut } = useSignOut();
   const { isMobile, setOpenMobile } = useSidebar();
-  const [isSigningOut, setIsSigningOut] = useState(false);
   const initial = (userName?.[0] ?? userEmail?.[0] ?? "U").toLocaleUpperCase(
     "pl",
   );
@@ -35,22 +31,6 @@ export function AccountMenu({
   function handleOpenGuide() {
     if (isMobile) setOpenMobile(false);
     onOpenGuide();
-  }
-
-  async function handleSignOut() {
-    setIsSigningOut(true);
-    try {
-      await signOut();
-      if (user) {
-        await removeOfflineDataByUser(user.id).catch(() => undefined);
-      }
-    } catch {
-      toast.add({
-        data: { type: "error" },
-        description: "Nie udało się wylogować. Spróbuj ponownie.",
-      });
-      setIsSigningOut(false);
-    }
   }
 
   return (
