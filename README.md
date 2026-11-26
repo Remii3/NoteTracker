@@ -26,8 +26,9 @@ Opis granic systemu i przepływów danych znajduje się w
 
 ## Uruchomienie lokalne
 
-Wymagane są Node.js 22+ i pnpm 12. Repozytorium jest workspace'em pnpm
-obejmującym aplikację oraz Workera.
+Używaj Node.js 24 (jak w CI) i wersji pnpm wskazanej przez `packageManager`
+w [package.json](package.json). Workspace obejmuje aplikację, stronę
+marketingową i oba Workery. `pnpm dev` uruchamia aplikację na porcie 8080.
 
 ```bash
 pnpm install --frozen-lockfile
@@ -128,12 +129,12 @@ workers/question-generator/ Worker generujący propozycje pytań przez OpenAI
 docs/                      dokumentacja operacyjna
 ```
 
-Notatki nie mają autosave. Zmiany w edytorze są utrwalane po użyciu akcji
-zapisu. Szkice są zachowywane lokalnie osobno dla konta, modułu i karty
-przeglądarki; wracają po odświeżeniu lub przywróceniu tej karty. Nie są
-synchronizowane pomiędzy urządzeniami. Zapis odrzuca nadpisanie treści
-zmienionej w innej karcie i zachowuje szkic użytkownika. Dialog konfliktu
-pozwala porównać tekst obu wersji i zachować lokalną albo serwerową.
+Edytor zachowuje szkice lokalnie w IndexedDB, osobno dla konta i modułu,
+z awaryjnym zapisem w sessionStorage. Szkice wracają po ponownym uruchomieniu
+aplikacji. Zapis na serwer odbywa się po użyciu akcji zapisu oraz podczas
+synchronizacji po odzyskaniu połączenia. Konflikt z wersją serwerową
+zatrzymuje zapis i pozwala porównać obie wersje. Lokalny szkic i pobrany
+moduł offline nie zastępują backupu serwera.
 
 Po zmianie schematu uruchom również `pnpm test:db` (wymaga Dockera).
 Testy `pnpm test` obejmują m.in. zapis podczas dalszej edycji, ochronę szkiców

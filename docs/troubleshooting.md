@@ -29,7 +29,7 @@ Dodaj dokładny origin, bez końcowego ukośnika i ścieżki, do sekretu
 deploy Workera.
 
 ```text
-http://localhost:5173,http://127.0.0.1:5173,https://twoja-domena.example
+http://localhost:8080,http://127.0.0.1:8080,https://twoja-domena.example
 ```
 
 Nie używaj `*`, ponieważ endpointy przyjmują uwierzytelnione żądania.
@@ -59,11 +59,10 @@ Po zmianie zmiennej wykonaj nowy deploy. Source mapy wymagają dodatkowo
 pnpm test
 pnpm lint
 pnpm build
-
-cd workers/topic-images
-pnpm typecheck
-pnpm exec wrangler whoami
-pnpm exec wrangler tail notetracker-topic-images --status error
+pnpm --filter notetracker-topic-images-worker typecheck
+pnpm --filter notetracker-question-generator-worker typecheck
+pnpm --dir workers/topic-images exec wrangler whoami
+pnpm --dir workers/topic-images exec wrangler tail notetracker-topic-images --status error
 ```
 
 Nie wklejaj do zgłoszeń tokenów JWT, zawartości `.env.local`, sekretów Workera
@@ -98,3 +97,23 @@ Jeśli wskaźnik synchronizacji pokazuje konflikt, otwórz go i porównaj wersj�
 lokalną z serwerową. „Zachowaj wersję lokalną” zastępuje wersję aktualnie
 widoczną na serwerze, a „Użyj wersji serwerowej” usuwa lokalny szkic. Nie czyść
 danych witryny przed rozstrzygnięciem konfliktu.
+
+## Generowanie AI jest niedostępne
+
+Sprawdź `VITE_QUESTION_GENERATOR_API_URL` z czasu buildu i odpowiedź
+uwierzytelnionego `/config` Workera. W Cloudflare sprawdź obecność sekretów
+`OPENAI_API_KEY`, `SUPABASE_URL`, `SUPABASE_PUBLISHABLE_KEY` i ustawienia
+`OPENAI_MODEL` oraz `ALLOWED_ORIGINS`. Brak klucza lub modelu i odrzucenie
+klucza przez OpenAI mogą wyłączyć AI. Sprawdź konsolę aplikacji oraz logi:
+
+```bash
+pnpm --dir workers/question-generator exec wrangler tail notetracker-question-generator --status error
+```
+
+## Lokalny powrót z logowania trafia na inny port
+
+`pnpm dev` uruchamia aplikację na porcie 8080. Lokalny Supabase ma ten sam
+port w [config.toml](../supabase/config.toml). Dla hostowanego Supabase dodaj
+`http://localhost:8080/login` i `http://localhost:8080/update-password`
+do dozwolonych przekierowań. Sprawdź też adres wypisany przez Vite:
+zajęty port może spowodować wybór innego.

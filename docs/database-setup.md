@@ -8,7 +8,7 @@ znacznika czasu w nazwie pliku. Pierwszy plik jest migracją bazową, a kolejne
 zawierają wszystkie późniejsze zmiany. Sam plik bazowy nie przedstawia dziś
 pełnego schematu.
 
-Migracje tworzą obecnie 20 tabel aplikacji, indeksy, klucze obce, polityki RLS,
+Migracje tworzą tabele aplikacji, indeksy, klucze obce, polityki RLS,
 funkcje RPC i obsługę kosza. Historyczny `supabase/notetracker-schema.sql` nie
 jest aktualizowany automatycznie i nie służy do wdrożeń.
 
@@ -19,7 +19,7 @@ Nie tworzy kont użytkowników ani plików R2.
 ## Lokalne środowisko Supabase
 
 Wymagane: Docker i Supabase CLI. Konfiguracja w `supabase/config.toml`
-używa Postgresa 17 oraz adresu aplikacji `http://localhost:5173`.
+używa Postgresa 17 oraz adresu aplikacji `http://localhost:8080`.
 
 ```bash
 supabase start
@@ -75,17 +75,19 @@ pnpm test:db
 ```
 
 Komenda tworzy jednorazowy kontener Postgresa 17, odtwarza wszystkie migracje
-od pustej bazy, wykonuje `supabase/tests/rls.sql`, a na końcu usuwa kontener.
+od pustej bazy, wykonuje `supabase/tests/rls.sql`, `supabase/tests/today-combo.sql`
+oraz `supabase/tests/study-timing.sql`, a na końcu usuwa kontener.
 Nie używa danych, portów ani adresu projektu produkcyjnego.
 
 Testy sprawdzają:
 
-- RLS na wszystkich 20 tabelach i brak anonimowego dostępu;
+- RLS tabel objętych testem i brak anonimowego dostępu;
 - odczyt, modyfikację i usuwanie rekordów przez dwa różne konta;
 - zakaz zmiany właściciela i podpinania tematu pod cudzy rozdział;
 - ochronę operacji kosza przed użyciem identyfikatorów innego użytkownika;
 - tworzenie pytań i sesji, odczyt galerii oraz przenoszenie, przywracanie
-  i trwałe usuwanie pytania.
+  i trwałe usuwanie pytania;
+- naliczanie aktywności dnia i trwałe zapisywanie czasu nauki.
 
 `auth-fixture.sql` emuluje w tym teście tylko kontrakt Auth potrzebny RLS.
 Test działa na prawdziwym Postgresie, ale nie uruchamia Supabase Auth,
@@ -103,8 +105,8 @@ Ma on własny URL, klucze, użytkowników i dane testowe. Migrację wdrażaj kol
    `supabase db push` do projektu stagingowego;
 3. smoke test przez aplikację wskazującą staging;
 4. backup produkcji;
-5. `supabase link` do produkcji, ponowne `migration list` oraz `db push
---dry-run` i dopiero `supabase db push`.
+5. `supabase link` do produkcji, ponowne `supabase migration list` oraz
+   `supabase db push --dry-run` i dopiero `supabase db push`.
 
 Nie współdziel sekretów ani danych użytkowników pomiędzy stagingiem i
 produkcją. Zwykły test PostgreSQL chroni przed błędnym SQL i regresją RLS, ale

@@ -1,7 +1,25 @@
 # Wdrożenie
 
-Frontend i Worker są wdrażane niezależnie. Zmiana adresu Workera lub originu
-frontendu wymaga aktualizacji obu stron.
+Frontend aplikacji, strona marketingowa i oba Workery są wdrażane niezależnie.
+Zmiana adresu Workera lub originu frontendu wymaga aktualizacji klienta i CORS.
+Domeny poniżej opisują konfigurację przyjętą w repozytorium; ustawienia usług
+i ich aktywność należy potwierdzić w panelach dostawców.
+
+## Przygotowanie
+
+Używaj Node.js 24 (jak w CI) i pnpm w wersji wskazanej przez `packageManager`
+w [package.json](../package.json). Komendy wykonuj z katalogu głównego,
+chyba że przykład zawiera `cd`.
+
+```bash
+pnpm install --frozen-lockfile
+```
+
+Przed pierwszym wdrożeniem przygotuj bazę według
+[database-setup.md](database-setup.md), skonfiguruj oba Workery według ich README,
+a następnie ustaw ich adresy we frontendzie. Zmiany bazy sprawdź na stagingu,
+wykonaj backup produkcji i dopiero wtedy zastosuj migracje produkcyjne.
+Nie używaj archiwalnych skryptów z `supabase/manual` jako migracji.
 
 ## Frontend — Vercel
 
@@ -29,6 +47,11 @@ SENTRY_PROJECT                  # wymagane do source map
 Komenda instalacji to `pnpm install --frozen-lockfile`, komenda buildu to
 `pnpm build`, a katalog wynikowy to `dist`.
 
+Dla osobnego projektu marketingowego ustaw Root Directory na `marketing`,
+framework Astro, build `pnpm build` i katalog wynikowy `dist`. Uwzględnij
+w instalacji wspólny workspace i lockfile z katalogu głównego. Lokalna
+weryfikacja strony z katalogu głównego to `pnpm marketing:build`.
+
 Po zmianie zmiennych wykonaj nowy deploy — Vite wstawia wartości `VITE_*` w
 czasie budowania. `vercel.json` zapewnia fallback SPA i nagłówki
 bezpieczeństwa.
@@ -43,8 +66,8 @@ Site URL: https://app.sylabio.com
 Redirect URLs:
 https://app.sylabio.com/login
 https://app.sylabio.com/update-password
-http://localhost:5173/login
-http://localhost:5173/update-password
+http://localhost:8080/login
+http://localhost:8080/update-password
 ```
 
 Jeżeli korzystasz z deploymentów Preview Vercela, dodaj osobny, możliwie
@@ -98,12 +121,14 @@ pnpm --filter notetracker-question-generator-worker deploy
 ## Checklista przed wdrożeniem
 
 - working tree zawiera wyłącznie zamierzone zmiany;
-- `pnpm test`, `pnpm lint`, `pnpm format:check` i `pnpm build` kończą
-  się powodzeniem;
+- `pnpm format:check`, `pnpm lint`, `pnpm test`, `pnpm test:workers`,
+  `pnpm test:e2e`, `pnpm build` i `pnpm marketing:build` kończą się powodzeniem;
+- przed pierwszym lokalnym E2E zainstalowano Chromium przez
+  `pnpm exec playwright install chromium`;
 - Worker przechodzi `pnpm --filter notetracker-topic-images-worker typecheck`
   i dry run;
 - Worker generatora pytań przechodzi typecheck i dry run;
-- wymagane skrypty SQL zostały sprawdzone na projekcie testowym;
+- nowe migracje przeszły `pnpm test:db` i smoke test na stagingu;
 - wykonano backup przed zmianą schematu;
 - `Authentication > URL Configuration` w Supabase zawiera
   `https://app.sylabio.com` jako `Site URL` oraz dokładne adresy `/login` i
@@ -119,12 +144,20 @@ pnpm --filter notetracker-question-generator-worker deploy
 
 ## Smoke test po wdrożeniu
 
-Automatyczny test dostępności aplikacji, obu Workerów i Supabase działa co
-6 godzin w workflow `Production smoke`. Można go też uruchomić lokalnie:
+Workflow [Production smoke](../.github/workflows/smoke.yml) ma harmonogram co
+6 godzin oraz ręczne uruchomienie. Sprawdza HTML aplikacji, CORS, odrzucenie
+żądań bez sesji przez oba Workery i endpoint zdrowia Supabase Auth. Nie testuje
+logowania, zapisu danych, zdjęć ani generowania AI. Wykonanie harmonogramu
+i wyniki potwierdź w GitHub Actions. Lokalnie:
 
 ```bash
 pnpm test:smoke
 ```
+
+Skrypt [smoke-production.mjs](../scripts/smoke-production.mjs) domyślnie celuje
+w produkcję. Dla innego środowiska ustaw `SMOKE_APP_ORIGIN`,
+`SMOKE_TOPIC_IMAGES_URL`, `SMOKE_QUESTION_GENERATOR_URL`, `SMOKE_SUPABASE_URL`
+i `SMOKE_SUPABASE_PUBLISHABLE_KEY`.
 
 W ustawieniach ochrony gałęzi `master` wymagaj przed scaleniem checków `checks`
 z workflow `Quality` oraz `migrations-and-rls` z workflow `Database`.
@@ -158,13 +191,18 @@ z workflow `Quality` oraz `migrations-and-rls` z workflow `Database`.
 ## Rollback
 
 Frontend przywróć przez wybór ostatniego poprawnego deploymentu w Vercel.
-Worker można cofnąć interaktywnie:
+Worker zdjęć można cofnąć interaktywnie:
 
 ```bash
 cd workers/topic-images
 pnpm exec wrangler versions list
 pnpm exec wrangler rollback
 ```
+
+Dla Workera AI wykonaj te same polecenia w `workers/question-generator`.
+Marketing przywróć w jego osobnym projekcie Vercel. Cofnięcie aplikacji lub
+Workera nie cofa migracji ani danych; sprawdź zgodność poprzedniej wersji
+z aktualnym schematem.
 
 Nie cofaj migracji SQL bez przygotowanego i przetestowanego skryptu odwrotnego.
 W przypadku problemu z danymi użyj procedury z

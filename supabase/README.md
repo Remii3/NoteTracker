@@ -18,7 +18,7 @@ izolacji danych. Źródłem prawdy jest **cały uporządkowany katalog
 - `notetracker-schema.sql` — historyczny snapshot pomocniczy z 16 września
   2026; nie jest aktualnym schematem ani sposobem wdrażania bazy.
 
-Aktualny schemat aplikacji ma 20 tabel w `public`. Oprócz podstawowej
+Schemat aplikacji jest wersjonowany w migracjach. Oprócz podstawowej
 hierarchii moduł–rozdział–temat zawiera pytania i sesje nauki, kosz, obrazy,
 cele, odroczenia, stan FSRS, plany egzaminów oraz cache funkcji AI.
 

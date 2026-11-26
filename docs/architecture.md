@@ -7,7 +7,7 @@ flowchart LR
   Browser[React SPA w przeglądarce]
   Supabase[Supabase Auth + Postgres + REST]
   Worker[Cloudflare Worker]
-  AiWorker[Cloudflare AI Worker]
+  AiWorker[Worker generatora AI]
   OpenAI[OpenAI Responses API]
   R2[Prywatny bucket R2]
   Sentry[Sentry]
@@ -50,7 +50,8 @@ urządzenia. Pozostałe mutacje wymagają połączenia.
 
 - Klient używa wyłącznie publishable key Supabase. Sekret administracyjny nie
   może znaleźć się we frontendzie; może być używany tylko przez zaufany kod
-  serwerowy, obecnie Worker zdjęć podczas czyszczenia kont i obiektów R2.
+  serwerowy, obecnie Worker zdjęć do administracyjnych operacji kont
+  i czyszczenia danych.
 - RLS ogranicza rekordy do `auth.uid() = user_id`.
 - Worker przekazuje token użytkownika do Supabase REST, więc zapytania o
   metadane zdjęć nadal podlegają RLS.
@@ -109,7 +110,10 @@ przez `get_study_statistics` po stronie Postgresa i respektują RLS wywołujące
 
 `pnpm test` obejmuje logikę, interakcje React w jsdom i obsługę awarii API
 zdjęć z podstawionymi usługami zewnętrznymi. `pnpm test:db` odtwarza schemat
-na pustym Postgresie i sprawdza RLS dla dwóch użytkowników. Logowanie przez
+na pustym Postgresie i sprawdza RLS dla dwóch użytkowników, aktywność dnia
+oraz trwały zapis czasu nauki. `pnpm test:workers` sprawdza oba Workery
+w lokalnym runtime Cloudflare; `pnpm test:e2e` uruchamia scenariusze Chromium.
+Logowanie przez
 Supabase Auth i operacje na prawdziwym R2 wymagają smoke testów środowiska.
 
 Treść notatki staje się zapisaną wersją dopiero po potwierdzeniu serwera.

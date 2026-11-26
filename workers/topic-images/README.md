@@ -41,23 +41,20 @@ z katalogu głównego przez `pnpm install --frozen-lockfile`.
    pnpm exec wrangler secret put ALLOWED_ORIGINS
    ```
 
-   `ALLOWED_ORIGINS` powinno mieć wartość:
+   `ALLOWED_ORIGINS` powinno zawierać dokładne originy frontendu, np.:
 
    ```text
-
+   https://app.sylabio.com
    ```
 
-https://note-tracker-orcin.vercel.app,https://app.sylabio.com
-
-````
-
-
+   Dla lokalnego środowiska dodaj `http://localhost:8080`. Dodatkowe originy
+   oddziel przecinkami; nie dodawaj ścieżek ani końcowych ukośników.
 
 4. Wdróż Worker:
 
-```bash
-pnpm deploy
-````
+   ```bash
+   pnpm deploy
+   ```
 
 5. Dodaj otrzymany adres Workera do `.env.local` i do zmiennych projektu w
    Vercel:
@@ -80,8 +77,9 @@ Worker korzysta z `@cloudflare/workers-types`. Nie uruchamiaj `wrangler types`
 i nie commituj generowanego `worker-configuration.d.ts`.
 
 `SUPABASE_SECRET_KEY` to backendowy secret key projektu. Nie wolno dodawać go
-do zmiennych Vite ani udostępniać w przeglądarce. Worker używa go wyłącznie do
-godzinnego czyszczenia kosza po upływie 24 godzin.
+do zmiennych Vite ani udostępniać w przeglądarce. Worker używa go do
+administracyjnego usunięcia konta, czyszczenia kosza po upływie 24 godzin
+oraz dokończenia usuwania danych skasowanych kont.
 
 Kosz, trwałe usuwanie i paginowane sortowanie galerii są częścią aktualnej
 historii `supabase/migrations`.

@@ -30,21 +30,33 @@ Zalecane alerty:
 - wzrost liczby zdarzeń ponad 10 w 5 minut;
 - brak zdarzeń kontrolnych po wdrożeniu zmian monitoringu.
 
-## Cloudflare Worker
+## Cloudflare Workers
 
-Logi i trace'y są włączone w `workers/topic-images/wrangler.jsonc`. Logi mają
+Logi i trace'y są włączone w konfiguracjach obu Workerów:
+[zdjęć](../workers/topic-images/wrangler.jsonc) i
+[AI](../workers/question-generator/wrangler.jsonc). Logi mają
 sampling 100%, a trace'y 5%. Konfiguracja zaczyna działać po deployu Workera.
 
-Podgląd w dashboardzie: `Workers & Pages > notetracker-topic-images >
-Observability`.
+W panelu Cloudflare wybierz odpowiedniego Workera i sekcję Observability.
 
 Podgląd błędów na żywo:
 
 ```bash
-cd workers/topic-images
-pnpm exec wrangler tail notetracker-topic-images --status error --format pretty
+pnpm --dir workers/topic-images exec wrangler tail notetracker-topic-images --status error --format pretty
+pnpm --dir workers/question-generator exec wrangler tail notetracker-question-generator --status error --format pretty
 ```
 
 Po każdym deployu sprawdź co najmniej: odpowiedzi 5xx, 429, błędy Supabase oraz
 błędy operacji R2. Nie umieszczaj tokenów, pełnych nagłówków ani treści notatek
 w logach.
+
+## Dostępność i zadania w tle
+
+Harmonogram i zakres testu `Production smoke` opisuje
+[deployment.md](deployment.md#smoke-test-po-wdrożeniu). Sprawdzaj wyniki
+w GitHub Actions. Test nie zastępuje operacji zalogowanego użytkownika.
+
+Worker zdjęć ma godzinowy cron (`17 * * * *`) obsługujący czyszczenie kosza
+oraz dokończenie usuwania zdjęć skasowanych kont. Po zmianie sekretu
+`SUPABASE_SECRET_KEY` sprawdź również wykonania zaplanowane. Brak błędów HTTP
+użytkowników nie potwierdza poprawnego działania zadań w tle.
