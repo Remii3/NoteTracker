@@ -3,7 +3,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import { Outlet, useNavigate } from "react-router";
 import { LoadError } from "@/components/load-error";
 import { AppLoading } from "@/components/app-loading";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { AccountMenu, useUser } from "@/features/auth";
 import { invalidateNotesQueries } from "../data/notes-query";
 import { AppLayout } from "@/layout/app-layout";

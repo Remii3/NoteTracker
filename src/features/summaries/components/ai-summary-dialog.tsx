@@ -20,7 +20,7 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import type { Chapter, Topic } from "@/features/notes/types/model";
 import type { SummaryGenerationService } from "../data/summary-generation-service";
 import type {

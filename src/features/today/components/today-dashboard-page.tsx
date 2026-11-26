@@ -42,7 +42,7 @@ import {
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { todayKeys, todayQueryOptions } from "../data/today-query";
 import type { TodayRepository } from "../data/today-repository";

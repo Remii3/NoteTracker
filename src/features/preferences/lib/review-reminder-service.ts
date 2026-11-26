@@ -1,4 +1,4 @@
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import type { TodayDashboard } from "@/features/today/model/types";
 import { supabase } from "@/lib/supabase/client";
 import { isReminderDue } from "./review-reminder";

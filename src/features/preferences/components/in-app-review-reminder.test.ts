@@ -21,7 +21,7 @@ vi.mock("@/lib/supabase/client", () => ({
   },
 }));
 
-vi.mock("@/components/ui/toast", () => ({
+vi.mock("@/components/ui/toast-manager", () => ({
   toast: { add: mocks.toast },
 }));
 

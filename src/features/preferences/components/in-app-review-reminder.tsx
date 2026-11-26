@@ -1,7 +1,7 @@
 import { useEffect } from "react";
 import { useNavigate } from "react-router";
 
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { useAuth } from "@/features/auth/auth-context";
 import { supabase } from "@/lib/supabase/client";
 import { showReminderIfDue } from "../lib/review-reminder-service";

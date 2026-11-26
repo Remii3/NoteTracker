@@ -26,7 +26,7 @@ import { AppHeaderActions } from "@/layout/app-header-actions";
 import { LoadError } from "@/components/load-error";
 import { Progress } from "@/components/ui/progress";
 import type { QuestionsRepository } from "../data/questions-repository";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { studyKeys, studySessionQueryOptions } from "../data/study-query";
 

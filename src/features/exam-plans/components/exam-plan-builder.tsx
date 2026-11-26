@@ -45,7 +45,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { useUser } from "@/features/auth";
 import { useModuleContext } from "@/features/notes/components/module-context";
 import { supabase } from "@/lib/supabase/client";

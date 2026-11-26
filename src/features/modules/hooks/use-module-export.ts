@@ -1,6 +1,6 @@
 import { useRef } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import type { TopicImagesService } from "@/features/notes/data/topic-images-service";
 import type { TopicImage } from "@/features/notes/types/topic-image";
 import type { Module, ModulesRepository } from "../data/modules-repository";

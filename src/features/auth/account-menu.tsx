@@ -2,7 +2,7 @@ import { LoaderCircle, LogOut, Map } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { clearUserMemoryCache } from "@/lib/memory-cache";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { useAuth } from "./auth-context";
 import { useState } from "react";
 import { useSidebar } from "@/components/ui/sidebar";

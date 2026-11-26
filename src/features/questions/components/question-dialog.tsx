@@ -27,7 +27,7 @@ import { useId, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import type { QuestionsRepository } from "../data/questions-repository";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { QuestionFormFields } from "./question-form-fields";
 import {
   createQuestionFormValue,

@@ -41,7 +41,7 @@ import {
   useRichTextModule,
   type RichTextModule,
 } from "@/features/notes/hooks/use-rich-text-module";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { QuestionFormFields } from "@/features/questions/components/question-form-fields";
 import { validateQuestionForm } from "@/features/questions/model/question-form";
 import { MODULE_NAME_MAX_LENGTH } from "../lib/module-validation";

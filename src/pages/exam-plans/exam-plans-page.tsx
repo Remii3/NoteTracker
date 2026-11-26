@@ -35,7 +35,7 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { useUser } from "@/features/auth";
 import { useModuleContext } from "@/features/notes/components/module-context";
 import { supabase } from "@/lib/supabase/client";

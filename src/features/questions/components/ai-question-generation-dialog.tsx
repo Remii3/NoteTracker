@@ -23,7 +23,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import type { Chapter, Topic } from "@/features/notes/types/model";
 import type { QuestionGenerationService } from "../data/question-generation-service";
 import type { QuestionsRepository } from "../data/questions-repository";

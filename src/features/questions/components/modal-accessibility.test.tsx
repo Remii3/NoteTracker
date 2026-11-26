@@ -8,7 +8,7 @@ import { QuestionDialog } from "./question-dialog";
 import { AbandonSessionDialog } from "./abandon-session-dialog";
 import { StudySetup } from "./study-setup";
 
-vi.mock("@/components/ui/toast", () => ({ toast: { add: vi.fn() } }));
+vi.mock("@/components/ui/toast-manager", () => ({ toast: { add: vi.fn() } }));
 afterEach(cleanup);
 const loadTopics = vi.fn().mockResolvedValue([]);
 const repository = {

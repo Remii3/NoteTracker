@@ -14,7 +14,7 @@ import { Button } from "@/components/ui/button";
 import type { Question } from "../model/types";
 import { QuestionDialog } from "./question-dialog";
 import type { QuestionsRepository } from "../data/questions-repository";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 
 type Props = {
   chapter: Chapter;

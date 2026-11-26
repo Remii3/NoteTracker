@@ -9,7 +9,7 @@ import {
 import { CloudOff, Download, RefreshCw } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { PwaContext, usePwa, type PwaContextValue } from "./pwa-context";
 
 type InstallPromptEvent = Event & {

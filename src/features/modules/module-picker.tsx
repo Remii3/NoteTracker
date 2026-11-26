@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from "@/components/ui/popover";
 import { Skeleton } from "@/components/ui/skeleton";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { AppHeaderActions } from "@/layout/app-header-actions";
 import { useModuleMutations } from "./hooks/use-module-mutations";
 import { useModuleExport } from "./hooks/use-module-export";

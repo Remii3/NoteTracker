@@ -75,7 +75,7 @@ import { ModuleImportDialog } from "@/features/modules/import/module-import-dial
 import { QuestionDialog } from "./question-dialog";
 import type { QuestionGenerationService } from "../data/question-generation-service";
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 
 type FilterOption = { value: string; label: string };
 const SORT_LABELS: Record<QuestionSort, string> = {

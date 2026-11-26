@@ -2,7 +2,7 @@ import { ChaptersOverview } from "@/features/notes/components/chapters-overview"
 import { useModuleContext } from "@/features/notes/components/module-context";
 import { useState } from "react";
 import { ModuleImportDialog } from "@/features/modules/import/module-import-dialog";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { AiSummaryDialog } from "@/features/summaries/components/ai-summary-dialog";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";

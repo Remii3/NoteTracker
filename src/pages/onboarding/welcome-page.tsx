@@ -14,7 +14,7 @@ import { getUserDisplayName, useUser } from "@/features/auth";
 import { dismissOnboarding } from "@/features/onboarding/lib/onboarding-storage";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { supabase } from "@/lib/supabase/client";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 
 const sampleChapters = [
   {

@@ -6,7 +6,7 @@ import { useRender } from "@base-ui/react/use-render";
 import { cva, type VariantProps } from "class-variance-authority";
 
 import { useIsMobile } from "@/hooks/use-mobile";
-import { cn } from "@/lib/utils";
+import { cn } from "cn";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Separator } from "@/components/ui/separator";
@@ -110,7 +110,15 @@ function SidebarProvider({
   React.useEffect(() => {
     const handleKeyDown = (event: KeyboardEvent) => {
       if (
-        event.key === SIDEBAR_KEYBOARD_SHORTCUT &&
+        event.key.toLowerCase() === SIDEBAR_KEYBOARD_SHORTCUT &&
+        !event.defaultPrevented &&
+        !event.altKey &&
+        !(
+          event.target instanceof HTMLElement &&
+          event.target.closest(
+            "input, textarea, select, [contenteditable]:not([contenteditable=false])",
+          )
+        ) &&
         (event.metaKey || event.ctrlKey)
       ) {
         event.preventDefault();
@@ -242,8 +250,12 @@ function Sidebar({
       <div
         data-slot="sidebar-container"
         data-side={side}
-        inert={state === "collapsed"}
-        aria-hidden={state === "collapsed" ? true : undefined}
+        inert={state === "collapsed" && collapsible === "offcanvas"}
+        aria-hidden={
+          state === "collapsed" && collapsible === "offcanvas"
+            ? true
+            : undefined
+        }
         className={cn(
           "fixed inset-y-0 z-10 hidden h-svh w-(--sidebar-width) transition-[left,right,width] duration-200 ease-linear motion-reduce:transition-none data-[side=left]:left-0 data-[side=left]:group-data-[collapsible=offcanvas]:left-[calc(var(--sidebar-width)*-1)] data-[side=right]:right-0 data-[side=right]:group-data-[collapsible=offcanvas]:right-[calc(var(--sidebar-width)*-1)] lg:flex",
           // Adjust the padding for floating and inset variants.

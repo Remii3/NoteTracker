@@ -24,7 +24,7 @@ import {
   FieldLabel,
 } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 import { PreferencesPanel } from "@/features/preferences/components/preferences-panel";
 import { InstallAppButton } from "@/features/pwa";
 import {

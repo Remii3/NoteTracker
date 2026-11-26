@@ -13,7 +13,7 @@ import { afterEach, expect, it, vi } from "vitest";
 import type { QuestionsRepository } from "../data/questions-repository";
 import { QuestionDialog } from "./question-dialog";
 
-vi.mock("@/components/ui/toast", () => ({
+vi.mock("@/components/ui/toast-manager", () => ({
   toast: { add: vi.fn() },
 }));
 

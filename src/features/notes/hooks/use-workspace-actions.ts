@@ -1,4 +1,4 @@
-import { toast } from "@/components/ui/toast";
+import { toast } from "@/components/ui/toast-manager";
 
 import { EMPTY_RICH_TEXT } from "../model/rich-text-content";
 import { createUniqueSlug } from "../lib/slug-utils";
