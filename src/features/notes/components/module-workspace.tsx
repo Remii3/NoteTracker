@@ -3,7 +3,10 @@ import { useQueryClient } from "@tanstack/react-query";
 import { notesKeys } from "@/lib/query-keys";
 import { Outlet, useNavigate } from "react-router";
 import { LoadError } from "@/components/load-error";
-import { AppLoading } from "@/components/app-loading";
+import {
+  WorkspaceLoadingSkeleton,
+  WorkspaceActionsSkeleton,
+} from "./workspace-loading-skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { AccountMenu, useUser } from "@/features/auth";
 import { invalidateNotesQueries } from "../data/notes-query";
@@ -344,12 +347,8 @@ export function ModuleWorkspace({
     [chapters, sortMode],
   );
 
-  async function selectChapter(item: Chapter) {
-    const topics = await loadChapterTopics(item.id);
-    requestTopicSelection(
-      item.id,
-      item.firstIncompleteTopicId ?? topics?.[0]?.id ?? "",
-    );
+  function selectChapter(item: Chapter) {
+    navigateToChapter(item.id, item.firstIncompleteTopicId ?? "");
     expandChapter(item.id);
   }
 
@@ -402,7 +401,6 @@ export function ModuleWorkspace({
   }
 
   async function openChapter(nextChapterId: string, nextTopicId: string) {
-    await loadChapterTopics(nextChapterId);
     navigateToChapter(nextChapterId, nextTopicId);
     expandChapter(nextChapterId);
   }
@@ -625,10 +623,6 @@ export function ModuleWorkspace({
         : null,
   };
 
-  // Shared module data belongs to application initialization. Mount the page
-  // only once it is ready, so its skeleton describes the actual destination.
-  if (notesStore.isLoading) return <AppLoading />;
-
   return (
     <ModuleContext.Provider value={contextValue}>
       <AppLayout
@@ -640,12 +634,28 @@ export function ModuleWorkspace({
             onOpenGuide={() => appNavigate("/welcome")}
           />
         )}
-        header={header ? <WorkspaceHeader {...header} /> : undefined}
+        header={
+          notesStore.isLoading ||
+          (activeView === "notes" &&
+            !notesStore.loadFailed &&
+            chapter &&
+            chapter.topicsStatus !== "error" &&
+            (!topic ||
+              (topic.contentLoaded === false &&
+                !notesStore.contentErrors[topic.id])) &&
+            chapter?.topicsCount !== 0) ? (
+            <WorkspaceActionsSkeleton />
+          ) : header ? (
+            <WorkspaceHeader {...header} />
+          ) : undefined
+        }
         onOpenHome={onOpenModules ?? navigateHome}
         overlay={<WorkspaceDialogs {...dialogs} />}
         sidebar={<WorkspaceSidebar {...sidebar} />}
       >
-        {notesStore.loadFailed ? (
+        {notesStore.isLoading ? (
+          <WorkspaceLoadingSkeleton />
+        ) : notesStore.loadFailed ? (
           <LoadError
             message="Nie udało się pobrać notatek."
             onRetry={() => void notesStore.load()}

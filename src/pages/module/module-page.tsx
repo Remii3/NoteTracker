@@ -27,7 +27,13 @@ import {
   useRecordModuleVisit,
   recentModulesKey,
 } from "@/features/modules/hooks/use-recent-modules";
-import { AppLoading } from "@/components/app-loading";
+import { AppLayout } from "@/layout/app-layout";
+import { AccountMenu } from "@/features/auth";
+import {
+  ModuleSidebarSkeleton,
+  WorkspaceActionsSkeleton,
+  WorkspaceLoadingSkeleton,
+} from "@/features/notes/components/workspace-loading-skeleton";
 
 export function ModulePage() {
   const { user } = useAuth();
@@ -88,6 +94,16 @@ export function ModulePage() {
   });
   const selectedModule = resolvedId ? moduleResource.data : undefined;
   const moduleId = selectedModule?.id;
+  // Preserve slug resolution when child navigation no longer carries route state.
+  useEffect(() => {
+    if (!userId || !selectedModule || selectedModule.slug !== moduleSlug)
+      return;
+    queryClient.setQueryData(
+      moduleKeys.resolve(userId, moduleSlug),
+      selectedModule.id,
+    );
+  }, [moduleSlug, queryClient, selectedModule, userId]);
+
   const handleModuleProgressChange = useCallback(
     ({
       completedTopicsCount,
@@ -107,7 +123,9 @@ export function ModulePage() {
       void queryClient.invalidateQueries({
         queryKey: moduleKeys.lists(userId),
       });
-      void queryClient.invalidateQueries({ queryKey: recentModulesKey(userId) });
+      void queryClient.invalidateQueries({
+        queryKey: recentModulesKey(userId),
+      });
     },
     [moduleId, queryClient, userId],
   );
@@ -255,22 +273,48 @@ export function ModulePage() {
   const loading =
     resolving || (Boolean(resolvedId) && moduleResource.isPending);
   if (!user || !moduleSlug) return null;
-  if (loading && !loadFailed) return <AppLoading />;
-  if (loadFailed || moduleMissing)
+  if (loading || loadFailed || moduleMissing)
     return (
-      <LoadError
-        fullScreen
-        message={
-          loadFailed
-            ? "Nie udało się pobrać modułu."
-            : "Moduł nie istnieje lub jest niedostępny."
+      <AppLayout
+        accountMenu={(onOpenAccount) => (
+          <AccountMenu
+            userName={getUserDisplayName(user)}
+            userEmail={user.email}
+            onOpenAccount={onOpenAccount}
+            onOpenGuide={() => navigate("/welcome")}
+          />
+        )}
+        onOpenHome={() => navigate("/")}
+        sidebar={
+          loading && !loadFailed ? (
+            <ModuleSidebarSkeleton />
+          ) : (
+            <p className="p-4 text-sm text-muted-foreground">
+              Nawigacja modułu niedostępna.
+            </p>
+          )
         }
-        onRetry={() => {
-          if (resolvedId) void moduleResource.refetch();
-          else void resolvedModule.refetch();
-        }}
-        onBack={() => navigate("/")}
-      />
+        header={
+          loading && !loadFailed ? <WorkspaceActionsSkeleton /> : undefined
+        }
+      >
+        {loading && !loadFailed ? (
+          <WorkspaceLoadingSkeleton />
+        ) : (
+          <LoadError
+            message={
+              loadFailed
+                ? "Nie udało się pobrać modułu."
+                : "Moduł nie istnieje lub jest niedostępny."
+            }
+            onRetry={() => {
+              if (resolvedId) void moduleResource.refetch();
+              else void resolvedModule.refetch();
+            }}
+            onBack={() => navigate("/")}
+          />
+        )}
+      </AppLayout>
     );
 
   return (

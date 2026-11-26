@@ -1,7 +1,7 @@
 import { Navigate } from "react-router";
 import { useMemo } from "react";
 
-import { AppLoading } from "@/components/app-loading";
+import { WorkspaceLoadingSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { useUser } from "@/features/auth";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { TodayPage } from "@/pages/today/today-page";
@@ -22,7 +22,7 @@ export function StartPage() {
     staleTime: 0,
   });
 
-  if (modules.isPending) return <AppLoading fullScreen={false} />;
+  if (modules.isPending) return <WorkspaceLoadingSkeleton />;
   if (
     modules.data &&
     modules.data.modules.length === 0 &&

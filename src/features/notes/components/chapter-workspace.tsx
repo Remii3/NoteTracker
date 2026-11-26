@@ -83,11 +83,10 @@ export function ChapterWorkspace({
   const topicId = topic?.id;
   const openStudyTopic = useCallback(
     async (item: TopicNavigationItem) => {
-      await loadChapterTopics(item.chapterId);
       navigateToChapter(item.chapterId, item.topicId);
       expandChapter(item.chapterId);
     },
-    [expandChapter, loadChapterTopics, navigateToChapter],
+    [expandChapter, navigateToChapter],
   );
   useEffect(() => {
     if (

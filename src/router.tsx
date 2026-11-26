@@ -12,6 +12,8 @@ import {
 import type { AuthMode } from "@/pages/auth/auth-page";
 
 import { AppLoading } from "@/components/app-loading";
+import { AppLayoutHost } from "@/layout/app-layout";
+import { WorkspaceLoadingSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { GlobalWorkspace } from "@/pages/global-workspace";
 
 const router = createBrowserRouter([
@@ -35,138 +37,149 @@ const router = createBrowserRouter([
     element: <RequireAuthentication />,
     children: [
       {
-        element: <GlobalWorkspace />,
+        element: <AppLayoutHost />,
         children: [
           {
-            index: true,
-            lazy: () =>
-              import("@/pages/onboarding/start-page").then(({ StartPage }) => ({
-                Component: StartPage,
-              })),
-            HydrateFallback: WorkspaceLoading,
-          },
-          {
-            path: "welcome",
-            lazy: () =>
-              import("@/pages/onboarding/welcome-page").then(
-                ({ WelcomePage }) => ({ Component: WelcomePage }),
-              ),
-            HydrateFallback: WorkspaceLoading,
-          },
-          {
-            path: "modules",
-            lazy: () =>
-              import("@/pages/modules/modules-page").then(
-                ({ ModulesPage }) => ({ Component: ModulesPage }),
-              ),
-            HydrateFallback: WorkspaceLoading,
-          },
-          {
-            path: "calendar",
-            lazy: () =>
-              import("@/pages/exam-plans/exam-calendar-page").then(
-                ({ ExamCalendarPage }) => ({ Component: ExamCalendarPage }),
-              ),
-            HydrateFallback: WorkspaceLoading,
-          },
-          {
-            path: "statistics",
-            lazy: () =>
-              import("@/pages/statistics/statistics-page").then(
-                ({ StatisticsPage }) => ({ Component: StatisticsPage }),
-              ),
-            HydrateFallback: WorkspaceLoading,
-          },
-          {
-            path: "trash",
-            lazy: () =>
-              import("@/pages/trash/trash-page").then(({ TrashPage }) => ({
-                Component: TrashPage,
-              })),
-            HydrateFallback: WorkspaceLoading,
-          },
-        ],
-      },
-      {
-        path: "/:moduleSlug",
-        lazy: () =>
-          import("@/pages/module/module-page").then(({ ModulePage }) => ({
-            Component: ModulePage,
-          })),
-        HydrateFallback: AppLoading,
-        children: [
-          {
-            index: true,
-            lazy: () =>
-              import("@/pages/module/chapters-page").then(
-                ({ ChaptersPage }) => ({ Component: ChaptersPage }),
-              ),
-          },
-          {
-            path: "chapters/:chapterSlug/:topicSlug?",
-            lazy: () =>
-              import("@/pages/module/chapter-page").then(({ ChapterPage }) => ({
-                Component: ChapterPage,
-              })),
-            handle: { activeView: "notes" },
-          },
-          {
-            path: "gallery",
-            lazy: () =>
-              import("@/pages/module/gallery-page").then(({ GalleryPage }) => ({
-                Component: GalleryPage,
-              })),
-            handle: { activeView: "gallery" },
-          },
-          {
-            path: "statistics",
-            lazy: () =>
-              import("@/pages/module/module-statistics-page").then(
-                ({ ModuleStatisticsPage }) => ({
-                  Component: ModuleStatisticsPage,
-                }),
-              ),
-            handle: { activeView: "statistics" },
-          },
-          {
-            path: "exams/:examPlanId?",
-            lazy: () =>
-              import("@/pages/exam-plans/exam-plans-page").then(
-                ({ ExamPlansPage }) => ({ Component: ExamPlansPage }),
-              ),
-            handle: { activeView: "exams", moduleView: "exams" },
-          },
-          {
-            path: "questions",
-            lazy: () =>
-              import("@/pages/module/questions-page").then(
-                ({ QuestionsPage }) => ({ Component: QuestionsPage }),
-              ),
-            handle: { activeView: "questions" },
+            element: <GlobalWorkspace />,
             children: [
-              { index: true, element: null },
               {
-                path: "history",
+                index: true,
                 lazy: () =>
-                  import("@/pages/module/question-history-page").then(
-                    ({ QuestionHistoryPage }) => ({
-                      Component: QuestionHistoryPage,
+                  import("@/pages/onboarding/start-page").then(
+                    ({ StartPage }) => ({
+                      Component: StartPage,
                     }),
                   ),
-                handle: {
-                  moduleView: "question-history",
-                  activeView: "questions",
-                },
+                HydrateFallback: WorkspaceLoading,
+              },
+              {
+                path: "welcome",
+                lazy: () =>
+                  import("@/pages/onboarding/welcome-page").then(
+                    ({ WelcomePage }) => ({ Component: WelcomePage }),
+                  ),
+                HydrateFallback: WorkspaceLoading,
+              },
+              {
+                path: "modules",
+                lazy: () =>
+                  import("@/pages/modules/modules-page").then(
+                    ({ ModulesPage }) => ({ Component: ModulesPage }),
+                  ),
+                HydrateFallback: WorkspaceLoading,
+              },
+              {
+                path: "calendar",
+                lazy: () =>
+                  import("@/pages/exam-plans/exam-calendar-page").then(
+                    ({ ExamCalendarPage }) => ({ Component: ExamCalendarPage }),
+                  ),
+                HydrateFallback: WorkspaceLoading,
+              },
+              {
+                path: "statistics",
+                lazy: () =>
+                  import("@/pages/statistics/statistics-page").then(
+                    ({ StatisticsPage }) => ({ Component: StatisticsPage }),
+                  ),
+                HydrateFallback: WorkspaceLoading,
+              },
+              {
+                path: "trash",
+                lazy: () =>
+                  import("@/pages/trash/trash-page").then(({ TrashPage }) => ({
+                    Component: TrashPage,
+                  })),
+                HydrateFallback: WorkspaceLoading,
               },
             ],
           },
           {
-            path: "study/:studyMode/:sessionId",
+            path: "/:moduleSlug",
             lazy: () =>
-              import("@/pages/module/study-session-page").then(
-                ({ StudySessionPage }) => ({ Component: StudySessionPage }),
-              ),
-            handle: { activeView: "questions" },
+              import("@/pages/module/module-page").then(({ ModulePage }) => ({
+                Component: ModulePage,
+              })),
+            HydrateFallback: WorkspaceLoading,
+            children: [
+              {
+                index: true,
+                lazy: () =>
+                  import("@/pages/module/chapters-page").then(
+                    ({ ChaptersPage }) => ({ Component: ChaptersPage }),
+                  ),
+              },
+              {
+                path: "chapters/:chapterSlug/:topicSlug?",
+                lazy: () =>
+                  import("@/pages/module/chapter-page").then(
+                    ({ ChapterPage }) => ({
+                      Component: ChapterPage,
+                    }),
+                  ),
+                handle: { activeView: "notes" },
+              },
+              {
+                path: "gallery",
+                lazy: () =>
+                  import("@/pages/module/gallery-page").then(
+                    ({ GalleryPage }) => ({
+                      Component: GalleryPage,
+                    }),
+                  ),
+                handle: { activeView: "gallery" },
+              },
+              {
+                path: "statistics",
+                lazy: () =>
+                  import("@/pages/module/module-statistics-page").then(
+                    ({ ModuleStatisticsPage }) => ({
+                      Component: ModuleStatisticsPage,
+                    }),
+                  ),
+                handle: { activeView: "statistics" },
+              },
+              {
+                path: "exams/:examPlanId?",
+                lazy: () =>
+                  import("@/pages/exam-plans/exam-plans-page").then(
+                    ({ ExamPlansPage }) => ({ Component: ExamPlansPage }),
+                  ),
+                handle: { activeView: "exams", moduleView: "exams" },
+              },
+              {
+                path: "questions",
+                lazy: () =>
+                  import("@/pages/module/questions-page").then(
+                    ({ QuestionsPage }) => ({ Component: QuestionsPage }),
+                  ),
+                handle: { activeView: "questions" },
+                children: [
+                  { index: true, element: null },
+                  {
+                    path: "history",
+                    lazy: () =>
+                      import("@/pages/module/question-history-page").then(
+                        ({ QuestionHistoryPage }) => ({
+                          Component: QuestionHistoryPage,
+                        }),
+                      ),
+                    handle: {
+                      moduleView: "question-history",
+                      activeView: "questions",
+                    },
+                  },
+                ],
+              },
+              {
+                path: "study/:studyMode/:sessionId",
+                lazy: () =>
+                  import("@/pages/module/study-session-page").then(
+                    ({ StudySessionPage }) => ({ Component: StudySessionPage }),
+                  ),
+                handle: { activeView: "questions" },
+              },
+            ],
           },
         ],
       },
@@ -180,7 +193,7 @@ export function AuthenticatedApp() {
 }
 
 function WorkspaceLoading() {
-  return <AppLoading fullScreen={false} />;
+  return <WorkspaceLoadingSkeleton />;
 }
 
 function PublicAuthRoute({ mode }: { mode: AuthMode }) {

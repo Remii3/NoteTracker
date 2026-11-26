@@ -1,4 +1,12 @@
-import { useState, type ReactNode } from "react";
+import {
+  createContext,
+  useContext,
+  useMemo,
+  useState,
+  type ReactNode,
+} from "react";
+import { createPortal } from "react-dom";
+import { Outlet, useNavigate, useNavigation, useMatches } from "react-router";
 import {
   Sidebar,
   SidebarFooter,
@@ -14,6 +22,11 @@ import { BookOpen } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { InAppReviewReminder } from "@/features/preferences/components/in-app-review-reminder";
 import { AccountSettingsSheet } from "@/features/auth/account-settings-sheet";
+import {
+  ModuleSidebarSkeleton,
+  WorkspaceActionsSkeleton,
+  WorkspaceLoadingSkeleton,
+} from "@/features/notes/components/workspace-loading-skeleton";
 import { NavLink } from "react-router";
 
 type AppLayoutProps = {
@@ -25,14 +38,125 @@ type AppLayoutProps = {
   sidebar: ReactNode;
 };
 
-export function AppLayout({
+type LayoutSlots = {
+  sidebar: HTMLDivElement | null;
+  header: HTMLDivElement | null;
+  account: HTMLDivElement | null;
+  overlay: HTMLDivElement | null;
+  openAccount: () => void;
+};
+const LayoutSlotsContext = createContext<LayoutSlots | null>(null);
+
+// Keep the shell mounted across global and module routes; routes replace slots.
+export function AppLayoutHost() {
+  const navigate = useNavigate();
+  const navigation = useNavigation();
+  const matches = useMatches();
+  const pending = navigation.state === "loading";
+  const currentModule = matches.find((match) => match.params.moduleSlug)?.params
+    .moduleSlug;
+  const nextSegment = navigation.location?.pathname.split("/")[1];
+  const globalSegments = [
+    "",
+    "welcome",
+    "modules",
+    "calendar",
+    "statistics",
+    "trash",
+  ];
+  const nextModule =
+    nextSegment && !globalSegments.includes(nextSegment)
+      ? nextSegment
+      : undefined;
+  const changingModule = pending && currentModule !== nextModule;
+
+  const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
+  const [header, setHeader] = useState<HTMLDivElement | null>(null);
+  const [account, setAccount] = useState<HTMLDivElement | null>(null);
+  const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
+  const [accountOpen, setAccountOpen] = useState(false);
+  const slots = useMemo(
+    () => ({
+      sidebar,
+      header,
+      account,
+      overlay,
+      openAccount: () => setAccountOpen(true),
+    }),
+    [sidebar, header, account, overlay],
+  );
+  return (
+    <LayoutSlotsContext.Provider value={slots}>
+      <AppLayoutFrame
+        onOpenHome={() => navigate("/")}
+        accountSettings={{ open: accountOpen, onOpenChange: setAccountOpen }}
+        pending={pending}
+        sidebar={
+          <>
+            <div
+              ref={setSidebar}
+              className={
+                changingModule ? "hidden" : "flex min-h-0 flex-1 flex-col"
+              }
+            />
+            {changingModule && <ModuleSidebarSkeleton />}
+          </>
+        }
+        header={
+          <>
+            <div
+              ref={setHeader}
+              className={
+                pending ? "hidden" : "flex items-center gap-2 sm:gap-3"
+              }
+            />
+            {pending && <WorkspaceActionsSkeleton />}
+          </>
+        }
+        accountMenu={() => <div ref={setAccount} />}
+        overlay={
+          <>
+            <div ref={setOverlay} />
+          </>
+        }
+      >
+        <div className={pending ? "hidden" : "contents"}>
+          <Outlet />
+        </div>
+        {pending && <WorkspaceLoadingSkeleton />}
+      </AppLayoutFrame>
+    </LayoutSlotsContext.Provider>
+  );
+}
+
+export function AppLayout(props: AppLayoutProps) {
+  const slots = useContext(LayoutSlotsContext);
+  if (!slots) return <AppLayoutFrame {...props} />;
+  return (
+    <>
+      {slots.sidebar && createPortal(props.sidebar, slots.sidebar)}
+      {slots.header && createPortal(props.header, slots.header)}
+      {slots.account &&
+        createPortal(props.accountMenu(slots.openAccount), slots.account)}
+      {slots.overlay && createPortal(props.overlay, slots.overlay)}
+      {props.children}
+    </>
+  );
+}
+
+function AppLayoutFrame({
   accountMenu,
   children,
   header,
   onOpenHome,
   overlay,
   sidebar,
-}: AppLayoutProps) {
+  pending = false,
+  accountSettings,
+}: AppLayoutProps & {
+  pending?: boolean;
+  accountSettings?: { open: boolean; onOpenChange: (open: boolean) => void };
+}) {
   const [headerActionsTarget, setHeaderActionsTarget] =
     useState<HTMLDivElement | null>(null);
   const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
@@ -45,7 +169,11 @@ export function AppLayout({
           <AppSidebarHeader onOpenHome={onOpenHome} />
           {sidebar}
           <SidebarFooter className="border-t">
-            {accountMenu(() => setAccountSettingsOpen(true))}
+            {accountMenu(() =>
+              accountSettings
+                ? accountSettings.onOpenChange(true)
+                : setAccountSettingsOpen(true),
+            )}
           </SidebarFooter>
         </Sidebar>
         <AppHeaderActionsProvider target={headerActionsTarget}>
@@ -56,7 +184,11 @@ export function AppLayout({
                 {header}
                 <div
                   ref={setHeaderActionsTarget}
-                  className="flex min-w-0 items-center gap-2 sm:gap-3"
+                  className={
+                    pending
+                      ? "hidden"
+                      : "flex min-w-0 items-center gap-2 sm:gap-3"
+                  }
                 />
               </div>
             </header>
@@ -65,8 +197,8 @@ export function AppLayout({
         </AppHeaderActionsProvider>
         {overlay}
         <AccountSettingsSheet
-          open={accountSettingsOpen}
-          onOpenChange={setAccountSettingsOpen}
+          open={accountSettings?.open ?? accountSettingsOpen}
+          onOpenChange={accountSettings?.onOpenChange ?? setAccountSettingsOpen}
         />
       </SidebarProvider>
     </>

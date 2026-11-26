@@ -89,6 +89,10 @@ export function SidebarChapter(props: Props) {
     onMoveChapter,
   } = props;
   const isSearch = Boolean(search.trim());
+  const topicsLoading =
+    !isSearch &&
+    (chapter.topicsStatus === "loading" ||
+      (chapter.topicsStatus === "idle" && chapter.topicsCount > 0));
   const allTopics = isSearch
     ? chapter.topics
     : (completeChapter?.topics ?? chapter.topics);
@@ -207,9 +211,11 @@ export function SidebarChapter(props: Props) {
             <SidebarMenuSub
               className={canDragChapter ? "ml-[3.75rem] md:ml-12" : undefined}
             >
-              {chapter.topicsStatus === "loading" && !isSearch && (
+              {topicsLoading && (
                 <li
                   className="space-y-2 px-2 py-2"
+                  role="status"
+                  aria-busy="true"
                   aria-label="Pobieranie tematów"
                 >
                   <Skeleton className="h-3 w-4/5" />
@@ -296,13 +302,20 @@ export function SidebarChapter(props: Props) {
                   </SortableRow>
                 </SidebarMenuSubItem>
               ))}
-              {!chapter.topics.length && chapter.topicsStatus !== "loading" && (
-                <li className="px-2 py-2 text-xs text-muted-foreground">
-                  {search.trim()
-                    ? "Brak pasujących tematów."
-                    : "Brak tematów w tym rozdziale."}
+              {chapter.topicsStatus === "error" && !isSearch && (
+                <li role="alert" className="px-2 py-2 text-xs text-destructive">
+                  Nie udało się pobrać tematów.
                 </li>
               )}
+              {!chapter.topics.length &&
+                !topicsLoading &&
+                chapter.topicsStatus !== "error" && (
+                  <li className="px-2 py-2 text-xs text-muted-foreground">
+                    {search.trim()
+                      ? "Brak pasujących tematów."
+                      : "Brak tematów w tym rozdziale."}
+                  </li>
+                )}
             </SidebarMenuSub>
           </SortableContext>
         </CollapsibleContent>

@@ -154,3 +154,53 @@ it("stops after a failed chapter request until the user retries", async () => {
   await waitFor(() => expect(screen.getByText("loaded")).toBeTruthy());
   expect(repository.listChapterTopics).toHaveBeenCalledTimes(2);
 });
+
+it("navigates immediately to an unloaded chapter and retains the requested topic ID", async () => {
+  const chapter = {
+    ...initialChapters[0],
+    topics: [],
+    topicsStatus: "idle" as const,
+  };
+  const resolveChapterTopics = vi.fn(() => new Promise(() => undefined));
+  function Workspace() {
+    const route = useWorkspaceRoute({
+      chapters: [chapter],
+      isTopicDirty: () => false,
+      resolveChapterTopics,
+    });
+    return (
+      <button
+        onClick={() => route.navigateToChapter(chapter.id, "requested-topic")}
+      >
+        Open unloaded chapter
+      </button>
+    );
+  }
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/:moduleSlug",
+        Component: Workspace,
+        children: [
+          { index: true, element: null },
+          {
+            path: "chapters/:chapterSlug/:topicSlug?",
+            element: null,
+            handle: routeHandle.chapter,
+          },
+        ],
+      },
+    ],
+    { initialEntries: ["/biology"] },
+  );
+  render(<RouterProvider router={router} />);
+  fireEvent.click(
+    screen.getByRole("button", { name: "Open unloaded chapter" }),
+  );
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(
+      `/biology/chapters/${chapter.slug}/requested-topic`,
+    ),
+  );
+  expect(resolveChapterTopics).toHaveBeenCalledWith(chapter.id);
+});

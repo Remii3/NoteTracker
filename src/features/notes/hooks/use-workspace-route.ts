@@ -56,7 +56,7 @@ export function useWorkspaceRoute({
       );
       const path = nextTopic
         ? `${basePath}/chapters/${nextChapter.slug}/${nextTopic.slug}`
-        : `${basePath}/chapters/${nextChapter.slug}`;
+        : `${basePath}/chapters/${nextChapter.slug}${nextTopicId ? `/${nextTopicId}` : ""}`;
       navigate(path, { replace });
     },
     [basePath, chapters, navigate],
