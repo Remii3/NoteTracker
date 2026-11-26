@@ -30,5 +30,12 @@ additional_redirect_urls = [
   "http://127.0.0.1:8080/update-password",
 ]
 
+# Public Cloudflare dummy secret for local development only.
+# Keep production Auth configured with the real Turnstile secret.
+[auth.captcha]
+enabled = true
+provider = "turnstile"
+secret = "1x0000000000000000000000000000000AA"
+
 [auth.email]
 secure_password_change = true
