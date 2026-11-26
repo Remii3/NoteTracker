@@ -4,13 +4,33 @@ export const DRAFTS_STORE = "drafts";
 export const OFFLINE_MODULES_STORE = "offline-modules";
 export const OFFLINE_IMAGES_STORE = "offline-images";
 
+export function supportsLocalDatabase() {
+  try {
+    return (
+      typeof window !== "undefined" &&
+      typeof window.indexedDB?.open === "function"
+    );
+  } catch {
+    return false;
+  }
+}
+
 export function openLocalDatabase() {
   return new Promise<IDBDatabase>((resolve, reject) => {
+    if (!supportsLocalDatabase()) {
+      reject(new DOMException("IndexedDB is unavailable", "NotSupportedError"));
+      return;
+    }
+    let blocked = false;
     const request = window.indexedDB.open(
       LOCAL_DATABASE_NAME,
       LOCAL_DATABASE_VERSION,
     );
     request.onupgradeneeded = () => {
+      if (blocked) {
+        request.transaction?.abort();
+        return;
+      }
       const database = request.result;
       if (!database.objectStoreNames.contains(DRAFTS_STORE))
         database.createObjectStore(DRAFTS_STORE);
@@ -24,9 +44,20 @@ export function openLocalDatabase() {
         images.createIndex("by-user-module", ["userId", "moduleId"]);
       }
     };
-    request.onsuccess = () => resolve(request.result);
+    request.onsuccess = () => {
+      const database = request.result;
+      if (blocked) {
+        database.close();
+        return;
+      }
+      database.onversionchange = () => database.close();
+      resolve(database);
+    };
     request.onerror = () => reject(request.error);
-    request.onblocked = () => reject(new Error("Local database is blocked"));
+    request.onblocked = () => {
+      blocked = true;
+      reject(new Error("Local database is blocked"));
+    };
   });
 }
 
@@ -40,7 +71,15 @@ export function requestResult<T>(request: IDBRequest<T>) {
 export function transactionComplete(transaction: IDBTransaction) {
   return new Promise<void>((resolve, reject) => {
     transaction.oncomplete = () => resolve();
-    transaction.onerror = () => reject(transaction.error);
-    transaction.onabort = () => reject(transaction.error);
+    transaction.onerror = () =>
+      reject(
+        transaction.error ??
+          new DOMException("Local transaction failed", "UnknownError"),
+      );
+    transaction.onabort = () =>
+      reject(
+        transaction.error ??
+          new DOMException("Local transaction aborted", "AbortError"),
+      );
   });
 }

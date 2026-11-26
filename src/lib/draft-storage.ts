@@ -2,11 +2,12 @@ import {
   DRAFTS_STORE,
   openLocalDatabase,
   requestResult,
+  supportsLocalDatabase,
   transactionComplete,
 } from "./local-database";
 
 export function supportsDraftStorage() {
-  return typeof window !== "undefined" && "indexedDB" in window;
+  return supportsLocalDatabase();
 }
 
 export async function readDrafts<T>(key: string) {
@@ -48,20 +49,21 @@ export async function removeDraftsByPrefix(prefix: string) {
   try {
     const transaction = database.transaction(DRAFTS_STORE, "readwrite");
     const store = transaction.objectStore(DRAFTS_STORE);
-    await new Promise<void>((resolve, reject) => {
-      const request = store.openKeyCursor();
-      request.onsuccess = () => {
-        const cursor = request.result;
-        if (!cursor) {
-          resolve();
-          return;
-        }
-        if (typeof cursor.key === "string" && cursor.key.startsWith(prefix))
-          store.delete(cursor.key);
-        cursor.continue();
-      };
-      request.onerror = () => reject(request.error);
-    });
+    // Start at the prefix and stop as soon as keys leave its range. Unlike
+    // prefix + "\uffff", this also handles arbitrary UTF-16 keys correctly.
+    const request = store.openKeyCursor(IDBKeyRange.lowerBound(prefix));
+    request.onsuccess = () => {
+      const cursor = request.result;
+      if (
+        !cursor ||
+        typeof cursor.key !== "string" ||
+        !cursor.key.startsWith(prefix)
+      )
+        return;
+      store.delete(cursor.key);
+      cursor.continue();
+    };
+    // Transaction aborts (including failed deletes) reject this single promise.
     await transactionComplete(transaction);
   } finally {
     database.close();
