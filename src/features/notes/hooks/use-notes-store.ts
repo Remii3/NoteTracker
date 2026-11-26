@@ -1,4 +1,12 @@
-import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
+import { skipToken, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { memoryNotesRepository } from "../data/memory-notes-repository";
 import type { NotesRepository } from "../data/notes-repository";
@@ -25,14 +33,13 @@ import type {
   TopicNavigation,
 } from "../types/model";
 import type { ManagedItem } from "../types/workspace-types";
-import { readMemoryCache, writeMemoryCache } from "@/lib/memory-cache";
 import type { ContentModuleImportDraft } from "@/features/modules/import/import-model";
 
 type Options = {
   repository?: NotesRepository;
   initialChapters?: Chapter[];
   loadOnMount?: boolean;
-  cacheKey?: string;
+  cacheKey?: readonly unknown[];
   onWrite?: (affectedChapters: Chapter[]) => void;
 };
 
@@ -55,10 +62,16 @@ export function useNotesStore({
   cacheKey,
   onWrite,
 }: Options = {}) {
-  const cachedSnapshot = useMemo(
-    () =>
-      cacheKey ? readMemoryCache<NotesCacheSnapshot>(cacheKey) : undefined,
-    [cacheKey],
+  const queryClient = useQueryClient();
+  const instanceId = useId();
+  // Keep the snapshot observed while the workspace is mounted so GC starts
+  // only after leaving it. Loading and optimistic edits remain in this store.
+  const snapshot = useQuery<NotesCacheSnapshot>({
+    queryKey: cacheKey ?? ["uncached-notes", instanceId],
+    queryFn: skipToken,
+  });
+  const [cachedSnapshot] = useState(() =>
+    cacheKey ? snapshot.data : undefined,
   );
   const initialState = useMemo(
     () => normalizeChapters(cachedSnapshot?.chapters ?? initialChapters),
@@ -93,11 +106,15 @@ export function useNotesStore({
 
   useEffect(() => {
     if (!cacheKey || !cacheReadyRef.current) return;
-    writeMemoryCache<NotesCacheSnapshot>(cacheKey, {
-      chapters,
+    queryClient.setQueryData<NotesCacheSnapshot>(cacheKey, {
+      chapters: chapters.map((chapter) =>
+        chapter.topicsStatus === "loading" || chapter.topicsStatus === "error"
+          ? { ...chapter, topicsStatus: "idle" }
+          : chapter,
+      ),
       learningSummary,
     });
-  }, [cacheKey, chapters, learningSummary]);
+  }, [cacheKey, chapters, learningSummary, queryClient]);
 
   const applyState = useCallback((next: NotesState) => {
     stateRef.current = next;

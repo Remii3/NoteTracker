@@ -1,7 +1,6 @@
-import { trashKeys, hasQueryKeyPrefix } from "@/lib/query-keys";
+import { trashKeys, notesKeys, hasQueryKeyPrefix } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SectionError } from "@/features/questions/components/section-error";
-import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
 import { useEffect, useState } from "react";
 import {
   ChevronLeft,
@@ -76,7 +75,7 @@ export function TrashPage() {
     }
   }, [resource.data, pageIndex]);
   const invalidate = async () => {
-    clearMemoryCacheByPrefix("notes:");
+    client.removeQueries({ queryKey: notesKeys.all });
     void client.invalidateQueries({
       predicate: (query) => !hasQueryKeyPrefix(query.queryKey, trashKeys.all),
       refetchType: "none",

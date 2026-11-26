@@ -1,5 +1,12 @@
 import type { QuestionsRepository } from "@/features/questions/data/questions-repository";
 
+export const notesKeys = {
+  all: ["notes"] as const,
+  user: (userId: string) => [...notesKeys.all, userId] as const,
+  snapshot: (userId: string, moduleId: string) =>
+    [...notesKeys.user(userId), moduleId] as const,
+};
+
 export const moduleKeys = {
   lists: (userId: string) => [...moduleKeys.all(userId), "list"] as const,
   resolutions: (userId: string) =>

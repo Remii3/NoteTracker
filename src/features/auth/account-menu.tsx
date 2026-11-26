@@ -1,7 +1,6 @@
 import { LoaderCircle, LogOut, Map } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
-import { clearUserMemoryCache } from "@/lib/memory-cache";
 import { toast } from "@/components/ui/toast-manager";
 import { useAuth } from "./auth-context";
 import { useState } from "react";
@@ -43,7 +42,6 @@ export function AccountMenu({
     try {
       await signOut();
       if (user) {
-        clearUserMemoryCache(user.id);
         await removeOfflineDataByUser(user.id).catch(() => undefined);
       }
     } catch {

@@ -1,13 +1,38 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { act, cleanup, waitFor } from "@testing-library/react";
+import { QueryClient } from "@tanstack/react-query";
+import { renderHook } from "@/test/render";
+import { notesKeys } from "@/lib/query-keys";
 import { afterEach, expect, it, vi } from "vitest";
 import { useNotesStore } from "./use-notes-store";
 import { memoryNotesRepository } from "../data/memory-notes-repository";
 import { initialChapters } from "../data/mock-data";
-import { clearMemoryCacheByPrefix, readMemoryCache } from "@/lib/memory-cache";
 afterEach(() => {
   cleanup();
-  clearMemoryCacheByPrefix("notes:test:");
+});
+
+it("observes a cache-only snapshot without warning about a missing query function", () => {
+  const consoleError = vi.spyOn(console, "error").mockImplementation(() => {});
+  const client = new QueryClient();
+  try {
+    const hook = renderHook(
+      () => useNotesStore({ cacheKey: notesKeys.snapshot("test", "module") }),
+      client,
+    );
+    hook.rerender();
+    expect(
+      consoleError.mock.calls
+        .flat()
+        .some(
+          (message) =>
+            typeof message === "string" && message.includes("No queryFn"),
+        ),
+    ).toBe(false);
+    hook.unmount();
+  } finally {
+    consoleError.mockRestore();
+    client.clear();
+  }
 });
 
 it("retains a committed deletion when refreshing summaries fails", async () => {
@@ -83,29 +108,95 @@ it("deduplicates content requests and allows an explicit retry after failure", a
 });
 
 it("restores a workspace from cache and revalidates without a loading state", async () => {
-  const cacheKey = "notes:test:module";
-  const first = renderHook(() =>
-    useNotesStore({
-      repository: memoryNotesRepository,
-      initialChapters,
-      cacheKey,
-    }),
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const cacheKey = notesKeys.snapshot("test", "module");
+  const first = renderHook(
+    () =>
+      useNotesStore({
+        repository: memoryNotesRepository,
+        initialChapters,
+        cacheKey,
+      }),
+    client,
   );
   await act(async () => {
     await first.result.current.load();
   });
-  await waitFor(() => expect(readMemoryCache(cacheKey)).not.toBeUndefined());
+  await waitFor(() =>
+    expect(client.getQueryData(cacheKey)).not.toBeUndefined(),
+  );
   first.unmount();
 
-  const second = renderHook(() =>
-    useNotesStore({
-      repository: memoryNotesRepository,
-      initialChapters: [],
-      loadOnMount: true,
-      cacheKey,
-    }),
+  const second = renderHook(
+    () =>
+      useNotesStore({
+        repository: memoryNotesRepository,
+        initialChapters: [],
+        loadOnMount: true,
+        cacheKey,
+      }),
+    client,
   );
   expect(second.result.current.isLoading).toBe(false);
   expect(second.result.current.chapters).toHaveLength(initialChapters.length);
   expect(second.result.current.chapters[0].topicsStatus).toBe("loaded");
+  second.unmount();
+  client.clear();
+});
+
+it("isolates cached notes by account and module", async () => {
+  const client = new QueryClient();
+  const key = notesKeys.snapshot("first-user", "module");
+  client.setQueryData(key, {
+    chapters: initialChapters,
+    learningSummary: null,
+  });
+  for (const cacheKey of [
+    notesKeys.snapshot("other-user", "module"),
+    notesKeys.snapshot("first-user", "other-module"),
+  ]) {
+    const hook = renderHook(
+      () => useNotesStore({ initialChapters: [], cacheKey }),
+      client,
+    );
+    expect(hook.result.current.chapters).toEqual([]);
+    hook.unmount();
+  }
+  client.clear();
+});
+
+it("retains an observed snapshot and collects it after leaving the workspace", async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { gcTime: 20, retry: false } },
+  });
+  const cacheKey = notesKeys.snapshot("test", "module");
+  client.setQueryData(cacheKey, {
+    chapters: initialChapters,
+    learningSummary: null,
+  });
+  const hook = renderHook(() => useNotesStore({ cacheKey }), client);
+  await new Promise((resolve) => setTimeout(resolve, 40));
+  expect(client.getQueryData(cacheKey)).toBeDefined();
+  hook.unmount();
+  await waitFor(() => expect(client.getQueryData(cacheKey)).toBeUndefined());
+  client.clear();
+});
+
+it("discards a cached workspace when its query is removed", () => {
+  const client = new QueryClient();
+  const cacheKey = notesKeys.snapshot("test", "module");
+  client.setQueryData(cacheKey, {
+    chapters: initialChapters,
+    learningSummary: null,
+  });
+  client.removeQueries({ queryKey: notesKeys.all });
+  const hook = renderHook(
+    () => useNotesStore({ initialChapters: [], cacheKey }),
+    client,
+  );
+  expect(hook.result.current.chapters).toEqual([]);
+  hook.unmount();
+  client.clear();
 });

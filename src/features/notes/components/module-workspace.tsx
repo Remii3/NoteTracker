@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
+import { notesKeys } from "@/lib/query-keys";
 import { Outlet, useNavigate } from "react-router";
 import { LoadError } from "@/components/load-error";
 import { AppLoading } from "@/components/app-loading";
@@ -95,12 +96,16 @@ export function ModuleWorkspace({
     string | null
   >(null);
   const [movedChapter, setMovedChapter] = useState<Chapter | null>(null);
+  const notesCacheKey = useMemo(
+    () => notesKeys.snapshot(user.id, moduleId),
+    [user.id, moduleId],
+  );
   const notesStore = useNotesStore({
     onWrite: onNotesWrite,
     repository,
     initialChapters,
     loadOnMount,
-    cacheKey: draftScope ? `notes:${draftScope}` : undefined,
+    cacheKey: notesCacheKey,
   });
   const loadNotes = notesStore.load;
   const notesLoadFailed = notesStore.loadFailed;

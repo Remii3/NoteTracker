@@ -1,6 +1,5 @@
-import { moduleKeys } from "@/lib/query-keys";
+import { moduleKeys, notesKeys } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
-import { clearMemoryCacheByPrefix } from "@/lib/memory-cache";
 import { useState } from "react";
 import { LoaderCircle } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -43,7 +42,7 @@ export function MoveChapterDialog({
   const mutation = useMutation({
     mutationFn: (id: string) => repository.moveChapter(chapter.id, id),
     onSuccess: () => {
-      clearMemoryCacheByPrefix("notes:");
+      client.removeQueries({ queryKey: notesKeys.all });
       void client.invalidateQueries({ refetchType: "none" });
     },
   });

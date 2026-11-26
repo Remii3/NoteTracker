@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook } from "@testing-library/react";
+import { act, cleanup } from "@testing-library/react";
+import { renderHook } from "@/test/render";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { useNoteDrafts } from "./use-note-drafts";
 import { useNotesStore } from "./use-notes-store";

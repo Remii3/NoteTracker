@@ -27,10 +27,7 @@ import { Input } from "@/components/ui/input";
 import { toast } from "@/components/ui/toast-manager";
 import { PreferencesPanel } from "@/features/preferences/components/preferences-panel";
 import { InstallAppButton } from "@/features/pwa";
-import {
-  clearDeletedUserLocalData,
-  clearUserMemoryCache,
-} from "@/lib/memory-cache";
+import { clearDeletedUserLocalData } from "@/lib/user-local-data";
 import { removeOfflineDataByUser } from "@/features/notes/offline/offline-storage";
 import { getAuthErrorMessage } from "./auth-error";
 import { nameSchema, passwordSchema } from "./auth-schema";
@@ -124,7 +121,6 @@ export function AccountSettings() {
   async function handleSignOut() {
     try {
       await signOut();
-      clearUserMemoryCache(userId);
       await removeOfflineDataByUser(userId).catch(() => undefined);
       navigate("/");
     } catch {
