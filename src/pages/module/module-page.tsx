@@ -1,5 +1,5 @@
 import { aiKeys } from "@/lib/query-keys";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
 import { getUserDisplayName, useAuth } from "@/features/auth";
 import { supabase } from "@/lib/supabase/client";
@@ -24,9 +24,9 @@ import { OfflineModuleService } from "@/features/notes/offline/offline-module-se
 import { OfflineNotesRepository } from "@/features/notes/data/offline-notes-repository";
 import { OfflineTopicImagesService } from "@/features/notes/data/offline-topic-images-service";
 import {
-  rememberRecentModule,
-  updateRecentModuleProgress,
-} from "@/lib/memory-cache";
+  useRecordModuleVisit,
+  recentModulesKey,
+} from "@/features/modules/hooks/use-recent-modules";
 import { AppLoading } from "@/components/app-loading";
 
 export function ModulePage() {
@@ -67,6 +67,8 @@ export function ModulePage() {
     [userId],
   );
   const queryClient = useQueryClient();
+  const { mutate: recordVisit } = useRecordModuleVisit(userId ?? "");
+  const lastVisited = useRef<string | null>(null);
   const queryInput = {
     userId: userId ?? "",
     repository: modulesRepository,
@@ -105,19 +107,18 @@ export function ModulePage() {
       void queryClient.invalidateQueries({
         queryKey: moduleKeys.lists(userId),
       });
-      updateRecentModuleProgress(
-        userId,
-        moduleId,
-        completedTopicsCount,
-        topicsCount,
-      );
+      void queryClient.invalidateQueries({ queryKey: recentModulesKey(userId) });
     },
     [moduleId, queryClient, userId],
   );
 
   useEffect(() => {
-    if (selectedModule && userId) rememberRecentModule(userId, selectedModule);
-  }, [selectedModule, userId]);
+    if (!moduleId || !userId) return;
+    const visitKey = `${userId}:${moduleId}`;
+    if (lastVisited.current === visitKey) return;
+    lastVisited.current = visitKey;
+    recordVisit(moduleId);
+  }, [moduleId, recordVisit, userId]);
 
   useEffect(() => {
     if (!selectedModule || selectedModule.slug === moduleSlug) return;

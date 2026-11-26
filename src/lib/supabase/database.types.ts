@@ -584,6 +584,14 @@ export type Database = {
       };
     };
     Functions: {
+      record_module_visit: {
+        Args: { target_module_id: string };
+        Returns: undefined;
+      };
+      get_recent_modules: {
+        Args: Record<string, never>;
+        Returns: { id: string; slug: string; name: string; progress: number }[];
+      };
       save_study_session_progress: {
         Args: { target_session_id: string; progress: Json };
         Returns: undefined;

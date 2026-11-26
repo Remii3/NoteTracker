@@ -1,7 +1,5 @@
-import { forgetRecentModule, reconcileRecentModules } from "@/lib/memory-cache";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 
-import type { Module } from "@/features/modules/data/modules-repository";
 import { ModulePicker } from "@/features/modules/module-picker";
 import { R2TopicImagesService } from "@/features/notes/data/r2-topic-images-service";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
@@ -59,12 +57,6 @@ export function ModulesPage() {
     window.addEventListener("online", sync);
     return () => window.removeEventListener("online", sync);
   }, [offlineService]);
-  const handleModulesLoaded = useCallback(
-    (modules: Module[]) => {
-      if (userId) reconcileRecentModules(userId, modules);
-    },
-    [userId],
-  );
 
   return (
     <>
@@ -73,8 +65,6 @@ export function ModulesPage() {
         imagesService={imagesService}
         offlineService={offlineService}
         userId={user.id}
-        onLoaded={handleModulesLoaded}
-        onDeleted={(module) => forgetRecentModule(user.id, module.id)}
         onSelect={(module) =>
           navigate(`/${module.slug}`, { state: { moduleId: module.id } })
         }

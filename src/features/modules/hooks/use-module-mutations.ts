@@ -7,6 +7,7 @@ import {
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import type { Module, ModulesRepository } from "../data/modules-repository";
 import { moduleKeys } from "../data/module-query";
+import { recentModulesKey } from "./use-recent-modules";
 
 export function useModuleMutations(
   userId: string,
@@ -58,6 +59,7 @@ export function useModuleMutations(
     mutationFn: (args: Parameters<ModulesRepository["rename"]>) =>
       repository.rename(...args),
     onSuccess: async (_, [moduleId]) => {
+      void client.invalidateQueries({ queryKey: recentModulesKey(userId) });
       void client.invalidateQueries({
         queryKey: moduleKeys.detail(userId, moduleId),
         refetchType: "none",
@@ -91,6 +93,7 @@ export function useModuleMutations(
   const remove = useMutation({
     mutationFn: (id: string) => repository.remove(id),
     onSuccess: (_, moduleId) => {
+      void client.invalidateQueries({ queryKey: recentModulesKey(userId) });
       client.removeQueries({ queryKey: moduleKeys.detail(userId, moduleId) });
       client.removeQueries({
         queryKey: moduleKeys.resolutions(userId),

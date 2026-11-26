@@ -1,4 +1,7 @@
-import { useEffect, useState } from "react";
+import {
+  useRecentModules,
+  type RecentModule,
+} from "@/features/modules/hooks/use-recent-modules";
 import {
   BarChart3,
   BookOpen,
@@ -22,11 +25,6 @@ import {
 } from "@/components/ui/sidebar";
 import { AccountMenu, getUserDisplayName, useUser } from "@/features/auth";
 import { AppLayout } from "@/layout/app-layout";
-import {
-  readRecentModules,
-  subscribeToRecentModules,
-  type RecentModule,
-} from "@/lib/memory-cache";
 
 const navigation = [
   { to: "/", label: "Dzisiaj", icon: CalendarDays, end: true },
@@ -45,13 +43,7 @@ export function GlobalWorkspace() {
   const user = useUser();
   const userId = user.id;
   const navigate = useNavigate();
-  const [recentModules, setRecentModules] = useState<RecentModule[]>(() =>
-    userId ? readRecentModules(userId) : [],
-  );
-
-  useEffect(() => {
-    return subscribeToRecentModules(userId, setRecentModules);
-  }, [userId]);
+  const { data: recentModules = [] } = useRecentModules(userId);
 
   return (
     <AppLayout
