@@ -9,6 +9,16 @@ export type Json =
 export type Database = {
   public: {
     Tables: {
+      trash_image_deletions: {
+        Row: { storage_key: string; trash_id: string; created_at: string };
+        Insert: { storage_key: string; trash_id: string; created_at?: string };
+        Update: {
+          storage_key?: string;
+          trash_id?: string;
+          created_at?: string;
+        };
+        Relationships: [];
+      };
       exam_plans: {
         Row: {
           id: string;
@@ -584,6 +594,10 @@ export type Database = {
       };
     };
     Functions: {
+      complete_trash_image_deletions: {
+        Args: { deleted_keys: string[] };
+        Returns: undefined;
+      };
       record_module_visit: {
         Args: { target_module_id: string };
         Returns: undefined;

@@ -568,23 +568,32 @@ async function deleteImage(request: Request, env: Env, imageId: string) {
   return json(request, env, { success: true });
 }
 
-async function purgeTrash(request: Request, env: Env, trashId: string) {
-  const keysResponse = await databaseRequest(
-    request,
+async function cleanupTrashImages(env: Env, trashId?: string) {
+  const response = await adminDatabaseRequest(
     env,
-    "rpc/get_trash_image_keys",
-    {
-      method: "POST",
-      body: JSON.stringify({ target_trash_id: trashId }),
-    },
+    "trash_image_deletions?select=storage_key&order=created_at,storage_key&limit=1000" +
+      (trashId ? `&trash_id=eq.${encodeURIComponent(trashId)}` : ""),
   );
-  if (!keysResponse.ok)
-    return json(request, env, { error: "Trash item not found" }, 404);
-  const keys = ((await keysResponse.json()) as { storage_key: string }[]).map(
+  if (!response.ok) throw new Error("Trash cleanup queue unavailable");
+  const keys = ((await response.json()) as { storage_key: string }[]).map(
     (row) => row.storage_key,
   );
-  for (let index = 0; index < keys.length; index += 1000)
-    await env.IMAGES.delete(keys.slice(index, index + 1000));
+  if (!keys.length) return;
+  await env.IMAGES.delete(keys);
+  const completed = await adminDatabaseRequest(
+    env,
+    "rpc/complete_trash_image_deletions",
+    {
+      method: "POST",
+      body: JSON.stringify({ deleted_keys: keys }),
+    },
+  );
+  if (!completed.ok) throw new Error("Trash cleanup acknowledgement failed");
+}
+
+async function purgeTrash(request: Request, env: Env, trashId: string) {
+  // Commit metadata deletion and enqueue image keys in one DB transaction.
+  // No R2 objects are removed until restoring those records is impossible.
   const purgeResponse = await databaseRequest(
     request,
     env,
@@ -594,31 +603,40 @@ async function purgeTrash(request: Request, env: Env, trashId: string) {
       body: JSON.stringify({ target_trash_id: trashId }),
     },
   );
-  if (!purgeResponse.ok) throw new Error("Trash database purge failed");
+  if (!purgeResponse.ok) {
+    const error = (await purgeResponse.json().catch(() => null)) as {
+      code?: string;
+    } | null;
+    const status =
+      purgeResponse.status === 401
+        ? 401
+        : error?.code === "P0001"
+          ? 404
+          : purgeResponse.status === 403
+            ? 403
+            : 503;
+    return json(request, env, { error: "Trash purge failed" }, status);
+  }
+  try {
+    await cleanupTrashImages(env, trashId);
+  } catch {
+    // The database commit succeeded; the durable queue is retried by cron.
+    console.error(
+      JSON.stringify({ message: "Trash image cleanup deferred", trashId }),
+    );
+  }
   return json(request, env, { success: true });
 }
 
 async function purgeExpiredTrash(env: Env) {
+  // Retry previous failures even when there are no new expired items.
+  await cleanupTrashImages(env);
   const expiredResponse = await adminDatabaseRequest(
     env,
     `trash_items?select=id&purge_after=lte.${encodeURIComponent(new Date().toISOString())}&order=purge_after&limit=100`,
   );
   if (!expiredResponse.ok) throw new Error("Expired trash query failed");
   for (const item of (await expiredResponse.json()) as { id: string }[]) {
-    const keysResponse = await adminDatabaseRequest(
-      env,
-      "rpc/get_trash_image_keys",
-      {
-        method: "POST",
-        body: JSON.stringify({ target_trash_id: item.id }),
-      },
-    );
-    if (!keysResponse.ok) continue;
-    const keys = ((await keysResponse.json()) as { storage_key: string }[]).map(
-      (row) => row.storage_key,
-    );
-    for (let index = 0; index < keys.length; index += 1000)
-      await env.IMAGES.delete(keys.slice(index, index + 1000));
     const purgeResponse = await adminDatabaseRequest(
       env,
       "rpc/purge_trash_item",
@@ -635,6 +653,7 @@ async function purgeExpiredTrash(env: Env) {
         }),
       );
   }
+  await cleanupTrashImages(env);
 }
 
 export default {

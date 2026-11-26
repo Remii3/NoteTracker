@@ -1,7 +1,22 @@
-import { trashKeys, notesKeys, hasQueryKeyPrefix } from "@/lib/query-keys";
+import {
+  trashKeys,
+  notesKeys,
+  moduleKeys,
+  questionKeys,
+  examKeys,
+  todayKeys,
+  statisticsKeys,
+  hasQueryKeyPrefix,
+} from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SectionError } from "@/features/questions/components/section-error";
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
+import { useUser } from "@/features/auth";
+import { OfflineModuleService } from "@/features/notes/offline/offline-module-service";
+import { SupabaseNotesRepository } from "@/features/notes/data/supabase-notes-repository";
+import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
+import { R2TopicImagesService } from "@/features/notes/data/r2-topic-images-service";
+import { syncTrashOfflineData } from "@/features/trash/trash-offline";
 import {
   ChevronLeft,
   ChevronRight,
@@ -51,6 +66,22 @@ const deletionDateFormatter = new Intl.DateTimeFormat("pl-PL", {
 });
 
 export function TrashPage() {
+  const user = useUser();
+  const operationPending = useRef(false);
+  const modules = useMemo(
+    () => new SupabaseModulesRepository(supabase, user.id),
+    [user.id],
+  );
+  const offline = useMemo(() => {
+    const url = import.meta.env.VITE_R2_IMAGES_API_URL as string | undefined;
+    return new OfflineModuleService(
+      user.id,
+      (moduleId) => new SupabaseNotesRepository(supabase, user.id, moduleId),
+      url
+        ? new R2TopicImagesService(supabase, url.replace(/\/$/, ""))
+        : undefined,
+    );
+  }, [user.id]);
   const [pageIndex, setPageIndex] = useState(0);
   const [pageCursors, setPageCursors] = useState<Array<TrashCursor | null>>([
     null,
@@ -68,31 +99,53 @@ export function TrashPage() {
   const items = resource.data?.items ?? [];
   const totalCount = resource.data?.totalCount ?? 0;
   const nextCursor = resource.data?.nextCursor ?? null;
-  const loading = resource.isFetching;
+  const loading = resource.isPending;
   useEffect(() => {
     if (resource.data?.items.length === 0 && pageIndex > 0) {
       queueMicrotask(() => setPageIndex((current) => current - 1));
     }
   }, [resource.data, pageIndex]);
-  const invalidate = async () => {
-    client.removeQueries({ queryKey: notesKeys.all });
+  const invalidate = async (item: TrashItem) => {
+    client.removeQueries({ queryKey: notesKeys.user(user.id) });
     void client.invalidateQueries({
-      predicate: (query) => !hasQueryKeyPrefix(query.queryKey, trashKeys.all),
-      refetchType: "none",
+      predicate: ({ queryKey }) =>
+        [
+          moduleKeys.all(user.id),
+          moduleKeys.choices,
+          questionKeys.all,
+          examKeys.all,
+          todayKeys.all(user.id),
+          statisticsKeys.all(user.id),
+          ["chapters"],
+          ["statistics-topics"],
+          ["users", user.id, "recent-modules"],
+        ].some((prefix) => hasQueryKeyPrefix(queryKey, prefix)),
+      refetchType: "active",
     });
     await client.invalidateQueries({ queryKey: trashKeys.all });
+    try {
+      await syncTrashOfflineData(item, offline, modules);
+    } catch {
+      toast.add({
+        data: { type: "error" },
+        description:
+          "Operacja w koszu została wykonana, ale kopii offline nie udało się odświeżyć. Pobierz moduł ponownie przed pracą offline.",
+      });
+    }
   };
   const restoreMutation = useMutation({
     mutationFn: ({ item, node }: { item: TrashItem; node: TrashTreeNode }) =>
       repository.restoreNode(item.id, node),
-    onSuccess: invalidate,
+    onSuccess: (_, { item }) => invalidate(item),
   });
   const purgeMutation = useMutation({
-    mutationFn: (id: string) => repository.purge(id),
-    onSuccess: invalidate,
+    mutationFn: (item: TrashItem) => repository.purge(item.id),
+    onSuccess: (_, item) => invalidate(item),
   });
 
   async function restore(item: TrashItem, node: TrashTreeNode) {
+    if (operationPending.current) return;
+    operationPending.current = true;
     setPending(node.id);
     try {
       await restoreMutation.mutateAsync({ item, node });
@@ -105,32 +158,41 @@ export function TrashPage() {
               ? "Przywrócono temat wraz z jego rozdziałem i modułem."
               : "Element został przywrócony.",
       });
-    } catch {
+    } catch (error) {
       toast.add({
         data: { type: "error" },
         description:
-          "Nie udało się przywrócić elementu. Sprawdź, czy jego nazwa nie jest już używana.",
+          error instanceof Error
+            ? error.message
+            : "Nie udało się przywrócić elementu. Spróbuj ponownie.",
       });
     } finally {
+      operationPending.current = false;
       setPending(null);
     }
   }
 
   async function purge(item: TrashItem) {
+    if (operationPending.current) return;
+    operationPending.current = true;
     setPending(item.id);
     try {
-      await purgeMutation.mutateAsync(item.id);
+      await purgeMutation.mutateAsync(item);
       setPurgedItem(null);
       toast.add({
         data: { type: "success" },
         description: "Element został trwale usunięty.",
       });
-    } catch {
+    } catch (error) {
       toast.add({
         data: { type: "error" },
-        description: "Nie udało się trwale usunąć elementu.",
+        description:
+          error instanceof Error
+            ? error.message
+            : "Nie udało się trwale usunąć elementu.",
       });
     } finally {
+      operationPending.current = false;
       setPending(null);
     }
   }
@@ -158,19 +220,23 @@ export function TrashPage() {
           <h1 className="mt-1 text-3xl font-semibold">Usunięte elementy</h1>
           <p className="mt-2 text-muted-foreground">
             Każda operacja usunięcia jest osobnym drzewem. Elementy są
-            automatycznie trwale usuwane po 24 godzinach.
+            automatycznie trwale usuwane podczas cyklicznego czyszczenia po
+            upływie 24 godzin.
           </p>
           <p className="mt-1 text-sm text-muted-foreground">
             {loading
               ? "Ładowanie kosza…"
-              : `${totalCount} ${totalCount === 1 ? "element" : "elementów"}`}
+              : resource.data
+                ? `${totalCount} ${totalCount === 1 ? "element" : "elementów"}`
+                : "Nie udało się odczytać liczby elementów."}
+            {resource.isFetching && !loading && " · Odświeżanie…"}
           </p>
         </header>
         {loading ? (
           <div className="mt-16 flex justify-center">
             <LoaderCircle className="animate-spin" />
           </div>
-        ) : items.length === 0 ? (
+        ) : resource.isError && !resource.data ? null : items.length === 0 ? (
           <div className="mt-10 rounded-xl border border-dashed py-16 text-center text-muted-foreground">
             Nie masz żadnych usuniętych elementów.
           </div>

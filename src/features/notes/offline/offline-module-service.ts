@@ -60,11 +60,11 @@ export class OfflineModuleService {
     return this.sync(snapshot.module, snapshot.includesImages);
   }
 
-  async sync(module: Module, includeImages: boolean) {
+  async sync(module: Module, includeImages: boolean, fullRefresh = false) {
     const current = await this.get(module.id);
     const repository = this.repositoryForModule(module.id);
     const changes = await repository.getOfflineChanges(
-      current?.syncedAt,
+      fullRefresh ? undefined : current?.syncedAt,
       includeImages,
     );
 

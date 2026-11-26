@@ -45,6 +45,8 @@ export class TrashRepository {
     cursor: TrashCursor | null = null,
     pageSize = 10,
   ): Promise<TrashPage> {
+    if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50)
+      throw new Error("Rozmiar strony musi mieścić się w zakresie 1–50.");
     const { data, error } = await this.client.rpc("list_trash_items_page", {
       page_cursor_deleted_at: cursor?.deletedAt ?? null,
       page_cursor_id: cursor?.id ?? null,
@@ -94,13 +96,37 @@ export class TrashRepository {
     if (!this.imagesApiUrl) throw new Error("Brakuje adresu usługi zdjęć.");
     const { data, error } = await this.client.auth.getSession();
     if (error || !data.session) throw new Error("Sesja wygasła.");
-    const response = await fetch(
-      `${this.imagesApiUrl.replace(/\/$/, "")}/trash/${id}`,
-      {
-        method: "DELETE",
-        headers: { Authorization: `Bearer ${data.session.access_token}` },
-      },
-    );
-    if (!response.ok) throw new Error("Nie udało się trwale usunąć elementu.");
+    let response: Response;
+    try {
+      response = await fetch(
+        `${this.imagesApiUrl.replace(/\/$/, "")}/trash/${id}`,
+        {
+          method: "DELETE",
+          headers: { Authorization: `Bearer ${data.session.access_token}` },
+          signal: AbortSignal.timeout(30_000),
+        },
+      );
+    } catch (error) {
+      throw new Error(
+        error instanceof DOMException && error.name === "TimeoutError"
+          ? "Serwer nie odpowiedział na czas. Odśwież kosz i sprawdź wynik operacji."
+          : "Nie udało się połączyć z serwerem. Sprawdź połączenie i odśwież kosz.",
+        { cause: error },
+      );
+    }
+    if (!response.ok) {
+      const messages: Partial<Record<number, string>> = {
+        401: "Sesja wygasła. Zaloguj się ponownie.",
+        403: "Nie masz uprawnień do usunięcia tego elementu.",
+        404: "Elementu nie ma już w koszu. Odśwież listę.",
+        409: "Element został zmieniony w innym miejscu. Odśwież kosz.",
+        429: "Wykonano zbyt wiele operacji. Odczekaj chwilę i spróbuj ponownie.",
+        503: "Usługa usuwania jest chwilowo niedostępna. Spróbuj ponownie później.",
+      };
+      throw new Error(
+        messages[response.status] ??
+          "Nie udało się trwale usunąć elementu. Spróbuj ponownie.",
+      );
+    }
   }
 }
