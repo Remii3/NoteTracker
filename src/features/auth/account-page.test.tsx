@@ -8,7 +8,10 @@ import {
   waitFor,
 } from "@testing-library/react";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { afterEach, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, expect, it, vi } from "vitest";
+import { clearDeletedUserLocalData } from "@/lib/user-local-data";
+import { removeOfflineDataByUser } from "@/features/notes/offline/offline-storage";
+import { toast } from "@/components/ui/toast-manager";
 
 import { AccountSettings } from "./account-page";
 
@@ -43,6 +46,20 @@ vi.mock("./turnstile-widget", () => ({
 }));
 
 vi.mock("@/features/pwa", () => ({ InstallAppButton: () => null }));
+vi.mock("@/lib/user-local-data", () => ({
+  clearDeletedUserLocalData: vi.fn(),
+}));
+vi.mock("@/features/notes/offline/offline-storage", () => ({
+  removeOfflineDataByUser: vi.fn(),
+}));
+vi.mock("@/components/ui/toast-manager", () => ({ toast: { add: vi.fn() } }));
+
+beforeEach(() => {
+  auth.deleteAccount.mockResolvedValue(undefined);
+  auth.signOut.mockResolvedValue(undefined);
+  vi.mocked(clearDeletedUserLocalData).mockResolvedValue(undefined);
+  vi.mocked(removeOfflineDataByUser).mockResolvedValue(undefined);
+});
 
 afterEach(() => {
   cleanup();
@@ -80,8 +97,65 @@ it("requires explicit confirmation and permanently deletes the account", async (
       "captcha-token",
     ),
   );
-  expect(auth.signOut).toHaveBeenCalledOnce();
+  await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
   expect(auth.deleteAccount.mock.invocationCallOrder[0]).toBeLessThan(
     auth.signOut.mock.invocationCallOrder[0],
   );
 });
+
+function submitDeletion() {
+  const router = createMemoryRouter(
+    [{ path: "/", element: <AccountSettings /> }],
+    { initialEntries: ["/"] },
+  );
+  render(<RouterProvider router={router} />);
+  fireEvent.click(screen.getByRole("button", { name: "Usuń konto" }));
+  fireEvent.change(
+    screen.getByLabelText("Obecne hasło", {
+      selector: "#delete-account-password",
+    }),
+    {
+      target: { value: "secret-password" },
+    },
+  );
+  fireEvent.change(screen.getByLabelText("Potwierdzenie"), {
+    target: { value: "USUŃ" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Potwierdź CAPTCHA" }));
+  fireEvent.click(screen.getByRole("button", { name: "Usuń konto na zawsze" }));
+}
+
+it("waits for local cleanup before signing out", async () => {
+  let complete!: () => void;
+  vi.mocked(clearDeletedUserLocalData).mockReturnValueOnce(
+    new Promise<void>((resolve) => {
+      complete = resolve;
+    }),
+  );
+  submitDeletion();
+  await waitFor(() => expect(clearDeletedUserLocalData).toHaveBeenCalledOnce());
+  expect(removeOfflineDataByUser).toHaveBeenCalledOnce();
+  expect(auth.signOut).not.toHaveBeenCalled();
+  complete();
+  await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
+});
+
+it.each(["drafts", "offline"])(
+  "still signs out and reports incomplete %s cleanup after account deletion",
+  async (storage) => {
+    const cleanup =
+      storage === "drafts"
+        ? clearDeletedUserLocalData
+        : removeOfflineDataByUser;
+    vi.mocked(cleanup).mockRejectedValueOnce(new Error("Storage unavailable"));
+    submitDeletion();
+    await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
+    expect(toast.add).toHaveBeenCalledWith(
+      expect.objectContaining({
+        description:
+          "Konto usunięto, ale nie udało się usunąć wszystkich lokalnych danych z tego urządzenia.",
+      }),
+    );
+    expect(auth.deleteAccount).toHaveBeenCalledOnce();
+  },
+);

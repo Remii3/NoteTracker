@@ -138,8 +138,17 @@ export function AccountSettings() {
     setIsDeleting(true);
     try {
       await deleteAccount(deletePassword, deleteCaptchaToken);
-      clearDeletedUserLocalData(userId);
-      await removeOfflineDataByUser(userId).catch(() => undefined);
+      const cleanupResults = await Promise.allSettled([
+        clearDeletedUserLocalData(userId),
+        removeOfflineDataByUser(userId),
+      ]);
+      if (cleanupResults.some((result) => result.status === "rejected")) {
+        toast.add({
+          data: { type: "error" },
+          description:
+            "Konto usunięto, ale nie udało się usunąć wszystkich lokalnych danych z tego urządzenia.",
+        });
+      }
       setDeleteOpen(false);
       try {
         await signOut();
