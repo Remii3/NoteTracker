@@ -11,7 +11,7 @@ import { EMPTY_RICH_TEXT } from "../model/rich-text-content";
 import { LoadError } from "@/components/load-error";
 import type { QuestionsRepository } from "@/features/questions/data/questions-repository";
 import type { RichTextModule } from "../hooks/use-rich-text-module";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TopicLoadingSkeleton } from "./workspace-loading-skeleton";
 import { StudyNavigation } from "./study-navigation";
 import type { TopicImagesService } from "../data/topic-images-service";
 import { TopicPage } from "./topic-page";
@@ -141,7 +141,10 @@ export function ChapterWorkspace({
           onBack={navigateHome}
         />
       ) : chapter && chapter.topicsStatus !== "loaded" ? (
-        <ChapterLoadingSkeleton />
+        <TopicLoadingSkeleton
+          moduleName={moduleName}
+          chapterTitle={chapter.title}
+        />
       ) : topic && contentErrors[topic.id] ? (
         <LoadError
           message={contentErrors[topic.id]}
@@ -184,30 +187,5 @@ export function ChapterWorkspace({
         />
       )}
     </>
-  );
-}
-
-function ChapterLoadingSkeleton() {
-  return (
-    <main
-      className="min-h-0 flex-1 overflow-hidden px-5 py-8 sm:px-8 lg:px-12 lg:py-12"
-      role="status"
-      aria-busy="true"
-      aria-label="Ładowanie rozdziału"
-    >
-      <div className="mx-auto max-w-6xl space-y-10" aria-hidden="true">
-        <div className="space-y-3">
-          <Skeleton className="h-4 w-32" />
-          <Skeleton className="h-10 w-80 max-w-full" />
-        </div>
-        <div className="space-y-4">
-          <Skeleton className="h-4 w-20" />
-          <Skeleton className="h-5 w-full" />
-          <Skeleton className="h-5 w-11/12" />
-          <Skeleton className="h-5 w-4/5" />
-          <Skeleton className="h-5 w-2/3" />
-        </div>
-      </div>
-    </main>
   );
 }

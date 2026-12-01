@@ -6,7 +6,7 @@ import { useUser } from "@/features/auth";
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { TodayPage } from "@/pages/today/today-page";
 import { useQuery } from "@tanstack/react-query";
-import { moduleKeys } from "@/features/modules/data/module-query";
+import { onboardingOptions } from "@/features/navigation/page-query";
 import { supabase } from "@/lib/supabase/client";
 import { isOnboardingDismissed } from "@/features/onboarding/lib/onboarding-storage";
 
@@ -16,13 +16,9 @@ export function StartPage() {
     () => new SupabaseModulesRepository(supabase, user.id),
     [user.id],
   );
-  const modules = useQuery({
-    queryKey: moduleKeys.onboarding(user.id),
-    queryFn: () => repository.listPage("", 0, 1),
-    staleTime: 0,
-  });
+  const modules = useQuery(onboardingOptions(user.id, repository));
 
-  if (modules.isPending) return <WorkspaceLoadingSkeleton />;
+  if (modules.isPending) return <WorkspaceLoadingSkeleton pathname="/" />;
   if (
     modules.data &&
     modules.data.modules.length === 0 &&

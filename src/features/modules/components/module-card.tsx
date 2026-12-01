@@ -48,6 +48,7 @@ export function ModuleCard({
       <button
         type="button"
         className="w-full text-left outline-none"
+        data-prefetch-to={`/${module.slug}`}
         onClick={onSelect}
       >
         <BookOpen className="size-5 text-primary" />

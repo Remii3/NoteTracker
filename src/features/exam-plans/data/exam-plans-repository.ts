@@ -44,7 +44,10 @@ export type ExamPlanningChapterPage = {
 
 export interface ExamPlansRepository {
   list(moduleId?: string): Promise<ExamPlan[]>;
-  getCalendar(fromDate: string): Promise<ExamCalendar>;
+  getCalendar(
+    fromDate: string,
+    options?: { rebuild?: boolean },
+  ): Promise<ExamCalendar>;
   get(planId: string): Promise<ExamPlanDetails>;
   getPlanningScope(moduleId: string): Promise<ExamPlanningScope>;
   getPlanningChapters(

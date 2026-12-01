@@ -41,7 +41,7 @@ export function unfinishedSessionsQueryOptions(
   return queryOptions({
     queryKey: questionKeys.unfinished(moduleId, limit),
     queryFn: () => repository.listSessions({ status: "in_progress", limit }),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }
 
@@ -65,7 +65,7 @@ export function questionAvailabilityQueryOptions(
   return queryOptions({
     queryKey: questionKeys.availability(moduleId, filters),
     queryFn: () => repository.getAvailability(filters),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }
 
@@ -81,6 +81,6 @@ export function topicQuestionsQueryOptions(
         ? repository.list({ topicId, offset: page * 100, limit: 100 })
         : Promise.resolve({ questions: [], total: 0 }),
     enabled: Boolean(repository),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }

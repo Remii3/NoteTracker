@@ -1,5 +1,6 @@
 import {
   hasQueryKeyPrefix,
+  notesKeys,
   todayKeys,
   statisticsKeys,
   moduleKeys,
@@ -29,6 +30,11 @@ export function invalidateNotesQueries(
     predicate: ({ queryKey: key, state }) => {
       const matches = (prefix: readonly unknown[]) =>
         hasQueryKeyPrefix(key, prefix);
+      if (
+        matches(notesKeys.snapshot(userId, moduleId)) &&
+        key.length > notesKeys.snapshot(userId, moduleId).length
+      )
+        return true;
       if (
         matches(todayKeys.all(userId)) ||
         matches(statisticsKeys.module(userId, null)) ||

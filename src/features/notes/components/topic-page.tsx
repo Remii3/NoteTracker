@@ -1,3 +1,5 @@
+import { NoteTextSkeleton } from "./workspace-loading-skeleton";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Chapter, NoteContent, Topic } from "../types/model";
 
 import { Button } from "@/components/ui/button";
@@ -164,33 +166,36 @@ export function TopicPage({
 function RichTextEditorSkeleton() {
   return (
     <div
+      role="status"
+      aria-busy="true"
       aria-label="Ładowanie edytora"
-      className="min-h-72 animate-pulse overflow-hidden rounded-md border"
+      className="min-h-72 overflow-hidden rounded-md border"
     >
-      <div className="flex h-10 items-center gap-1 border-b bg-muted/30 px-2">
-        {Array.from({ length: 10 }, (_, index) => (
-          <span key={index} className="size-6 rounded bg-muted" />
+      <div
+        className="flex min-h-10 flex-wrap items-center gap-1 border-b bg-muted/30 p-2"
+        aria-hidden="true"
+      >
+        {[0, 1, 2].map((group) => (
+          <div
+            key={group}
+            className="flex items-center gap-1 border-r pr-2 last:border-0"
+          >
+            {Array.from({ length: group === 0 ? 3 : 4 }, (_, index) => (
+              <Skeleton key={index} className="size-7" />
+            ))}
+          </div>
         ))}
       </div>
-      <div className="space-y-3 p-4">
-        <div className="h-4 w-3/4 rounded bg-muted" />
-        <div className="h-4 w-full rounded bg-muted" />
-        <div className="h-4 w-5/6 rounded bg-muted" />
-        <div className="h-4 w-2/3 rounded bg-muted" />
+      <div className="p-4">
+        <NoteTextSkeleton />
       </div>
     </div>
   );
 }
-
 function RichTextViewerSkeleton() {
   return (
-    <div
-      aria-label="Ładowanie notatki"
-      className="min-h-40 animate-pulse space-y-3"
-    >
-      <div className="h-4 w-3/4 rounded bg-muted" />
-      <div className="h-4 w-full rounded bg-muted" />
-      <div className="h-4 w-5/6 rounded bg-muted" />
+    <div role="status" aria-busy="true" aria-label="Ładowanie notatki">
+      <NoteTextSkeleton />
     </div>
   );
 }

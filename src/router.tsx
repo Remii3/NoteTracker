@@ -1,3 +1,5 @@
+import { NavigationPrefetch } from "@/features/navigation/navigation-prefetch";
+import { routeLoaders } from "@/features/navigation/route-loaders";
 import { AuthPage } from "@/pages/auth/auth-page";
 import { PasswordRecoveryPage } from "@/pages/auth/password-recovery-page";
 import { useAuth } from "@/features/auth";
@@ -44,126 +46,74 @@ const router = createBrowserRouter([
             children: [
               {
                 index: true,
-                lazy: () =>
-                  import("@/pages/onboarding/start-page").then(
-                    ({ StartPage }) => ({
-                      Component: StartPage,
-                    }),
-                  ),
+                lazy: routeLoaders.startPage,
                 HydrateFallback: WorkspaceLoading,
               },
               {
                 path: "welcome",
-                lazy: () =>
-                  import("@/pages/onboarding/welcome-page").then(
-                    ({ WelcomePage }) => ({ Component: WelcomePage }),
-                  ),
+                lazy: routeLoaders.welcomePage,
                 HydrateFallback: WorkspaceLoading,
               },
               {
                 path: "modules",
-                lazy: () =>
-                  import("@/pages/modules/modules-page").then(
-                    ({ ModulesPage }) => ({ Component: ModulesPage }),
-                  ),
+                lazy: routeLoaders.modulesPage,
                 HydrateFallback: WorkspaceLoading,
               },
               {
                 path: "calendar",
-                lazy: () =>
-                  import("@/pages/exam-plans/exam-calendar-page").then(
-                    ({ ExamCalendarPage }) => ({ Component: ExamCalendarPage }),
-                  ),
+                lazy: routeLoaders.examCalendarPage,
                 HydrateFallback: WorkspaceLoading,
               },
               {
                 path: "statistics",
-                lazy: () =>
-                  import("@/pages/statistics/statistics-page").then(
-                    ({ StatisticsPage }) => ({ Component: StatisticsPage }),
-                  ),
+                lazy: routeLoaders.statisticsPage,
                 HydrateFallback: WorkspaceLoading,
               },
               {
                 path: "trash",
-                lazy: () =>
-                  import("@/pages/trash/trash-page").then(({ TrashPage }) => ({
-                    Component: TrashPage,
-                  })),
+                lazy: routeLoaders.trashPage,
                 HydrateFallback: WorkspaceLoading,
               },
             ],
           },
           {
             path: "/:moduleSlug",
-            lazy: () =>
-              import("@/pages/module/module-page").then(({ ModulePage }) => ({
-                Component: ModulePage,
-              })),
+            lazy: routeLoaders.modulePage,
             HydrateFallback: WorkspaceLoading,
             children: [
               {
                 index: true,
-                lazy: () =>
-                  import("@/pages/module/chapters-page").then(
-                    ({ ChaptersPage }) => ({ Component: ChaptersPage }),
-                  ),
+                lazy: routeLoaders.chaptersPage,
               },
               {
                 path: "chapters/:chapterSlug/:topicSlug?",
-                lazy: () =>
-                  import("@/pages/module/chapter-page").then(
-                    ({ ChapterPage }) => ({
-                      Component: ChapterPage,
-                    }),
-                  ),
+                lazy: routeLoaders.chapterPage,
                 handle: { activeView: "notes" },
               },
               {
                 path: "gallery",
-                lazy: () =>
-                  import("@/pages/module/gallery-page").then(
-                    ({ GalleryPage }) => ({
-                      Component: GalleryPage,
-                    }),
-                  ),
+                lazy: routeLoaders.galleryPage,
                 handle: { activeView: "gallery" },
               },
               {
                 path: "statistics",
-                lazy: () =>
-                  import("@/pages/module/module-statistics-page").then(
-                    ({ ModuleStatisticsPage }) => ({
-                      Component: ModuleStatisticsPage,
-                    }),
-                  ),
+                lazy: routeLoaders.moduleStatisticsPage,
                 handle: { activeView: "statistics" },
               },
               {
                 path: "exams/:examPlanId?",
-                lazy: () =>
-                  import("@/pages/exam-plans/exam-plans-page").then(
-                    ({ ExamPlansPage }) => ({ Component: ExamPlansPage }),
-                  ),
+                lazy: routeLoaders.examPlansPage,
                 handle: { activeView: "exams", moduleView: "exams" },
               },
               {
                 path: "questions",
-                lazy: () =>
-                  import("@/pages/module/questions-page").then(
-                    ({ QuestionsPage }) => ({ Component: QuestionsPage }),
-                  ),
+                lazy: routeLoaders.questionsPage,
                 handle: { activeView: "questions" },
                 children: [
                   { index: true, element: null },
                   {
                     path: "history",
-                    lazy: () =>
-                      import("@/pages/module/question-history-page").then(
-                        ({ QuestionHistoryPage }) => ({
-                          Component: QuestionHistoryPage,
-                        }),
-                      ),
+                    lazy: routeLoaders.questionHistoryPage,
                     handle: {
                       moduleView: "question-history",
                       activeView: "questions",
@@ -173,10 +123,7 @@ const router = createBrowserRouter([
               },
               {
                 path: "study/:studyMode/:sessionId",
-                lazy: () =>
-                  import("@/pages/module/study-session-page").then(
-                    ({ StudySessionPage }) => ({ Component: StudySessionPage }),
-                  ),
+                lazy: routeLoaders.studySessionPage,
                 handle: { activeView: "questions" },
               },
             ],
@@ -189,11 +136,17 @@ const router = createBrowserRouter([
 ]);
 
 export function AuthenticatedApp() {
-  return <RouterProvider router={router} />;
+  return (
+    <>
+      <NavigationPrefetch />
+      <RouterProvider router={router} />
+    </>
+  );
 }
 
 function WorkspaceLoading() {
-  return <WorkspaceLoadingSkeleton />;
+  const location = useLocation();
+  return <WorkspaceLoadingSkeleton pathname={location.pathname} />;
 }
 
 function PublicAuthRoute({ mode }: { mode: AuthMode }) {

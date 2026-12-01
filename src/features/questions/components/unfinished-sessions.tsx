@@ -1,3 +1,4 @@
+import { useParams } from "react-router";
 import { questionKeys } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -32,6 +33,7 @@ export function UnfinishedSessions({
   onOpenSession: (mode: StudyMode, id: string) => void;
   moduleId: string;
 }) {
+  const { moduleSlug } = useParams();
   const [limit, setLimit] = useState(2);
   const [expanded, setExpanded] = useState(false);
   const [abandoning, setAbandoning] = useState<string | null>(null);
@@ -117,6 +119,7 @@ export function UnfinishedSessions({
                 <Button
                   size="sm"
                   disabled={busy !== null}
+                  data-prefetch-to={`/${moduleSlug}/study/${session.mode}/${session.id}`}
                   onClick={() => onOpenSession(session.mode, session.id)}
                 >
                   Kontynuuj

@@ -5,12 +5,17 @@ export type RichTextModule = typeof import("../components/rich-text-editor");
 let loadedModule: RichTextModule | null = null;
 let modulePromise: Promise<RichTextModule> | null = null;
 
-function loadRichTextModule() {
+export function loadRichTextModule() {
   if (loadedModule) return Promise.resolve(loadedModule);
-  modulePromise ??= import("../components/rich-text-editor").then((module) => {
-    loadedModule = module;
-    return module;
-  });
+  modulePromise ??= import("../components/rich-text-editor")
+    .then((module) => {
+      loadedModule = module;
+      return module;
+    })
+    .catch((error: unknown) => {
+      modulePromise = null;
+      throw error;
+    });
   return modulePromise;
 }
 

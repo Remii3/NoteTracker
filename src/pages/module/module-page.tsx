@@ -295,11 +295,16 @@ export function ModulePage() {
           )
         }
         header={
-          loading && !loadFailed ? <WorkspaceActionsSkeleton /> : undefined
+          loading && !loadFailed ? (
+            <WorkspaceActionsSkeleton pathname={location.pathname} />
+          ) : undefined
         }
       >
         {loading && !loadFailed ? (
-          <WorkspaceLoadingSkeleton />
+          <WorkspaceLoadingSkeleton
+            pathname={location.pathname}
+            moduleName={selectedModule?.name}
+          />
         ) : (
           <LoadError
             message={

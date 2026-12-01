@@ -1,3 +1,4 @@
+import { useParams } from "react-router";
 import {
   ArrowLeft,
   ArrowRight,
@@ -63,6 +64,7 @@ export function ChaptersOverview({
   onSummarize,
   onAddContent,
 }: Props) {
+  const { moduleSlug } = useParams();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [sortMode, setSortMode] = useState<OverviewSortMode>("manual");
@@ -239,6 +241,7 @@ export function ChaptersOverview({
               {nextTopic ? (
                 <Button
                   className="shrink-0"
+                  data-prefetch-to={`/${moduleSlug}/chapters/${nextTopic.chapterId}/${nextTopic.id}`}
                   onClick={() =>
                     onOpenChapter(nextTopic.chapterId, nextTopic.id)
                   }
@@ -263,6 +266,7 @@ export function ChaptersOverview({
                 return (
                   <button
                     key={chapter.id}
+                    data-prefetch-to={`/${moduleSlug}/chapters/${chapter.slug}${chapter.firstIncompleteTopicId ? `/${chapter.firstIncompleteTopicId}` : ""}`}
                     type="button"
                     className="group rounded-xl border bg-background p-5 text-left transition-colors hover:border-primary/40 hover:bg-muted/20 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
                     onClick={() =>

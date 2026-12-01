@@ -1,7 +1,8 @@
+import { useExpandedChapterTopics } from "../hooks/use-expanded-chapter-topics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notesKeys } from "@/lib/query-keys";
-import { Outlet, useNavigate } from "react-router";
+import { Outlet, useNavigate, useLocation } from "react-router";
 import { LoadError } from "@/components/load-error";
 import {
   WorkspaceLoadingSkeleton,
@@ -80,6 +81,7 @@ export function ModuleWorkspace({
   onModuleProgressChange,
 }: Props) {
   const appNavigate = useNavigate();
+  const { pathname } = useLocation();
   const queryClient = useQueryClient();
   const user = useUser();
   const onNotesWrite = useCallback(
@@ -237,6 +239,7 @@ export function ModuleWorkspace({
     firstChapterId: chapters[0]?.id,
     initialChapterId: chapterId,
   });
+  useExpandedChapterTopics(chapters, expandedChapters, loadChapterTopics);
   const showsRichTextEditor = activeView === "notes";
   const {
     sensors,
@@ -501,8 +504,6 @@ export function ModuleWorkspace({
       toggleExpanded(nextChapterId, open);
       if (open) void loadChapterTopics(nextChapterId, { prefetch: true });
     },
-    onPrefetchTopics: (nextChapterId: string) =>
-      void loadChapterTopics(nextChapterId, { prefetch: true }),
     onToggleChapter: toggleChapter,
     onToggleTopic: toggleTopic,
     onRenameItem: setRenameItem,
@@ -644,7 +645,7 @@ export function ModuleWorkspace({
               (topic.contentLoaded === false &&
                 !notesStore.contentErrors[topic.id])) &&
             chapter?.topicsCount !== 0) ? (
-            <WorkspaceActionsSkeleton />
+            <WorkspaceActionsSkeleton pathname={pathname} />
           ) : header ? (
             <WorkspaceHeader {...header} />
           ) : undefined
@@ -654,7 +655,10 @@ export function ModuleWorkspace({
         sidebar={<WorkspaceSidebar {...sidebar} />}
       >
         {notesStore.isLoading ? (
-          <WorkspaceLoadingSkeleton />
+          <WorkspaceLoadingSkeleton
+            pathname={pathname}
+            moduleName={moduleName}
+          />
         ) : notesStore.loadFailed ? (
           <LoadError
             message="Nie udało się pobrać notatek."

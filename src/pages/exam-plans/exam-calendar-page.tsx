@@ -1,4 +1,5 @@
-import { examKeys } from "@/lib/query-keys";
+import { CalendarSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
+import { calendarOptions } from "@/features/navigation/page-query";
 import { AlertTriangle, CalendarRange, Clock3 } from "lucide-react";
 import { pl } from "date-fns/locale";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
@@ -123,11 +124,7 @@ export function ExamCalendarPage() {
     startOfMonth(dateFromKey(today)),
   );
 
-  const resource = useQuery({
-    queryKey: examKeys.calendar(user.id, today),
-    queryFn: () => repository.getCalendar(today),
-    staleTime: 0,
-  });
+  const resource = useQuery(calendarOptions(user.id, today, repository));
   const calendar = resource.data;
   const loadError = resource.isError && !calendar;
 
@@ -208,7 +205,11 @@ export function ExamCalendarPage() {
             </CardContent>
           </Card>
         ) : !calendar ? (
-          <p className="text-sm text-muted-foreground">Ładowanie kalendarza…</p>
+          <div role="status" aria-busy="true" aria-label="Ładowanie kalendarza">
+            <div aria-hidden="true">
+              <CalendarSkeleton />
+            </div>
+          </div>
         ) : !calendar.plans.length ? (
           <Card>
             <CardContent className="py-12 text-center">
@@ -231,6 +232,7 @@ export function ExamCalendarPage() {
                 {calendar.plans.map((plan) => (
                   <button
                     key={plan.id}
+                    data-prefetch-to={`/${plan.moduleSlug}/exams/${plan.id}`}
                     type="button"
                     className="rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() =>
@@ -344,6 +346,7 @@ export function ExamCalendarPage() {
                             {selectedPlans.map((plan) => (
                               <Button
                                 key={plan.id}
+                                data-prefetch-to={`/${plan.moduleSlug}/exams/${plan.id}`}
                                 type="button"
                                 variant="outline"
                                 className="h-auto w-full justify-start px-3 py-2 text-left"

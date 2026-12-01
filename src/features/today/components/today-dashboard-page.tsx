@@ -41,7 +41,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import { Progress } from "@/components/ui/progress";
-import { Skeleton } from "@/components/ui/skeleton";
+import { TodayLoadingSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { todayKeys, todayQueryOptions } from "../data/today-query";
@@ -94,7 +94,7 @@ export function TodayDashboardPage(props: Props) {
       : null;
   const [examOpen, setExamOpen] = useState(false);
 
-  if (resource.isPending) return <TodaySkeleton />;
+  if (resource.isPending) return <TodayLoadingSkeleton />;
   if ((resource.isError && !resource.data) || !resource.data)
     return (
       <main className="flex-1 overflow-y-auto p-5 sm:p-8">
@@ -430,7 +430,11 @@ function QuestionRow({
 }) {
   return (
     <div className="flex items-center gap-3 border-b px-5 py-4 last:border-b-0">
-      <button className="min-w-0 flex-1 text-left" onClick={onOpen}>
+      <button
+        data-prefetch-to={`/${question.moduleSlug}/questions`}
+        className="min-w-0 flex-1 text-left"
+        onClick={onOpen}
+      >
         <p className="line-clamp-2 font-medium">{question.content}</p>
         <p className="mt-1 truncate text-xs text-muted-foreground">
           {question.moduleName}
@@ -465,7 +469,11 @@ function TopicRow({
 }) {
   return (
     <div className="flex items-center gap-2 border-b px-5 py-4 last:border-b-0">
-      <button className="min-w-0 flex-1 text-left" onClick={onOpen}>
+      <button
+        data-prefetch-to={`/${topic.moduleSlug}/chapters/${topic.chapterSlug}/${topic.topicSlug}`}
+        className="min-w-0 flex-1 text-left"
+        onClick={onOpen}
+      >
         <p className="truncate font-medium">{topic.title}</p>
         <p className="mt-1 truncate text-xs text-muted-foreground">
           {topic.moduleName} · {topic.chapterTitle}
@@ -474,6 +482,7 @@ function TopicRow({
       <Button
         variant="ghost"
         size="icon-sm"
+        data-prefetch-to={`/${topic.moduleSlug}/chapters/${topic.chapterSlug}/${topic.topicSlug}`}
         aria-label={`Otwórz ${topic.title}`}
         onClick={onOpen}
       >
@@ -640,32 +649,6 @@ function ExamDialog({
         </form>
       </DialogContent>
     </Dialog>
-  );
-}
-
-function TodaySkeleton() {
-  return (
-    <main
-      className="flex-1 overflow-y-auto bg-muted/25 p-4 sm:p-7 lg:p-9"
-      aria-label="Ładowanie planu dnia"
-    >
-      <div className="mx-auto max-w-6xl space-y-6">
-        <div className="space-y-3">
-          <Skeleton className="h-4 w-40" />
-          <Skeleton className="h-10 w-96 max-w-full" />
-          <Skeleton className="h-5 w-80 max-w-full" />
-        </div>
-        <div className="grid gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((key) => (
-            <Skeleton key={key} className="h-36 rounded-xl" />
-          ))}
-        </div>
-        <div className="grid gap-6 lg:grid-cols-2">
-          <Skeleton className="h-96 rounded-xl" />
-          <Skeleton className="h-96 rounded-xl" />
-        </div>
-      </div>
-    </main>
   );
 }
 

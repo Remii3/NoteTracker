@@ -13,6 +13,6 @@ export function todayQueryOptions(
     queryKey: todayKeys.detail(userId, timezone),
     queryFn: () => repository.get(timezone),
     // Answers and study progress can change on other screens.
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }

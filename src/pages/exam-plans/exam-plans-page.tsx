@@ -1,3 +1,4 @@
+import { examListOptions } from "@/features/navigation/page-query";
 import { userKeys, examKeys } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -71,17 +72,14 @@ function useExamRepository() {
 }
 
 function ExamPlanList() {
+  const { moduleSlug } = useParams();
   const { moduleId, moduleName } = useModuleContext();
   const repository = useExamRepository();
   const navigate = useNavigate();
   const [showBuilder, setShowBuilder] = useState(false);
   const [today] = useState(localDate);
 
-  const resource = useQuery({
-    queryKey: examKeys.list(moduleId),
-    queryFn: () => repository.list(moduleId),
-    staleTime: 0,
-  });
+  const resource = useQuery(examListOptions(moduleId, repository));
   const plans = resource.data ?? [];
   const loading = resource.isPending;
   const loadError = resource.isError && !resource.data;
@@ -137,6 +135,7 @@ function ExamPlanList() {
                   key={plan.id}
                   type="button"
                   className="rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
+                  data-prefetch-to={`/${moduleSlug}/exams/${plan.id}`}
                   onClick={() => navigate(plan.id)}
                 >
                   <Card className="h-full cursor-pointer transition-colors hover:border-primary/40">
@@ -183,6 +182,7 @@ function ExamPlanList() {
 }
 
 function ExamTimeline({ planId }: { planId: string }) {
+  const { moduleSlug } = useParams();
   const repository = useExamRepository();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -329,6 +329,7 @@ function ExamTimeline({ planId }: { planId: string }) {
               <Button
                 variant="ghost"
                 size="icon"
+                data-prefetch-to={`/${moduleSlug}/exams`}
                 onClick={() => navigate("..")}
               >
                 <ArrowLeft />

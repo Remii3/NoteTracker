@@ -1,4 +1,10 @@
 import {
+  notesSnapshotOptions,
+  chapterReadOptions,
+  topicReadOptions,
+  type NotesCacheSnapshot,
+} from "../data/notes-read-query";
+import {
   useCallback,
   useEffect,
   useId,
@@ -41,11 +47,6 @@ type Options = {
   loadOnMount?: boolean;
   cacheKey?: readonly unknown[];
   onWrite?: (affectedChapters: Chapter[]) => void;
-};
-
-type NotesCacheSnapshot = {
-  chapters: Chapter[];
-  learningSummary: LearningSummary | null;
 };
 
 const CHAPTER_TOPICS_CACHE_LIMIT = 20;
@@ -104,8 +105,15 @@ export function useNotesStore({
   const chapters = useMemo(() => materializeChapters(state), [state]);
   const clearError = useCallback(() => setError(null), []);
 
+  const lastCachedState = useRef({ chapters, learningSummary });
   useEffect(() => {
     if (!cacheKey || !cacheReadyRef.current) return;
+    if (
+      lastCachedState.current.chapters === chapters &&
+      lastCachedState.current.learningSummary === learningSummary
+    )
+      return;
+    lastCachedState.current = { chapters, learningSummary };
     queryClient.setQueryData<NotesCacheSnapshot>(cacheKey, {
       chapters: chapters.map((chapter) =>
         chapter.topicsStatus === "loading" || chapter.topicsStatus === "error"
@@ -195,46 +203,60 @@ export function useNotesStore({
     [applyChapters, refreshAfterWrite, onWrite],
   );
 
-  const load = useCallback(async () => {
-    setIsLoading(!cacheReadyRef.current);
-    setLoadFailed(false);
-    setError(null);
-    try {
-      const [page, summary] = await Promise.all([
-        repository.listChapters(),
-        repository.getLearningSummary(),
-      ]);
-      const currentById = new Map(
-        materializeChapters(stateRef.current).map((chapter) => [
-          chapter.id,
-          chapter,
-        ]),
-      );
-      applyChapters(
-        page.map((chapter) => {
-          const current = currentById.get(chapter.id);
-          return current?.topicsStatus === "loaded"
-            ? {
-                ...chapter,
-                topics: current.topics,
-                topicsStatus: "loaded",
-              }
-            : chapter;
-        }),
-      );
-      setLearningSummary(summary);
-      cacheReadyRef.current = true;
-      return true;
-    } catch (caughtError) {
-      setError(
-        getErrorMessage(caughtError, "Nie udało się pobrać danych aplikacji."),
-      );
-      setLoadFailed(!cacheReadyRef.current);
-      return false;
-    } finally {
-      setIsLoading(false);
-    }
-  }, [applyChapters, repository]);
+  const load = useCallback(
+    async (force = true) => {
+      setIsLoading(!cacheReadyRef.current);
+      setLoadFailed(false);
+      setError(null);
+      try {
+        const { chapters: page, learningSummary: summary } = cacheKey
+          ? await queryClient.fetchQuery({
+              ...notesSnapshotOptions(cacheKey, repository),
+              ...(force ? { staleTime: 0 } : {}),
+            })
+          : await Promise.all([
+              repository.listChapters(),
+              repository.getLearningSummary(),
+            ]).then(([chapters, learningSummary]) => ({
+              chapters,
+              learningSummary,
+            }));
+        const currentById = new Map(
+          materializeChapters(stateRef.current).map((chapter) => [
+            chapter.id,
+            chapter,
+          ]),
+        );
+        applyChapters(
+          page.map((chapter) => {
+            const current = currentById.get(chapter.id);
+            return current?.topicsStatus === "loaded"
+              ? {
+                  ...chapter,
+                  topics: current.topics,
+                  topicsStatus: "loaded",
+                }
+              : chapter;
+          }),
+        );
+        setLearningSummary(summary);
+        cacheReadyRef.current = true;
+        return true;
+      } catch (caughtError) {
+        setError(
+          getErrorMessage(
+            caughtError,
+            "Nie udało się pobrać danych aplikacji.",
+          ),
+        );
+        setLoadFailed(!cacheReadyRef.current);
+        return false;
+      } finally {
+        setIsLoading(false);
+      }
+    },
+    [applyChapters, repository, cacheKey, queryClient],
+  );
 
   const loadChapterTopics = useCallback(
     (chapterId: string, options: ChapterLoadOptions = {}) => {
@@ -256,8 +278,13 @@ export function useNotesStore({
           item.id === chapterId ? { ...item, topicsStatus: "loading" } : item,
         ),
       );
-      const request = repository
-        .listChapterTopics(chapterId)
+      const request = (
+        cacheKey
+          ? queryClient.fetchQuery(
+              chapterReadOptions(cacheKey, repository, chapterId),
+            )
+          : repository.listChapterTopics(chapterId)
+      )
         .then((topics) => {
           const latest = materializeChapters(stateRef.current);
           const loadedChapterIds = latest
@@ -307,7 +334,7 @@ export function useNotesStore({
       chapterRequestsRef.current.set(chapterId, request);
       return request;
     },
-    [applyChapters, repository],
+    [applyChapters, repository, cacheKey, queryClient],
   );
 
   const loadTopicNavigation = useCallback(
@@ -344,7 +371,11 @@ export function useNotesStore({
           return next;
         });
         try {
-          const content = await repository.getTopicContent(chapterId, topicId);
+          const content = await (cacheKey
+            ? queryClient.fetchQuery(
+                topicReadOptions(cacheKey, repository, chapterId, topicId),
+              )
+            : repository.getTopicContent(chapterId, topicId));
           const latest = materializeChapters(stateRef.current);
           applyChapters(
             updateTopic(latest, chapterId, topicId, (topic) => ({
@@ -368,7 +399,7 @@ export function useNotesStore({
       contentRequests.current.set(topicId, request);
       return request;
     },
-    [applyChapters, repository],
+    [applyChapters, repository, cacheKey, queryClient],
   );
 
   const searchChapters = useCallback(
@@ -399,7 +430,7 @@ export function useNotesStore({
     if (!loadOnMount) return;
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled) void load();
+      if (!cancelled) void load(false);
     });
     return () => {
       cancelled = true;

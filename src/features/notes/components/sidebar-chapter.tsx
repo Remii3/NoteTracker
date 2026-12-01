@@ -1,3 +1,8 @@
+import {
+  editableTopicListClassName,
+  sidebarRowActionClassName,
+} from "./sidebar-row-styles";
+import { useParams } from "react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   SortableContext,
@@ -13,7 +18,7 @@ import {
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
-import { Skeleton } from "@/components/ui/skeleton";
+import { SidebarTopicsSkeleton } from "./workspace-loading-skeleton";
 import {
   Tooltip,
   TooltipContent,
@@ -55,7 +60,6 @@ type Props = {
   onSelectChapter: (chapter: Chapter) => void;
   onSelectTopic: (chapterId: string, topicId: string) => void;
   onToggleExpanded: (chapterId: string, open: boolean) => void;
-  onPrefetchTopics: (chapterId: string) => void;
   onToggleChapter: (chapterId: string, completed: boolean) => void;
   onToggleTopic: (
     chapterId: string,
@@ -81,13 +85,13 @@ export function SidebarChapter(props: Props) {
     onSelectChapter,
     onSelectTopic,
     onToggleExpanded,
-    onPrefetchTopics,
     onToggleChapter,
     onToggleTopic,
     onRenameItem,
     onDeleteItem,
     onMoveChapter,
   } = props;
+  const { moduleSlug } = useParams();
   const isSearch = Boolean(search.trim());
   const topicsLoading =
     !isSearch &&
@@ -112,7 +116,7 @@ export function SidebarChapter(props: Props) {
       open={Boolean(search.trim()) || expanded}
       onOpenChange={(open) => onToggleExpanded(chapter.id, open)}
     >
-      <SidebarMenuItem onPointerEnter={() => onPrefetchTopics(chapter.id)}>
+      <SidebarMenuItem>
         <SortableRow
           id={chapter.id}
           active={isChapterActive}
@@ -129,6 +133,7 @@ export function SidebarChapter(props: Props) {
           <SidebarMenuButton
             isActive={isChapterActive}
             aria-current={isChapterActive ? "page" : undefined}
+            data-prefetch-to={`/${moduleSlug}/chapters/${chapter.slug}`}
             onClick={() => onSelectChapter(chapter)}
             className="h-8 min-w-0 flex-1 px-0 before:hidden hover:bg-transparent active:bg-transparent data-active:bg-transparent"
           >
@@ -144,7 +149,7 @@ export function SidebarChapter(props: Props) {
                   <Button
                     variant="ghost"
                     size="icon-xs"
-                    className="size-9 md:size-6"
+                    className={sidebarRowActionClassName}
                     aria-label={`Akcje rozdziału ${chapter.title}`}
                   />
                 }
@@ -195,7 +200,7 @@ export function SidebarChapter(props: Props) {
               <Button
                 variant="ghost"
                 size="icon-xs"
-                className="size-9 md:size-6"
+                className={sidebarRowActionClassName}
                 aria-label={`${expanded ? "Zwiń" : "Rozwiń"} rozdział ${chapter.title}`}
               />
             }
@@ -209,18 +214,21 @@ export function SidebarChapter(props: Props) {
             strategy={verticalListSortingStrategy}
           >
             <SidebarMenuSub
-              className={canDragChapter ? "ml-[3.75rem] md:ml-12" : undefined}
+              className={
+                canDragChapter ? editableTopicListClassName : undefined
+              }
             >
               {topicsLoading && (
                 <li
-                  className="space-y-2 px-2 py-2"
                   role="status"
                   aria-busy="true"
                   aria-label="Pobieranie tematów"
                 >
-                  <Skeleton className="h-3 w-4/5" />
-                  <Skeleton className="h-3 w-3/5" />
-                  <Skeleton className="h-3 w-2/3" />
+                  <SidebarTopicsSkeleton
+                    count={chapter.topicsCount}
+                    showDragHandle={isEditing && !isSearch}
+                    showActions={isEditing}
+                  />
                 </li>
               )}
               {chapter.topics.map((child) => (
@@ -245,6 +253,7 @@ export function SidebarChapter(props: Props) {
                       isActive={child.id === topicId}
                       aria-current={child.id === topicId ? "page" : undefined}
                       render={<button type="button" />}
+                      data-prefetch-to={`/${moduleSlug}/chapters/${chapter.slug}/${child.slug}`}
                       onClick={() => onSelectTopic(chapter.id, child.id)}
                       className="h-8 min-w-0 flex-1 px-0 hover:bg-transparent active:bg-transparent data-active:bg-transparent"
                     >
@@ -257,7 +266,7 @@ export function SidebarChapter(props: Props) {
                             <Button
                               variant="ghost"
                               size="icon-xs"
-                              className="size-9 md:size-6"
+                              className={sidebarRowActionClassName}
                               aria-label={`Akcje tematu ${child.title}`}
                             />
                           }

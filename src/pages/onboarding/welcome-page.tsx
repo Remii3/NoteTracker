@@ -186,6 +186,9 @@ export function WelcomePage() {
                 type="button"
                 className="group relative rounded-2xl border bg-background p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transform-none"
                 disabled={creatingSample}
+                data-prefetch-to={
+                  id !== "sample" ? `/modules?onboarding=${id}` : undefined
+                }
                 onClick={() =>
                   id === "sample"
                     ? void createSample()

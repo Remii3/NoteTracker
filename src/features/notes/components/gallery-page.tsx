@@ -1,3 +1,4 @@
+import { useParams } from "react-router";
 import { ArrowUpDown, ArrowUpRight, Images, LoaderCircle } from "lucide-react";
 import {
   DropdownMenu,
@@ -46,6 +47,7 @@ export function GalleryPage({
   service,
   onOpenTopic,
 }: Props) {
+  const { moduleSlug } = useParams();
   const [gallerySort, setGallerySort] = useState(sortMode);
   const [sections, setSections] = useState<GalleryChapterSection[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -423,6 +425,10 @@ export function GalleryPage({
           getDescription={(item) => {
             const image = item as GalleryImage;
             return `${image.topicTitle} · ${image.chapterTitle}`;
+          }}
+          descriptionHref={(image) => {
+            const target = image as GalleryImage;
+            return `/${moduleSlug}/chapters/${target.chapterId}/${target.topicId}`;
           }}
           onOpenDescription={(item) => openTopic(item as GalleryImage)}
           onRequestNext={requestNextInChapter}

@@ -1,3 +1,4 @@
+import { useParams } from "react-router";
 import {
   ArrowLeft,
   BookOpenCheck,
@@ -30,6 +31,7 @@ type Props = {
   onTest: () => void;
 };
 export function QuestionsHeaderActions(props: Props) {
+  const { moduleSlug } = useParams();
   const flashcardsDisabled = !props.availability?.flashcardsCount;
   const testDisabled = !props.availability?.testQuestionsCount;
   return (
@@ -40,6 +42,7 @@ export function QuestionsHeaderActions(props: Props) {
           size="sm"
           variant="ghost"
           aria-label="Wróć do bazy pytań"
+          data-prefetch-to={`/${moduleSlug}/questions`}
           onClick={props.onBack}
         >
           <ArrowLeft aria-hidden="true" />
@@ -74,6 +77,7 @@ export function QuestionsHeaderActions(props: Props) {
           type="button"
           size="sm"
           variant={props.history ? "secondary" : "outline"}
+          data-prefetch-to={`/${moduleSlug}/questions/history`}
           aria-label="Historia nauki"
           aria-current={props.history ? "page" : undefined}
           onClick={() => {

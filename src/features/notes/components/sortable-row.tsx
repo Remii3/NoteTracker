@@ -1,3 +1,7 @@
+import {
+  sidebarRowClassName,
+  sidebarDragHandleClassName,
+} from "./sidebar-row-styles";
 import type { ReactNode } from "react";
 import { useSortable } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
@@ -37,7 +41,7 @@ export function SortableRow({
       ref={setNodeRef}
       style={{ transform: CSS.Transform.toString(transform), transition }}
       className={cn(
-        "relative flex min-h-8 items-center gap-2 rounded-lg border border-transparent px-2 transition-colors has-[:focus-visible]:ring-2 has-[:focus-visible]:ring-sidebar-ring/50",
+        sidebarRowClassName,
         active
           ? "border-sidebar-border bg-sidebar-accent"
           : "hover:bg-sidebar-accent/70",
@@ -49,7 +53,10 @@ export function SortableRow({
         <button
           type="button"
           aria-label="Przeciągnij, aby zmienić kolejność"
-          className="grid size-9 shrink-0 touch-none cursor-grab place-items-center rounded-md text-muted-foreground opacity-30 hover:bg-background hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing md:size-6"
+          className={cn(
+            sidebarDragHandleClassName,
+            "touch-none cursor-grab rounded-md text-muted-foreground opacity-30 hover:bg-background hover:opacity-100 focus-visible:opacity-100 active:cursor-grabbing",
+          )}
           {...attributes}
           {...listeners}
         >

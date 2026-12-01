@@ -59,6 +59,7 @@ export function AccountMenu({
         variant="ghost"
         aria-label="Uruchom przewodnik ponownie"
         title="Uruchom przewodnik ponownie"
+        data-prefetch-to="/welcome"
         onClick={handleOpenGuide}
         className="h-full aspect-square"
       >

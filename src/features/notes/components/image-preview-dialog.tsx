@@ -51,6 +51,7 @@ type Props = {
   onPreviewChange: (id: string | null) => void;
   getDescription?: (image: TopicImage) => string;
   onOpenDescription?: (image: TopicImage) => void;
+  descriptionHref?: (image: TopicImage) => string | undefined;
   hasMore?: boolean;
   onRequestMore?: () => Promise<string | null>;
   onRequestNext?: (image: TopicImage) => Promise<string | null | false>;
@@ -100,6 +101,7 @@ export function ImagePreviewDialog({
   onPreviewChange,
   getDescription,
   onOpenDescription,
+  descriptionHref,
   hasMore = false,
   onRequestMore,
   onRequestNext,
@@ -412,6 +414,7 @@ export function ImagePreviewDialog({
               <button
                 type="button"
                 className="block max-w-full truncate text-left text-xs font-medium text-white/90 hover:underline"
+                data-prefetch-to={descriptionHref?.(image)}
                 onClick={() => onOpenDescription(image)}
               >
                 {getDescription(image)}

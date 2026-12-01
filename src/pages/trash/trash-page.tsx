@@ -1,3 +1,5 @@
+import { TrashItemsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
+import { trashPageOptions } from "@/features/navigation/page-query";
 import {
   trashKeys,
   notesKeys,
@@ -45,7 +47,6 @@ import {
   type TrashTreeNode,
 } from "@/features/trash/trash-repository";
 
-const PAGE_SIZE = 10;
 const repository = new TrashRepository(
   supabase,
   import.meta.env.VITE_R2_IMAGES_API_URL as string | undefined,
@@ -91,11 +92,7 @@ export function TrashPage() {
   const cursor = pageCursors[pageIndex] ?? null;
 
   const client = useQueryClient();
-  const resource = useQuery({
-    queryKey: trashKeys.page(cursor),
-    queryFn: () => repository.listPage(cursor, PAGE_SIZE),
-    staleTime: 0,
-  });
+  const resource = useQuery(trashPageOptions(cursor, repository));
   const items = resource.data?.items ?? [];
   const totalCount = resource.data?.totalCount ?? 0;
   const nextCursor = resource.data?.nextCursor ?? null;
@@ -233,8 +230,10 @@ export function TrashPage() {
           </p>
         </header>
         {loading ? (
-          <div className="mt-16 flex justify-center">
-            <LoaderCircle className="animate-spin" />
+          <div role="status" aria-busy="true" aria-label="Ładowanie kosza">
+            <div aria-hidden="true">
+              <TrashItemsSkeleton />
+            </div>
           </div>
         ) : resource.isError && !resource.data ? null : items.length === 0 ? (
           <div className="mt-10 rounded-xl border border-dashed py-16 text-center text-muted-foreground">

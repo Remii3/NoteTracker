@@ -14,7 +14,7 @@ export function studyHistoryQueryOptions(
     queryKey: studyKeys.history(userId, moduleId, page),
     queryFn: () =>
       repository.listSessions({ offset: (page - 1) * 20, limit: 20 }),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }
 
@@ -27,6 +27,6 @@ export function studySessionQueryOptions(
   return queryOptions({
     queryKey: studyKeys.session(userId, moduleId, sessionId),
     queryFn: () => repository.getSession(sessionId),
-    staleTime: 0,
+    staleTime: 30_000,
   });
 }

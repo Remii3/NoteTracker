@@ -110,7 +110,11 @@ export function AppLayoutHost() {
                 pending ? "hidden" : "flex items-center gap-2 sm:gap-3"
               }
             />
-            {pending && <WorkspaceActionsSkeleton />}
+            {pending && (
+              <WorkspaceActionsSkeleton
+                pathname={navigation.location?.pathname}
+              />
+            )}
           </>
         }
         accountMenu={() => <div ref={setAccount} />}
@@ -123,7 +127,9 @@ export function AppLayoutHost() {
         <div className={pending ? "hidden" : "contents"}>
           <Outlet />
         </div>
-        {pending && <WorkspaceLoadingSkeleton />}
+        {pending && (
+          <WorkspaceLoadingSkeleton pathname={navigation.location?.pathname} />
+        )}
       </AppLayoutFrame>
     </LayoutSlotsContext.Provider>
   );
@@ -167,8 +173,10 @@ function AppLayoutFrame({
       <SidebarProvider>
         <Sidebar>
           <AppSidebarHeader onOpenHome={onOpenHome} />
-          {sidebar}
-          <SidebarFooter className="border-t">
+          <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
+            {sidebar}
+          </div>
+          <SidebarFooter className="shrink-0 border-t">
             {accountMenu(() =>
               accountSettings
                 ? accountSettings.onOpenChange(true)

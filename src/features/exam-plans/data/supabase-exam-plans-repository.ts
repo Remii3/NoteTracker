@@ -296,8 +296,11 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
     return (data ?? []).map(mapPlan);
   }
 
-  async getCalendar(fromDate: string): Promise<ExamCalendar> {
-    await this.rebuildAdaptivePlans(fromDate);
+  async getCalendar(
+    fromDate: string,
+    options: { rebuild?: boolean } = {},
+  ): Promise<ExamCalendar> {
+    if (options.rebuild !== false) await this.rebuildAdaptivePlans(fromDate);
     const plans = (await this.list()).filter(
       (plan) => plan.status === "active",
     );

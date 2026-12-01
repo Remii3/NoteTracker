@@ -8,7 +8,7 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/components/ui/popover";
-import { Skeleton } from "@/components/ui/skeleton";
+import { ModuleCardsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { AppHeaderActions } from "@/layout/app-header-actions";
 import { useModuleMutations } from "./hooks/use-module-mutations";
@@ -298,25 +298,7 @@ export function ModulePicker({
               aria-busy="true"
               aria-label="Ładowanie modułów"
             >
-              {Array.from({ length: 6 }, (_, index) => (
-                <div
-                  key={index}
-                  className="rounded-xl border bg-background p-5"
-                  aria-hidden="true"
-                >
-                  <Skeleton className="size-5 rounded-md" />
-                  <Skeleton className="mt-4 h-5 w-3/4" />
-                  <Skeleton className="mt-2 h-4 w-24" />
-                  <div className="mt-4 flex gap-2 border-t pt-3">
-                    {Array.from({ length: 4 }, (_, actionIndex) => (
-                      <Skeleton
-                        key={actionIndex}
-                        className="size-8 rounded-md"
-                      />
-                    ))}
-                  </div>
-                </div>
-              ))}
+              <ModuleCardsSkeleton />
             </div>
           ) : sortedModules.length ? (
             <>

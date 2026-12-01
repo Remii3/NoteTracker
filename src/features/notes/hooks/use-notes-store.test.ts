@@ -200,3 +200,47 @@ it("discards a cached workspace when its query is removed", () => {
   hook.unmount();
   client.clear();
 });
+
+it("uses prefetched module data on mount without another request", async () => {
+  const { createQueryClient } = await import("@/lib/query-client");
+  const { notesSnapshotOptions, chapterReadOptions, topicReadOptions } =
+    await import("../data/notes-read-query");
+  const client = createQueryClient();
+  const key = notesKeys.snapshot("prefetch-user", "prefetch-module");
+  const original = initialChapters[0];
+  const topic = { ...original.topics[0], contentLoaded: false };
+  const repository = Object.create(memoryNotesRepository);
+  repository.listChapters = vi
+    .fn()
+    .mockResolvedValue([{ ...original, topics: [], topicsStatus: "idle" }]);
+  repository.getLearningSummary = vi.fn().mockResolvedValue(null);
+  repository.listChapterTopics = vi.fn().mockResolvedValue([topic]);
+  repository.getTopicContent = vi
+    .fn()
+    .mockResolvedValue(original.topics[0].content);
+  try {
+    await client.prefetchQuery(notesSnapshotOptions(key, repository));
+    await client.prefetchQuery(
+      chapterReadOptions(key, repository, original.id),
+    );
+    await client.prefetchQuery(
+      topicReadOptions(key, repository, original.id, topic.id),
+    );
+    const hook = renderHook(
+      () => useNotesStore({ repository, cacheKey: key, loadOnMount: true }),
+      client,
+    );
+    expect(hook.result.current.isLoading).toBe(false);
+    await act(async () => {
+      await hook.result.current.loadChapterTopics(original.id);
+      await hook.result.current.loadTopicContent(original.id, topic.id);
+    });
+    expect(repository.listChapters).toHaveBeenCalledTimes(1);
+    expect(repository.listChapterTopics).toHaveBeenCalledTimes(1);
+    expect(repository.getTopicContent).toHaveBeenCalledTimes(1);
+    expect(hook.result.current.chapters[0].topics[0].contentLoaded).toBe(true);
+    hook.unmount();
+  } finally {
+    client.clear();
+  }
+});

@@ -1,3 +1,4 @@
+import { SidebarChapterRowsSkeleton } from "./workspace-loading-skeleton";
 import {
   ArrowUpDown,
   BarChart3,
@@ -53,6 +54,7 @@ import type { Chapter } from "../types/model";
 import { Input } from "@/components/ui/input";
 import { SidebarChapter } from "./sidebar-chapter";
 import { Skeleton } from "@/components/ui/skeleton";
+import { useParams } from "react-router";
 
 type Props = {
   chapters: Chapter[];
@@ -82,7 +84,6 @@ type Props = {
   onSelectChapter: (chapter: Chapter) => void;
   onSelectTopic: (chapterId: string, topicId: string) => void;
   onToggleExpanded: (chapterId: string, open: boolean) => void;
-  onPrefetchTopics: (chapterId: string) => void;
   onToggleChapter: (chapterId: string, completed: boolean) => void;
   onToggleTopic: (
     chapterId: string,
@@ -128,7 +129,6 @@ export function WorkspaceSidebar({
   onSelectChapter,
   onSelectTopic,
   onToggleExpanded,
-  onPrefetchTopics,
   onToggleChapter,
   onToggleTopic,
   onRenameItem,
@@ -141,6 +141,7 @@ export function WorkspaceSidebar({
   isLoading,
   isSearching,
 }: Props) {
+  const { moduleSlug } = useParams();
   const { isMobile, setOpen, setOpenMobile } = useSidebar();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const chapterListRef = useRef<HTMLDivElement>(null);
@@ -167,6 +168,7 @@ export function WorkspaceSidebar({
   };
   const compactNavigation = [
     {
+      path: "",
       label: "Wszystkie rozdziały",
       ariaLabel: "Przejdź do wszystkich rozdziałów",
       icon: LibraryBig,
@@ -174,6 +176,7 @@ export function WorkspaceSidebar({
       onClick: onOpenChapters,
     },
     {
+      path: "statistics",
       label: "Statystyki",
       ariaLabel: "Przejdź do statystyk",
       icon: BarChart3,
@@ -181,6 +184,7 @@ export function WorkspaceSidebar({
       onClick: onOpenStatistics,
     },
     {
+      path: "exams",
       label: "Egzaminy",
       ariaLabel: "Przejdź do planów egzaminów",
       icon: CalendarClock,
@@ -188,6 +192,7 @@ export function WorkspaceSidebar({
       onClick: onOpenExams,
     },
     {
+      path: "gallery",
       label: "Galeria",
       ariaLabel: "Przejdź do galerii",
       icon: Images,
@@ -195,6 +200,7 @@ export function WorkspaceSidebar({
       onClick: onOpenGallery,
     },
     {
+      path: "questions",
       label: "Baza pytań",
       ariaLabel: "Przejdź do bazy pytań",
       icon: Layers3,
@@ -273,7 +279,7 @@ export function WorkspaceSidebar({
           Widoki
         </span>
         {compactNavigation.map(
-          ({ label, ariaLabel, icon: Icon, active, onClick }) => (
+          ({ path, label, ariaLabel, icon: Icon, active, onClick }) => (
             <Tooltip key={label}>
               <TooltipTrigger
                 render={
@@ -281,6 +287,7 @@ export function WorkspaceSidebar({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
+                    data-prefetch-to={`/${moduleSlug}${path ? `/${path}` : ""}`}
                     aria-label={ariaLabel}
                     aria-current={active ? "page" : undefined}
                     className={
@@ -546,7 +553,6 @@ export function WorkspaceSidebar({
                               closeMobileSidebar();
                             }}
                             onToggleExpanded={onToggleExpanded}
-                            onPrefetchTopics={onPrefetchTopics}
                             onToggleChapter={onToggleChapter}
                             onToggleTopic={onToggleTopic}
                             onRenameItem={onRenameItem}
@@ -598,23 +604,8 @@ export function WorkspaceSidebar({
 
 function SidebarChaptersSkeleton() {
   return (
-    <li
-      className="space-y-2 px-1 py-1"
-      role="status"
-      aria-busy="true"
-      aria-label="Ładowanie rozdziałów"
-    >
-      {Array.from({ length: 6 }, (_, index) => (
-        <div
-          key={index}
-          className="flex h-8 items-center gap-2 px-2"
-          aria-hidden="true"
-        >
-          <Skeleton className="size-4 shrink-0 rounded-sm" />
-          <Skeleton className={index % 3 === 0 ? "h-3 w-36" : "h-3 w-28"} />
-          <Skeleton className="ml-auto h-3 w-7" />
-        </div>
-      ))}
+    <li role="status" aria-busy="true" aria-label="Ładowanie rozdziałów">
+      <SidebarChapterRowsSkeleton />
     </li>
   );
 }

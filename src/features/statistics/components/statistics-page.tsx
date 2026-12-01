@@ -1,4 +1,5 @@
-import { statisticsKeys } from "@/lib/query-keys";
+import { useParams } from "react-router";
+import { statisticsOptions } from "@/features/navigation/page-query";
 import {
   BarChart3,
   CalendarDays,
@@ -23,7 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from "@/components/ui/select";
-import { Skeleton } from "@/components/ui/skeleton";
+import { StatisticsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import {
   ChartContainer,
   ChartTooltip,
@@ -84,20 +85,17 @@ export function StatisticsPage({
   onOpenHistory,
   cacheScope,
 }: Props) {
+  const { moduleSlug } = useParams();
   const [range, setRange] = useState<StatisticsRange>(30);
   const [mode, setMode] = useState<StatisticsMode>("all");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
-  const resource = useQuery({
-    queryKey: statisticsKeys.detail(
+  const resource = useQuery(
+    statisticsOptions(
       cacheScope ?? "",
-      moduleId,
-      range,
-      mode,
-      timezone,
+      { moduleId, range, mode, timezone },
+      repository,
     ),
-    queryFn: () => repository.get({ moduleId, range, mode, timezone }),
-    staleTime: 0,
-  });
+  );
   const data = resource.data;
   const [metric, setMetric] = useState<Metric>("completed");
   const [showActivityTrend, setShowActivityTrend] = useState(false);
@@ -152,6 +150,9 @@ export function StatisticsPage({
           variant="outline"
           className="max-[360px]:hidden"
           aria-label="Historia nauki"
+          data-prefetch-to={
+            moduleSlug ? `/${moduleSlug}/questions/history` : undefined
+          }
           onClick={onOpenHistory}
         >
           <History />
@@ -189,7 +190,12 @@ export function StatisticsPage({
           {onOpenHistory && (
             <>
               <DropdownMenuSeparator />
-              <DropdownMenuItem onClick={onOpenHistory}>
+              <DropdownMenuItem
+                data-prefetch-to={
+                  moduleSlug ? `/${moduleSlug}/questions/history` : undefined
+                }
+                onClick={onOpenHistory}
+              >
                 <History /> Historia nauki
               </DropdownMenuItem>
             </>
@@ -975,14 +981,10 @@ function EmptyState() {
 }
 function LoadingState() {
   return (
-    <div className="space-y-4">
-      <div className="grid gap-4 sm:grid-cols-2 xl:grid-cols-4">
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-36 rounded-xl" />
-        ))}
+    <div role="status" aria-busy="true" aria-label="Ładowanie statystyk">
+      <div aria-hidden="true">
+        <StatisticsSkeleton />
       </div>
-      <Skeleton className="h-72 rounded-2xl" />
-      <Skeleton className="h-64 rounded-2xl" />
     </div>
   );
 }

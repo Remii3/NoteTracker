@@ -1,3 +1,4 @@
+import { useParams } from "react-router";
 import { ChevronLeft, ChevronRight } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
@@ -18,6 +19,7 @@ export function StudyNavigation({
   total,
   onOpenTopic,
 }: Props) {
+  const { moduleSlug } = useParams();
   return (
     <nav
       aria-label="Nawigacja między tematami"
@@ -28,6 +30,11 @@ export function StudyNavigation({
         variant="ghost"
         className="h-auto min-w-0 flex-1 justify-start p-2 sm:max-w-80"
         disabled={!previousTopic}
+        data-prefetch-to={
+          previousTopic
+            ? `/${moduleSlug}/chapters/${previousTopic.chapterId}/${previousTopic.topicId}`
+            : undefined
+        }
         onClick={() => previousTopic && onOpenTopic(previousTopic)}
       >
         <ChevronLeft className="size-5" />
@@ -48,6 +55,11 @@ export function StudyNavigation({
         variant="ghost"
         className="h-auto min-w-0 flex-1 justify-end p-2 sm:max-w-80"
         disabled={!nextTopic}
+        data-prefetch-to={
+          nextTopic
+            ? `/${moduleSlug}/chapters/${nextTopic.chapterId}/${nextTopic.topicId}`
+            : undefined
+        }
         onClick={() => nextTopic && onOpenTopic(nextTopic)}
       >
         <span className="min-w-0 flex-1 text-right">
