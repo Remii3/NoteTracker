@@ -1,18 +1,19 @@
+import { EditorContent, useEditor } from "@tiptap/react";
+
+import { EditorToolbar } from "./editor-toolbar";
 import Highlight from "@tiptap/extension-highlight";
 import Image from "@tiptap/extension-image";
+import type { NoteContent } from "../types/model";
 import Placeholder from "@tiptap/extension-placeholder";
+import StarterKit from "@tiptap/starter-kit";
 import { TableKit } from "@tiptap/extension-table";
 import TextAlign from "@tiptap/extension-text-align";
 import { TextStyleKit } from "@tiptap/extension-text-style";
-import { EditorContent, useEditor } from "@tiptap/react";
 import { useEffect } from "react";
-import StarterKit from "@tiptap/starter-kit";
-import type { NoteContent } from "../types/model";
-import { EditorToolbar } from "./editor-toolbar";
 
 const baseExtensions = [
   StarterKit.configure({
-    heading: { levels: [2, 3] },
+    heading: { levels: [2, 3, 4, 5, 6] },
     link: {
       openOnClick: false,
       autolink: true,

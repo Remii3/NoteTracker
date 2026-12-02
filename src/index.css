@@ -149,7 +149,7 @@
   }
 }
 
-.tiptap-content :where(p, h2, h3, ul, ol, li, blockquote, pre, hr) {
+.tiptap-content :where(p, h1, h2, h3, h4, h5, h6, ul, ol, li, blockquote, pre, hr) {
   margin-top: 0;
   margin-bottom: 0;
 }
@@ -157,6 +157,10 @@
 .tiptap-content .tableWrapper {
   max-width: 100%;
   overflow-x: auto;
+}
+
+.tiptap-content span[style*="font-size"] {
+  line-height: 1.5;
 }
 
 .tiptap-content table {

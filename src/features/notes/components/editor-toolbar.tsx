@@ -7,14 +7,13 @@ import {
   AlignRight,
   Bold,
   Code2,
-  Heading2,
-  Heading3,
+  ChevronDown,
+  Eraser,
   Italic,
   Link,
   List,
   ListOrdered,
   Palette,
-  Pilcrow,
   Quote,
   Redo2,
   Rows3,
@@ -32,6 +31,13 @@ import { useState, type ReactNode } from "react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
+import {
   Popover,
   PopoverContent,
   PopoverTrigger,
@@ -46,8 +52,14 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
       underline: currentEditor.isActive("underline"),
       strike: currentEditor.isActive("strike"),
       paragraph: currentEditor.isActive("paragraph"),
-      heading2: currentEditor.isActive("heading", { level: 2 }),
-      heading3: currentEditor.isActive("heading", { level: 3 }),
+      headingLevel: currentEditor.isActive("heading")
+        ? (currentEditor.getAttributes("heading").level as number)
+        : null,
+      codeBlock: currentEditor.isActive("codeBlock"),
+      fontFamily:
+        (currentEditor.getAttributes("textStyle").fontFamily as string) || "",
+      fontSize:
+        (currentEditor.getAttributes("textStyle").fontSize as string) || "",
       bulletList: currentEditor.isActive("bulletList"),
       orderedList: currentEditor.isActive("orderedList"),
       blockquote: currentEditor.isActive("blockquote"),
@@ -75,31 +87,48 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 overflow-hidden">
         <ToolbarGroup>
-          <ToolbarButton
-            label="Akapit"
-            active={state.paragraph}
-            onClick={() => editor.chain().focus().setParagraph().run()}
-          >
-            <Pilcrow />
-          </ToolbarButton>
-          <ToolbarButton
-            label="Nagłówek 2"
-            active={state.heading2}
-            onClick={() =>
-              editor.chain().focus().toggleHeading({ level: 2 }).run()
+          <ToolbarSelect
+            label="Styl akapitu"
+            value={
+              state.codeBlock
+                ? "codeBlock"
+                : state.blockquote
+                  ? "blockquote"
+                  : state.headingLevel
+                    ? `h${state.headingLevel}`
+                    : state.paragraph ? "paragraph" : ""
             }
-          >
-            <Heading2 />
-          </ToolbarButton>
-          <ToolbarButton
-            label="Nagłówek 3"
-            active={state.heading3}
-            onClick={() =>
-              editor.chain().focus().toggleHeading({ level: 3 }).run()
-            }
-          >
-            <Heading3 />
-          </ToolbarButton>
+            options={[
+              { value: "paragraph", label: "Akapit" },
+              ...headingLevels.map((level) => ({
+                value: `h${level}`,
+                label: `Nagłówek ${level}`,
+              })),
+              { value: "blockquote", label: "Cytat" },
+              { value: "codeBlock", label: "Blok kodu" },
+            ]}
+            onChange={(value) => {
+              const chain = editor.chain().focus().clearNodes();
+              const level = headingLevels.find((level) => value === `h${level}`);
+              if (level) chain.setHeading({ level }).run();
+              else if (value === "blockquote") chain.setBlockquote().run();
+              else if (value === "codeBlock") chain.setCodeBlock().run();
+              else chain.setParagraph().run();
+            }}
+          />
+          <ToolbarSelect
+            label="Krój pisma"
+            value={state.fontFamily}
+            options={fontFamilies}
+            onChange={(value) => {
+              if (value) editor.chain().focus().setFontFamily(value).run();
+              else editor.chain().focus().unsetFontFamily().run();
+            }}
+          />
+          <FontSizeControl
+            editor={editor}
+            value={state.fontSize}
+          />
         </ToolbarGroup>
         <ToolbarGroup>
           <ToolbarButton
@@ -129,6 +158,14 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
             onClick={() => editor.chain().focus().toggleStrike().run()}
           >
             <Strikethrough />
+          </ToolbarButton>
+          <ToolbarButton
+            label="Wyczyść formatowanie"
+            onClick={() =>
+              editor.chain().focus().unsetAllMarks().clearNodes().unsetTextAlign().run()
+            }
+          >
+            <Eraser />
           </ToolbarButton>
           <ToolbarButton
             label="Kod inline"
@@ -223,6 +260,117 @@ export function EditorToolbar({ editor }: { editor: Editor }) {
         </ToolbarGroup>
       </div>
     </div>
+  );
+}
+
+const headingLevels = [2, 3, 4, 5, 6] as const;
+
+const fontFamilies = [
+  { value: "", label: "Domyślna" },
+  { value: "Arial, sans-serif", label: "Arial" },
+  { value: "Verdana, sans-serif", label: "Verdana" },
+  { value: "Georgia, serif", label: "Georgia" },
+  { value: "'Times New Roman', serif", label: "Times New Roman" },
+  { value: "'Courier New', monospace", label: "Courier New" },
+];
+
+function ToolbarSelect({
+  label,
+  value,
+  options,
+  onChange,
+}: {
+  label: string;
+  value: string;
+  options: { value: string; label: string }[];
+  onChange: (value: string) => void;
+}) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button
+            type="button"
+            size="xs"
+            variant="ghost"
+            aria-label={label}
+            title={label}
+          />
+        }
+      >
+        {options.find((option) => option.value === value)?.label ?? label}
+        <ChevronDown />
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="start">
+        <DropdownMenuRadioGroup value={value} onValueChange={onChange}>
+          {options.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              {option.label}
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+function FontSizeControl({ editor, value }: { editor: Editor; value: string }) {
+  const currentSize = value.endsWith("px") ? value.slice(0, -2) : "";
+  const [size, setSize] = useState(currentSize);
+  const [focused, setFocused] = useState(false);
+
+  function applySize() {
+    if (!size.trim()) {
+      if (value) editor.chain().unsetFontSize().run();
+      return;
+    }
+    const number = Number(size);
+    if (!Number.isFinite(number) || number < 8 || number > 96) {
+      setSize(value.endsWith("px") ? value.slice(0, -2) : "");
+      return;
+    }
+    const nextSize = `${number}px`;
+    if (nextSize !== value) editor.chain().setFontSize(nextSize).run();
+  }
+
+  return (
+    <label className="flex items-center gap-1 text-xs text-muted-foreground">
+      <Input
+        type="number"
+        min={8}
+        max={96}
+        step={1}
+        aria-label="Rozmiar czcionki w pikselach"
+        title="Rozmiar czcionki (8–96 px); puste pole przywraca domyślny"
+        placeholder="Auto"
+        value={focused ? size : currentSize}
+        onFocus={() => {
+          setSize(currentSize);
+          setFocused(true);
+        }}
+        onChange={(event) => {
+          const next = event.target.value;
+          setSize(next);
+          const number = Number(next);
+          if (next && Number.isFinite(number) && number >= 8 && number <= 96)
+            editor.chain().setFontSize(`${number}px`).run();
+        }}
+        onBlur={() => {
+          applySize();
+          setFocused(false);
+        }}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+          if (event.key === "Enter") {
+            event.preventDefault();
+            applySize();
+            editor.commands.focus();
+          }
+        }}
+        className="h-7 w-16 px-1.5 text-xs shadow-none focus-visible:ring-0"
+      />
+      px
+    </label>
   );
 }
 
