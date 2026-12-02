@@ -1,4 +1,14 @@
-import { useParams } from "react-router";
+import {
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+  workspaceDescriptionClass,
+} from "@/features/notes/components/workspace-page-styles";
+import {
+  chapterPath,
+  topicPath,
+  modulePath,
+} from "@/features/navigation/paths";
 import {
   ArrowLeft,
   ArrowRight,
@@ -20,10 +30,12 @@ import {
   compareChapterTitles,
   getProgress,
   selectDashboardSummary,
+  selectNextLearningTopic,
 } from "../lib/chapter-selectors";
 import { useMemo, useState } from "react";
 
-import { Button } from "@/components/ui/button";
+import { Link } from "react-router";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import {
   Popover,
@@ -48,6 +60,9 @@ const SORT_LABELS: Record<OverviewSortMode, string> = {
 type Props = {
   chapters: Chapter[];
   moduleName?: string;
+  moduleId: string;
+  onReview: () => void;
+  reviewing?: boolean;
   summary?: LearningSummary | null;
   onOpenChapter: (chapterId: string, topicId: string) => void;
   onImport: () => void;
@@ -58,13 +73,15 @@ type Props = {
 export function ChaptersOverview({
   chapters,
   moduleName,
+  moduleId,
+  onReview,
+  reviewing,
   summary,
   onOpenChapter,
   onImport,
   onSummarize,
   onAddContent,
 }: Props) {
-  const { moduleSlug } = useParams();
   const [query, setQuery] = useState("");
   const [page, setPage] = useState(1);
   const [sortMode, setSortMode] = useState<OverviewSortMode>("manual");
@@ -72,7 +89,7 @@ export function ChaptersOverview({
   const completedTopics =
     summary?.completedTopics ?? localSummary.completedTopics;
   const totalTopics = summary?.totalTopics ?? localSummary.totalTopics;
-  const nextTopic = summary ? summary.nextTopic : localSummary.nextTopic;
+  const nextTopic = selectNextLearningTopic(chapters);
   const moduleProgress = getProgress(completedTopics, totalTopics);
   const filteredChapters = useMemo(() => {
     const phrase = query.trim().toLocaleLowerCase("pl");
@@ -200,16 +217,11 @@ export function ChaptersOverview({
           </SelectContent>
         </Select>
       </AppHeaderActions>
-      <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-        <div className="mx-auto max-w-6xl">
+      <main className={workspacePageClass}>
+        <div className={workspaceContentClass}>
           <div>
-            <p className="mb-2 text-sm font-medium text-primary">
-              {moduleName}
-            </p>
-            <h1 className="text-3xl font-semibold tracking-tight">
-              Wszystkie rozdziały
-            </h1>
-            <p className="mt-2 text-muted-foreground">
+            <h1 className={workspaceTitleClass}>{moduleName ?? "Moduł"}</h1>
+            <p className={workspaceDescriptionClass}>
               {chapters.length}{" "}
               {chapters.length === 1 ? "rozdział" : "rozdziałów"} w ustalonej
               kolejności.
@@ -241,48 +253,75 @@ export function ChaptersOverview({
               {nextTopic ? (
                 <Button
                   className="shrink-0"
-                  data-prefetch-to={`/${moduleSlug}/chapters/${nextTopic.chapterId}/${nextTopic.id}`}
+                  data-prefetch-to={topicPath(nextTopic.id)}
                   onClick={() =>
                     onOpenChapter(nextTopic.chapterId, nextTopic.id)
                   }
                 >
-                  Kontynuuj naukę <ArrowRight />
+                  {completedTopics === 0
+                    ? "Rozpocznij naukę"
+                    : "Kontynuuj naukę"}{" "}
+                  <ArrowRight />
                 </Button>
               ) : totalTopics ? (
-                <div className="flex shrink-0 items-center gap-2 text-sm font-medium text-primary">
-                  <CheckCircle2 className="size-5" /> Moduł ukończony
+                <div className="space-y-3">
+                  <p className="flex items-center gap-2 text-sm font-medium text-primary">
+                    <CheckCircle2 className="size-5" /> Moduł ukończony
+                  </p>
+                  <Button
+                    variant="outline"
+                    disabled={reviewing}
+                    onClick={onReview}
+                  >
+                    {reviewing ? "Otwieranie…" : "Przejrzyj materiał"}
+                  </Button>
                 </div>
               ) : null}
             </div>
           </section>
 
+          <nav aria-label="Widoki modułu" className="mt-6 flex flex-wrap gap-2">
+            {[
+              ["questions", "Baza pytań"],
+              ["gallery", "Galeria"],
+              ["statistics", "Statystyki"],
+              ["exams", "Plany egzaminów"],
+            ].map(([view, label]) => (
+              <Link
+                key={view}
+                to={modulePath(moduleId, view)}
+                className={buttonVariants({ variant: "outline" })}
+              >
+                {label}
+              </Link>
+            ))}
+          </nav>
+          <h2 className="mt-8 text-xl font-semibold">Rozdziały</h2>
           {visibleChapters.length ? (
-            <div className="mt-8 grid gap-4 md:grid-cols-2">
+            <div className="mt-4 grid gap-4 md:grid-cols-2">
               {visibleChapters.map((chapter) => {
+                const next = selectNextLearningTopic([chapter]);
                 const progress = getProgress(
                   chapter.completedTopicsCount,
                   chapter.topicsCount,
                 );
                 return (
-                  <button
+                  <article
                     key={chapter.id}
-                    data-prefetch-to={`/${moduleSlug}/chapters/${chapter.slug}${chapter.firstIncompleteTopicId ? `/${chapter.firstIncompleteTopicId}` : ""}`}
-                    type="button"
-                    className="group rounded-xl border bg-background p-5 text-left transition-colors hover:border-primary/40 hover:bg-muted/20 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                    onClick={() =>
-                      onOpenChapter(
-                        chapter.id,
-                        chapter.firstIncompleteTopicId ??
-                          chapter.topics[0]?.id ??
-                          "",
-                      )
-                    }
+                    className="relative rounded-xl border bg-background p-5 transition-colors hover:border-primary/40"
                   >
                     <div className="mb-5 flex items-start justify-between gap-4">
                       <div className="min-w-0">
-                        <h2 className="truncate font-semibold">
-                          {chapter.title}
-                        </h2>
+                        <h3 className="font-semibold">
+                          <button
+                            type="button"
+                            className="text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                            data-prefetch-to={chapterPath(chapter.id)}
+                            onClick={() => onOpenChapter(chapter.id, "")}
+                          >
+                            {chapter.title}
+                          </button>
+                        </h3>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {chapter.completedTopicsCount} z {chapter.topicsCount}{" "}
                           tematów
@@ -296,10 +335,27 @@ export function ChaptersOverview({
                       value={progress}
                       aria-label={`Postęp rozdziału ${chapter.title}`}
                     />
-                    <div className="mt-4 flex items-center justify-end gap-1 text-xs font-medium text-muted-foreground transition-colors group-hover:text-primary">
-                      Otwórz rozdział <ArrowRight className="size-3.5" />
+                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                      <span className="text-xs text-muted-foreground">
+                        Otwórz rozdział
+                      </span>
+                      {next && (
+                        <Button
+                          className="relative z-10"
+                          size="sm"
+                          variant="outline"
+                          data-prefetch-to={topicPath(next.id)}
+                          onClick={() => onOpenChapter(chapter.id, next.id)}
+                          aria-label={`${chapter.completedTopicsCount ? "Kontynuuj" : "Rozpocznij"}: ${chapter.title}`}
+                        >
+                          {chapter.completedTopicsCount
+                            ? "Kontynuuj"
+                            : "Rozpocznij"}
+                          <ArrowRight />
+                        </Button>
+                      )}
                     </div>
-                  </button>
+                  </article>
                 );
               })}
             </div>

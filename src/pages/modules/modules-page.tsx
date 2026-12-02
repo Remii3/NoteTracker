@@ -1,3 +1,4 @@
+import { modulePath } from "@/features/navigation/paths";
 import { useEffect, useMemo, useState } from "react";
 
 import { ModulePicker } from "@/features/modules/module-picker";
@@ -66,7 +67,7 @@ export function ModulesPage() {
         offlineService={offlineService}
         userId={user.id}
         onSelect={(module) =>
-          navigate(`/${module.slug}`, { state: { moduleId: module.id } })
+          navigate(modulePath(module.id), { state: { moduleId: module.id } })
         }
         onOnboardingFinished={
           onboardingAction
@@ -74,8 +75,8 @@ export function ModulesPage() {
                 setShowGuide(false);
                 const destination =
                   onboardingAction === "import"
-                    ? `/${module.slug}/questions?onboarding=questions`
-                    : `/${module.slug}?onboarding=content`;
+                    ? `${modulePath(module.id)}/questions?onboarding=questions`
+                    : `${modulePath(module.id)}?onboarding=content`;
                 navigate(destination, {
                   replace: true,
                   state: { moduleId: module.id },

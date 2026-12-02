@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 
+import { MemoryRouter } from "react-router";
 import type { ReactNode } from "react";
 import {
   cleanup,
@@ -19,7 +20,9 @@ function render(ui: ReactNode) {
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return testingRender(
-    <QueryClientProvider client={client}>{ui}</QueryClientProvider>,
+    <QueryClientProvider client={client}>
+      <MemoryRouter>{ui}</MemoryRouter>
+    </QueryClientProvider>,
   );
 }
 

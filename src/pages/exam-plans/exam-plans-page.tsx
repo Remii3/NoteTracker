@@ -1,3 +1,13 @@
+import {
+  workspaceDescriptionClass,
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
+import { useParams } from "react-router";
+import { modulePath } from "@/features/navigation/paths";
+import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
 import { examListOptions } from "@/features/navigation/page-query";
 import { userKeys, examKeys } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
@@ -14,7 +24,6 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import {
   AlertTriangle,
-  ArrowLeft,
   CalendarDays,
   CheckCircle2,
   GripVertical,
@@ -22,7 +31,7 @@ import {
   Trash2,
 } from "lucide-react";
 import { useMemo, useState, type ReactNode } from "react";
-import { useNavigate, useParams } from "react-router";
+import { useNavigate } from "react-router";
 
 import {
   AlertDialog,
@@ -72,7 +81,7 @@ function useExamRepository() {
 }
 
 function ExamPlanList() {
-  const { moduleSlug } = useParams();
+  const moduleSlug = useWorkspaceModuleId();
   const { moduleId, moduleName } = useModuleContext();
   const repository = useExamRepository();
   const navigate = useNavigate();
@@ -93,15 +102,17 @@ function ExamPlanList() {
     );
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-5xl space-y-6">
+    <main className={workspacePageClass}>
+      <div className={`${workspaceContentClass} space-y-8`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
-            <p className="text-sm text-muted-foreground">{moduleName}</p>
-            <h1 className="text-2xl font-semibold tracking-tight">
-              Terminy i plany egzaminów
-            </h1>
-            <p className="mt-1 max-w-2xl text-sm text-muted-foreground">
+            <WorkspaceBreadcrumb
+              moduleId={moduleId}
+              moduleName={moduleName}
+              pages={[{ label: "Plany egzaminów" }]}
+            />
+            <h1 className={workspaceTitleClass}>Terminy i plany egzaminów</h1>
+            <p className={`${workspaceDescriptionClass} max-w-2xl`}>
               Każdy egzamin może obejmować inny, także nakładający się zakres.
             </p>
           </div>
@@ -135,7 +146,7 @@ function ExamPlanList() {
                   key={plan.id}
                   type="button"
                   className="rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
-                  data-prefetch-to={`/${moduleSlug}/exams/${plan.id}`}
+                  data-prefetch-to={`${modulePath(moduleSlug)}/exams/${plan.id}`}
                   onClick={() => navigate(plan.id)}
                 >
                   <Card className="h-full cursor-pointer transition-colors hover:border-primary/40">
@@ -182,7 +193,7 @@ function ExamPlanList() {
 }
 
 function ExamTimeline({ planId }: { planId: string }) {
-  const { moduleSlug } = useParams();
+  const { moduleId, moduleName } = useModuleContext();
   const repository = useExamRepository();
   const navigate = useNavigate();
   const [editing, setEditing] = useState(false);
@@ -322,21 +333,24 @@ function ExamTimeline({ planId }: { planId: string }) {
 
   return (
     <>
-      <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-        <div className="mx-auto max-w-5xl space-y-6">
+      <main className={workspacePageClass}>
+        <div className={`${workspaceContentClass} space-y-8`}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
-              <Button
-                variant="ghost"
-                size="icon"
-                data-prefetch-to={`/${moduleSlug}/exams`}
-                onClick={() => navigate("..")}
-              >
-                <ArrowLeft />
-              </Button>
               <div>
-                <h1 className="text-2xl font-semibold">{details.plan.name}</h1>
-                <p className="text-sm text-muted-foreground">
+                <WorkspaceBreadcrumb
+                  moduleId={moduleId}
+                  moduleName={moduleName}
+                  pages={[
+                    {
+                      label: "Plany egzaminów",
+                      to: modulePath(moduleId, "exams"),
+                    },
+                    { label: details.plan.name },
+                  ]}
+                />
+                <h1 className={workspaceTitleClass}>{details.plan.name}</h1>
+                <p className={workspaceDescriptionClass}>
                   Egzamin{" "}
                   {new Intl.DateTimeFormat("pl-PL", {
                     day: "numeric",

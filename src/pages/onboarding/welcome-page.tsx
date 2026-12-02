@@ -1,3 +1,4 @@
+import { modulePath } from "@/features/navigation/paths";
 import {
   ArrowRight,
   FileUp,
@@ -147,7 +148,7 @@ export function WelcomePage() {
         sampleChapters,
         sampleQuestions,
       );
-      navigate(`/${module.slug}/questions?onboarding=questions`, {
+      navigate(`${modulePath(module.id)}/questions?onboarding=questions`, {
         state: { moduleId: module.id },
       });
     } catch {

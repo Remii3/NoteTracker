@@ -1,4 +1,11 @@
-import { useParams } from "react-router";
+import {
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+  workspaceDescriptionClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
+import { topicPath } from "@/features/navigation/paths";
 import { ArrowUpDown, ArrowUpRight, Images, LoaderCircle } from "lucide-react";
 import {
   DropdownMenu,
@@ -47,7 +54,6 @@ export function GalleryPage({
   service,
   onOpenTopic,
 }: Props) {
-  const { moduleSlug } = useParams();
   const [gallerySort, setGallerySort] = useState(sortMode);
   const [sections, setSections] = useState<GalleryChapterSection[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -283,14 +289,16 @@ export function GalleryPage({
           </DropdownMenuContent>
         </DropdownMenu>
       </AppHeaderActions>
-      <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-        <div className="mx-auto max-w-6xl">
+      <main className={workspacePageClass}>
+        <div className={workspaceContentClass}>
           <div>
-            <p className="mb-2 text-sm font-medium text-primary">
-              {moduleName}
-            </p>
-            <h1 className="text-3xl font-semibold tracking-tight">Galeria</h1>
-            <p className="mt-2 text-muted-foreground">
+            <WorkspaceBreadcrumb
+              moduleId={moduleId}
+              moduleName={moduleName}
+              pages={[{ label: "Galeria" }]}
+            />
+            <h1 className={workspaceTitleClass}>Galeria</h1>
+            <p className={workspaceDescriptionClass}>
               Zdjęcia uporządkowane według rozdziałów.
             </p>
           </div>
@@ -300,7 +308,7 @@ export function GalleryPage({
               Galeria wymaga skonfigurowanego Workera zdjęć.
             </div>
           ) : sections.length ? (
-            <div className="mt-10 space-y-10">
+            <div className="mt-8 space-y-8">
               {sections.map((section) => (
                 <section key={section.chapterId}>
                   <div className="mb-4 flex items-end justify-between gap-4">
@@ -428,7 +436,7 @@ export function GalleryPage({
           }}
           descriptionHref={(image) => {
             const target = image as GalleryImage;
-            return `/${moduleSlug}/chapters/${target.chapterId}/${target.topicId}`;
+            return topicPath(target.topicId);
           }}
           onOpenDescription={(item) => openTopic(item as GalleryImage)}
           onRequestNext={requestNextInChapter}

@@ -40,6 +40,7 @@ export function AccountMenu({
         variant="ghost"
         className="group h-auto min-w-0 flex-1 justify-start gap-3 px-2 py-1.5 text-left focus-visible:ring-2 focus-visible:ring-sidebar-ring/70"
         aria-label="Przejdź do ustawień konta"
+        data-prefetch-to="/settings"
         onClick={handleOpenAccount}
       >
         <span className="grid size-9 shrink-0 place-items-center rounded-full bg-secondary text-sm font-semibold text-secondary-foreground">

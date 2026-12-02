@@ -1,10 +1,11 @@
+import { modulePath } from "@/features/navigation/paths";
 import { ChaptersOverview } from "@/features/notes/components/chapters-overview";
 import { useModuleContext } from "@/features/notes/components/module-context";
 import { useState } from "react";
 import { ModuleImportDialog } from "@/features/modules/import/module-import-dialog";
 import { toast } from "@/components/ui/toast-manager";
 import { AiSummaryDialog } from "@/features/summaries/components/ai-summary-dialog";
-import { useNavigate, useParams, useSearchParams } from "react-router";
+import { useNavigate, useSearchParams } from "react-router";
 import { SpotlightGuide } from "@/features/onboarding/components/spotlight-guide";
 import { dismissOnboarding } from "@/features/onboarding/lib/onboarding-storage";
 import { useUser } from "@/features/auth";
@@ -14,10 +15,10 @@ import { ArrowRight, X } from "lucide-react";
 export function ChaptersPage() {
   const user = useUser();
   const navigate = useNavigate();
-  const { moduleSlug = "" } = useParams<{ moduleSlug: string }>();
   const [searchParams] = useSearchParams();
   const isOnboarding = searchParams.get("onboarding") === "content";
   const [guideOpen, setGuideOpen] = useState(isOnboarding);
+  const [reviewing, setReviewing] = useState(false);
   const [importOpen, setImportOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const {
@@ -36,7 +37,7 @@ export function ChaptersPage() {
   function finishOnboarding() {
     dismissOnboarding(user.id);
     setGuideOpen(false);
-    navigate(`/${moduleSlug}`, { replace: true, state: { moduleId } });
+    navigate(modulePath(moduleId), { replace: true, state: { moduleId } });
   }
 
   return (
@@ -44,6 +45,39 @@ export function ChaptersPage() {
       <ChaptersOverview
         chapters={chapters}
         moduleName={moduleName}
+        moduleId={moduleId}
+        reviewing={reviewing}
+        onReview={async () => {
+          if (reviewing) return;
+          setReviewing(true);
+          try {
+            const first = [...chapters]
+              .sort((a, b) => a.position - b.position)
+              .find((chapter) => chapter.topicsCount > 0);
+            if (!first) return;
+            const topics =
+              first.topicsStatus === "loaded"
+                ? first.topics
+                : await loadChapterTopics(first.id);
+            const topic =
+              topics && [...topics].sort((a, b) => a.position - b.position)[0];
+            if (topic) await openChapter(first.id, topic.id);
+            else
+              toast.add({
+                data: { type: "error" },
+                description:
+                  "Nie udało się otworzyć materiału. Spróbuj ponownie.",
+              });
+          } catch {
+            toast.add({
+              data: { type: "error" },
+              description:
+                "Nie udało się otworzyć materiału. Spróbuj ponownie.",
+            });
+          } finally {
+            setReviewing(false);
+          }
+        }}
         summary={learningSummary}
         onOpenChapter={openChapter}
         onImport={() => setImportOpen(true)}
@@ -86,9 +120,12 @@ export function ChaptersPage() {
           <Button
             className="mt-4 w-full"
             onClick={() =>
-              navigate(`/${moduleSlug}/questions?onboarding=questions`, {
-                state: { moduleId },
-              })
+              navigate(
+                `${modulePath(moduleId)}/questions?onboarding=questions`,
+                {
+                  state: { moduleId },
+                },
+              )
             }
           >
             Przejdź do pytań <ArrowRight />

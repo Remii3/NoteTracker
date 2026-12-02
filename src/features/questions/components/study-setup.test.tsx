@@ -81,7 +81,7 @@ it("prevents closing and submitting twice while creating a session", async () =>
     .closest("form")!;
   fireEvent.submit(form);
   fireEvent.submit(form);
-  expect(createSession).toHaveBeenCalledTimes(1);
+  await waitFor(() => expect(createSession).toHaveBeenCalledTimes(1));
   expect(screen.queryByRole("button", { name: "Zamknij" })).toBeNull();
   expect(
     (screen.getByRole("button", { name: "Anuluj" }) as HTMLButtonElement)

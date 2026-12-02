@@ -196,7 +196,7 @@ it("connects settings tabs to panels and supports keyboard navigation without lo
     target: { value: "Nowe imię" },
   });
   const account = screen.getByRole("tab", { name: "Konto" });
-  const preferences = screen.getByRole("tab", { name: "Preferencje" });
+  const preferences = screen.getByRole("tab", { name: "Nauka" });
   expect(account.getAttribute("aria-controls")).toBe(
     screen.getByRole("tabpanel", { name: "Konto" }).id,
   );
@@ -204,11 +204,57 @@ it("connects settings tabs to panels and supports keyboard navigation without lo
   fireEvent.keyDown(account, { key: "ArrowRight" });
   await waitFor(() => expect(document.activeElement).toBe(preferences));
   fireEvent.click(preferences);
-  expect(
-    screen.getByRole("tabpanel", { name: "Preferencje" }).textContent,
-  ).toContain("Preferencje użytkownika");
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Zostań" }));
+  expect((screen.getByLabelText("Imię") as HTMLInputElement).value).toBe(
+    "Nowe imię",
+  );
+  fireEvent.click(preferences);
+  fireEvent.click(screen.getByRole("button", { name: "Zapisz i kontynuuj" }));
+  await waitFor(() =>
+    expect(
+      screen.getByRole("tabpanel", { name: "Nauka" }).textContent,
+    ).toContain("Preferencje użytkownika"),
+  );
   fireEvent.click(account);
   expect((screen.getByLabelText("Imię") as HTMLInputElement).value).toBe(
     "Nowe imię",
   );
+});
+
+it("requires a decision about edits before signing out", async () => {
+  render(
+    <RouterProvider
+      router={createMemoryRouter([{ path: "/", element: <AccountSettings /> }])}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Imię"), {
+    target: { value: "Zmiana" },
+  });
+  fireEvent.click(screen.getByRole("button", { name: "Wyloguj" }));
+  expect(auth.signOut).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Zostań" }));
+  expect(auth.signOut).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: "Wyloguj" }));
+  fireEvent.click(screen.getByRole("button", { name: "Odrzuć zmiany" }));
+  await waitFor(() => expect(auth.signOut).toHaveBeenCalledOnce());
+});
+
+it("reveals invalid fields instead of leaving them behind the confirmation dialog", async () => {
+  render(
+    <RouterProvider
+      router={createMemoryRouter([{ path: "/", element: <AccountSettings /> }])}
+    />,
+  );
+  fireEvent.change(screen.getByLabelText("Imię"), { target: { value: "" } });
+  fireEvent.click(screen.getByRole("tab", { name: "Nauka" }));
+  fireEvent.click(screen.getByRole("button", { name: "Zapisz i kontynuuj" }));
+  await waitFor(() => expect(screen.queryByRole("alertdialog")).toBeNull());
+  await waitFor(() =>
+    expect(document.activeElement).toBe(screen.getByLabelText("Imię")),
+  );
+  expect(screen.getByLabelText("Imię").getAttribute("aria-invalid")).toBe(
+    "true",
+  );
+  expect(auth.updateName).not.toHaveBeenCalled();
 });

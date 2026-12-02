@@ -1,4 +1,13 @@
-import { useParams } from "react-router";
+import {
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+  workspaceDescriptionClass,
+  workspaceSectionTitleClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
+import { modulePath } from "@/features/navigation/paths";
+import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
 import { statisticsOptions } from "@/features/navigation/page-query";
 import {
   BarChart3,
@@ -85,7 +94,7 @@ export function StatisticsPage({
   onOpenHistory,
   cacheScope,
 }: Props) {
-  const { moduleSlug } = useParams();
+  const moduleSlug = useWorkspaceModuleId();
   const [range, setRange] = useState<StatisticsRange>(30);
   const [mode, setMode] = useState<StatisticsMode>("all");
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
@@ -151,7 +160,9 @@ export function StatisticsPage({
           className="max-[360px]:hidden"
           aria-label="Historia nauki"
           data-prefetch-to={
-            moduleSlug ? `/${moduleSlug}/questions/history` : undefined
+            moduleSlug
+              ? `${modulePath(moduleSlug)}/questions/history`
+              : undefined
           }
           onClick={onOpenHistory}
         >
@@ -192,7 +203,9 @@ export function StatisticsPage({
               <DropdownMenuSeparator />
               <DropdownMenuItem
                 data-prefetch-to={
-                  moduleSlug ? `/${moduleSlug}/questions/history` : undefined
+                  moduleSlug
+                    ? `${modulePath(moduleSlug)}/questions/history`
+                    : undefined
                 }
                 onClick={onOpenHistory}
               >
@@ -208,15 +221,23 @@ export function StatisticsPage({
   return (
     <>
       <AppHeaderActions>{controls}</AppHeaderActions>
-      <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-        <div className="mx-auto max-w-6xl space-y-8">
+      <main className={workspacePageClass}>
+        <div className={`${workspaceContentClass} space-y-8`}>
           <header>
             <div>
-              <p className="mb-2 text-sm font-medium text-primary">
-                {moduleName ? moduleName : "Wszystkie moduły"}
-              </p>
-              <h1 className="text-3xl font-semibold">Statystyki</h1>
-              <p className="mt-2 text-muted-foreground">
+              {moduleId ? (
+                <WorkspaceBreadcrumb
+                  moduleId={moduleId}
+                  moduleName={moduleName}
+                  pages={[{ label: "Statystyki" }]}
+                />
+              ) : (
+                <p className="mb-2 text-sm font-medium text-primary">
+                  Wszystkie moduły
+                </p>
+              )}
+              <h1 className={workspaceTitleClass}>Statystyki</h1>
+              <p className={workspaceDescriptionClass}>
                 {moduleId
                   ? "Dokładne dane o module"
                   : "Dokładne ogólne dane o modułach"}
@@ -283,10 +304,10 @@ export function StatisticsPage({
               />
 
               <section className="grid gap-4 lg:grid-cols-[2fr_1fr]">
-                <div className="rounded-2xl border p-5 sm:p-6">
+                <div className="rounded-xl border p-5">
                   <div className="flex flex-wrap items-center justify-between gap-3">
                     <div>
-                      <h2 className="text-lg font-semibold">Aktywność</h2>
+                      <h2 className={workspaceSectionTitleClass}>Aktywność</h2>
                       <p className="text-sm text-muted-foreground">
                         Dzień po dniu w wybranym okresie
                       </p>
@@ -340,19 +361,21 @@ export function StatisticsPage({
               </section>
 
               <section className="grid gap-4 lg:grid-cols-2">
-                <div className="rounded-2xl border p-5 sm:p-6">
+                <div className="rounded-xl border p-5">
                   <div className="flex items-center gap-2">
                     <TrendingUp className="size-5 text-primary" />
-                    <h2 className="text-lg font-semibold">
+                    <h2 className={workspaceSectionTitleClass}>
                       Trend wyników powtórek
                     </h2>
                   </div>
                   <SessionTrendChart sessions={data.sessionTrend} mode={mode} />
                 </div>
-                <div className="rounded-2xl border p-5 sm:p-6">
+                <div className="rounded-xl border p-5">
                   <div className="flex items-center gap-2">
                     <Medal className="size-5 text-primary" />
-                    <h2 className="text-lg font-semibold">Jakość powtórek</h2>
+                    <h2 className={workspaceSectionTitleClass}>
+                      Jakość powtórek
+                    </h2>
                   </div>
                   <ReviewQualityChart data={data} mode={mode} />
                   <div className="mt-5 grid gap-3 sm:grid-cols-3 lg:grid-cols-1 xl:grid-cols-3">
@@ -388,8 +411,8 @@ export function StatisticsPage({
                 <ModulesTable data={data} mode={mode} />
               )}
 
-              <section className="rounded-2xl border p-5 sm:p-6">
-                <h2 className="text-lg font-semibold">
+              <section className="rounded-xl border p-5">
+                <h2 className={workspaceSectionTitleClass}>
                   Ostatnie sesje powtórek
                 </h2>
                 <div className="mt-4 divide-y">
@@ -624,10 +647,10 @@ function WeeklyGoal({ data }: { data: StudyStatistics }) {
     (completedTopics * 100) / data.progress.weeklyGoal.topics,
   );
   return (
-    <div className="rounded-2xl border p-5 sm:p-6">
+    <div className="rounded-xl border p-5">
       <div className="flex items-center gap-2">
         <Target className="size-5 text-primary" />
-        <h2 className="text-lg font-semibold">Cel tygodniowy</h2>
+        <h2 className={workspaceSectionTitleClass}>Cel tygodniowy</h2>
       </div>
       {!data.progress.weeklyGoal.enabled ? (
         <p className="mt-5 text-sm text-muted-foreground">
@@ -848,9 +871,11 @@ function AreasTable({
   mode: StatisticsMode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border">
+    <section className="overflow-hidden rounded-xl border">
       <div className="p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Wyniki powtórek według tematu</h2>
+        <h2 className={workspaceSectionTitleClass}>
+          Wyniki powtórek według tematu
+        </h2>
         <p className="text-sm text-muted-foreground">
           Najpierw pokazujemy materiał wymagający uwagi.
         </p>
@@ -921,9 +946,11 @@ function ModulesTable({
   mode: StatisticsMode;
 }) {
   return (
-    <section className="overflow-hidden rounded-2xl border">
+    <section className="overflow-hidden rounded-xl border">
       <div className="p-5 sm:p-6">
-        <h2 className="text-lg font-semibold">Wyniki powtórek według modułu</h2>
+        <h2 className={workspaceSectionTitleClass}>
+          Wyniki powtórek według modułu
+        </h2>
         <p className="text-sm text-muted-foreground">
           Porównanie wszystkich obszarów nauki.
         </p>

@@ -22,7 +22,7 @@ export function AccountProfileForm({
   disabled,
 }: {
   form: UseFormReturn<z.infer<typeof profileFormSchema>>;
-  onSubmit: (data: z.infer<typeof profileFormSchema>) => Promise<void>;
+  onSubmit: (data: z.infer<typeof profileFormSchema>) => Promise<unknown>;
   disabled: boolean;
 }) {
   return (
@@ -76,7 +76,7 @@ export function AccountPasswordForm({
   disabled,
 }: {
   form: UseFormReturn<z.infer<typeof passwordFormSchema>>;
-  onSubmit: (data: z.infer<typeof passwordFormSchema>) => Promise<void>;
+  onSubmit: (data: z.infer<typeof passwordFormSchema>) => Promise<unknown>;
   disabled: boolean;
 }) {
   return (

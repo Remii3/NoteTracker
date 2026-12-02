@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter } from "react-router";
 import { render } from "@/test/render";
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
@@ -130,12 +131,14 @@ it("loads the complete statistics summary", async () => {
     }),
   };
   render(
-    <StatisticsPage
-      repository={repository}
-      moduleId="module"
-      moduleName="Anatomia"
-      onBack={vi.fn()}
-    />,
+    <MemoryRouter>
+      <StatisticsPage
+        repository={repository}
+        moduleId="module"
+        moduleName="Anatomia"
+        onBack={vi.fn()}
+      />
+    </MemoryRouter>,
   );
 
   expect((await screen.findAllByText("80%")).length).toBeGreaterThan(0);

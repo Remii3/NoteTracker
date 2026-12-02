@@ -1,3 +1,4 @@
+import { modulePath } from "@/features/navigation/paths";
 import {
   useRecentModules,
   type RecentModule,
@@ -10,6 +11,7 @@ import {
   CircleCheck,
   LayoutGrid,
   Trash2,
+  Settings,
 } from "lucide-react";
 import { NavLink, Outlet, useNavigate } from "react-router";
 
@@ -37,6 +39,7 @@ const navigation = [
     end: false,
   },
   { to: "/trash", label: "Kosz", icon: Trash2, end: false },
+  { to: "/settings", label: "Ustawienia", icon: Settings, end: false },
 ] as const;
 
 export function GlobalWorkspace() {
@@ -118,7 +121,7 @@ function GlobalNavigation({
                       }}
                       render={
                         <NavLink
-                          to={`/${module.slug}`}
+                          to={modulePath(module.id)}
                           state={{ moduleId: module.id }}
                           onClick={closeMobileNavigation}
                         />

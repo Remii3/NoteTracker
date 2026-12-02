@@ -1,3 +1,7 @@
+import { isResourceId } from "./paths";
+import { resourceRouteOptions, type ResourceKind } from "./resource-route";
+import { PreferencesRepository } from "@/features/preferences/data/preferences-repository";
+import { preferencesOptions } from "@/features/preferences/data/preferences-query";
 import type { QueryClient } from "@tanstack/react-query";
 import { supabase } from "@/lib/supabase/client";
 import { examKeys, notesKeys } from "@/lib/query-keys";
@@ -41,6 +45,7 @@ import {
 import { routeLoaders } from "./route-loaders";
 
 const globalLoaders = {
+  settings: routeLoaders.settingsPage,
   "": routeLoaders.startPage,
   welcome: routeLoaders.welcomePage,
   modules: routeLoaders.modulesPage,
@@ -79,7 +84,12 @@ export function navigationTarget(value: string, origin: string) {
     return null;
   if (segments.length > 1 && Object.hasOwn(globalLoaders, segments[0]))
     return null;
-  return segments;
+  if (["c", "t", "s"].includes(segments[0]))
+    return segments.length === 2 ? segments : null;
+  if (segments[0] === "m") return segments.length >= 2 ? segments : null;
+  return segments.length <= 1 && Object.hasOwn(globalLoaders, segments[0] ?? "")
+    ? segments
+    : null;
 }
 
 export async function prefetchPage(
@@ -87,7 +97,27 @@ export async function prefetchPage(
   userId: string,
   segments: string[],
 ) {
-  const [slug = "", view = "", chapterSlug, topicSlug] = segments;
+  if (["c", "t", "s"].includes(segments[0])) {
+    const kind = segments[0] as ResourceKind;
+    const resource = await client.fetchQuery(
+      resourceRouteOptions(userId, kind, segments[1]),
+    );
+    if (!resource) return;
+    segments =
+      kind === "s"
+        ? ["m", resource.moduleId, "study", "session", segments[1]]
+        : [
+            "m",
+            resource.moduleId,
+            "chapters",
+            resource.chapterId ?? "",
+            resource.topicId ?? "",
+          ];
+  }
+  const isModule = segments[0] === "m";
+  const [slug = "", view = "", chapterSlug, topicSlug] = isModule
+    ? segments.slice(1)
+    : segments;
   const timezone = Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
   const modules = new SupabaseModulesRepository(supabase, userId);
   const offline = new OfflineModuleService(
@@ -104,10 +134,18 @@ export async function prefetchPage(
         stats,
       ),
     );
-  if (Object.hasOwn(globalLoaders, slug)) {
+  if (!isModule && Object.hasOwn(globalLoaders, slug)) {
     const code = globalLoaders[slug as keyof typeof globalLoaders]();
     let data: Promise<unknown> = Promise.resolve();
     switch (slug) {
+      case "settings":
+        data = client.prefetchQuery(
+          preferencesOptions(
+            userId,
+            new PreferencesRepository(supabase, userId),
+          ),
+        );
+        break;
       case "":
         data = Promise.all([
           client.prefetchQuery(onboardingOptions(userId, modules)),
@@ -147,11 +185,11 @@ export async function prefetchPage(
     await Promise.all([code, data]);
     return;
   }
-  if (!Object.hasOwn(moduleLoaders, view)) return;
+  if (!isModule || !slug || !Object.hasOwn(moduleLoaders, view)) return;
   const code = Promise.all([
     routeLoaders.modulePage(),
     moduleLoaders[view as keyof typeof moduleLoaders](),
-    ...(view === "chapters"
+    ...(view === "chapters" && topicSlug
       ? [
           import("@/features/notes/hooks/use-rich-text-module").then(
             ({ loadRichTextModule }) => loadRichTextModule(),
@@ -168,9 +206,11 @@ export async function prefetchPage(
       repository: modules,
       findOffline: (id: string) => offline.find(id),
     };
-    const moduleId = await client.fetchQuery(
-      moduleSlugQueryOptions({ ...input, moduleSlug: slug }, client),
-    );
+    const moduleId = isResourceId(slug)
+      ? slug
+      : await client.fetchQuery(
+          moduleSlugQueryOptions({ ...input, moduleSlug: slug }, client),
+        );
     if (!moduleId) return;
     await client.fetchQuery(moduleQueryOptions({ ...input, moduleId }));
     const key = notesKeys.snapshot(userId, moduleId);
@@ -197,15 +237,11 @@ export async function prefetchPage(
           : await client.fetchQuery(
               chapterReadOptions(key, repository, chapter.id),
             );
-      const topic =
-        topics.find(
-          (item) => item.id === topicSlug || item.slug === topicSlug,
-        ) ??
-        (!topicSlug
-          ? (topics.find(
-              (item) => item.id === chapter.firstIncompleteTopicId,
-            ) ?? topics[0])
-          : undefined);
+      // A chapter overview needs its topic list, not a topic's editor content.
+      if (!topicSlug) return;
+      const topic = topics.find(
+        (item) => item.id === topicSlug || item.slug === topicSlug,
+      );
       if (topic && !topic.contentLoaded)
         await client.prefetchQuery(
           topicReadOptions(key, repository, chapter.id, topic.id),

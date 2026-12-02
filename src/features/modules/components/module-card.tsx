@@ -1,3 +1,4 @@
+import { modulePath } from "@/features/navigation/paths";
 import {
   BookOpen,
   Download,
@@ -48,7 +49,7 @@ export function ModuleCard({
       <button
         type="button"
         className="w-full text-left outline-none"
-        data-prefetch-to={`/${module.slug}`}
+        data-prefetch-to={modulePath(module.id)}
         onClick={onSelect}
       >
         <BookOpen className="size-5 text-primary" />

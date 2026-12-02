@@ -8,17 +8,15 @@ import {
 import { notesKeys } from "@/lib/query-keys";
 const reads = vi.hoisted(() => ({
   module: vi.fn().mockResolvedValue({ id: "module", slug: "biology" }),
-  chapters: vi
-    .fn()
-    .mockResolvedValue([
-      {
-        id: "chapter",
-        slug: "intro",
-        topics: [],
-        topicsCount: 1,
-        topicsStatus: "idle",
-      },
-    ]),
+  chapters: vi.fn().mockResolvedValue([
+    {
+      id: "chapter",
+      slug: "intro",
+      topics: [],
+      topicsCount: 1,
+      topicsStatus: "idle",
+    },
+  ]),
   summary: vi.fn().mockResolvedValue(null),
   topics: vi
     .fn()
@@ -66,7 +64,8 @@ it("excludes external URLs, auth flows and fragment links", () => {
     "mailto:student@example.com",
   ])
     expect(navigationTarget(path, origin)).toBeNull();
-  expect(navigationTarget("/biology/chapters/intro/first", origin)).toEqual([
+  expect(navigationTarget("/m/biology/chapters/intro/first", origin)).toEqual([
+    "m",
     "biology",
     "chapters",
     "intro",
@@ -78,12 +77,14 @@ it("warms the same chapter and content requests used after clicking, without dup
   const client = createQueryClient();
   try {
     await prefetchPage(client, "user", [
+      "m",
       "biology",
       "chapters",
       "intro",
       "first",
     ]);
     await prefetchPage(client, "user", [
+      "m",
       "biology",
       "chapters",
       "intro",
@@ -102,6 +103,64 @@ it("warms the same chapter and content requests used after clicking, without dup
     expect(reads.chapters).toHaveBeenCalledTimes(1);
     expect(reads.topics).toHaveBeenCalledTimes(1);
     expect(reads.content).toHaveBeenCalledTimes(1);
+  } finally {
+    client.clear();
+  }
+});
+
+it("treats a module named settings as a module during prefetch", async () => {
+  const client = createQueryClient();
+  try {
+    expect(navigationTarget("/m/settings", "https://app.example.com")).toEqual([
+      "m",
+      "settings",
+    ]);
+    expect(navigationTarget("/m", "https://app.example.com")).toBeNull();
+    expect(navigationTarget("/biology", "https://app.example.com")).toBeNull();
+    await prefetchPage(client, "user", ["m", "settings"]);
+    expect(reads.module).toHaveBeenCalledWith("settings");
+    expect(reads.chapters).toHaveBeenCalled();
+  } finally {
+    client.clear();
+  }
+});
+
+it("prefetches a topic by ID using the same metadata and content cache as direct navigation", async () => {
+  const client = createQueryClient();
+  const moduleId = "10000000-0000-4000-8000-000000000001";
+  try {
+    client.setQueryData(["resource-route", "user", "t", "topic"], {
+      moduleId,
+      chapterId: "chapter",
+      topicId: "topic",
+    });
+    expect(navigationTarget("/t/topic", "https://app.example.com")).toEqual([
+      "t",
+      "topic",
+    ]);
+    await prefetchPage(client, "user", ["t", "topic"]);
+    expect(reads.module).toHaveBeenCalledWith(moduleId);
+    expect(reads.topics).toHaveBeenCalledWith("chapter");
+    expect(reads.content).toHaveBeenCalledWith("chapter", "topic");
+    expect(
+      client.getQueryData(notesKeys.snapshot("user", moduleId)),
+    ).toBeTruthy();
+  } finally {
+    client.clear();
+  }
+});
+
+it("prefetches a chapter overview without downloading topic content", async () => {
+  const client = createQueryClient();
+  const moduleId = "10000000-0000-4000-8000-000000000001";
+  try {
+    client.setQueryData(["resource-route", "user", "c", "chapter"], {
+      moduleId,
+      chapterId: "chapter",
+    });
+    await prefetchPage(client, "user", ["c", "chapter"]);
+    expect(reads.topics).toHaveBeenCalledWith("chapter");
+    expect(reads.content).not.toHaveBeenCalled();
   } finally {
     client.clear();
   }

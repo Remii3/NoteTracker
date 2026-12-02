@@ -6,6 +6,7 @@ import {
   isChapterCompleted,
   selectDashboardSummary,
   selectVisibleChapters,
+  selectNextLearningTopic,
 } from "./chapter-selectors";
 
 function topic(id: string, title: string, completed = false): Topic {
@@ -86,4 +87,46 @@ describe("chapter selectors", () => {
       selectVisibleChapters(chapters, "", "completed").map((item) => item.id),
     ).toEqual(["c10", "c2", "empty"]);
   });
+});
+
+it("continues learning in authored order even when the displayed chapters and topics are reordered", () => {
+  const first = chapter(
+    "first",
+    "Pierwszy",
+    [
+      { ...topic("later", "Później"), position: 2000 },
+      { ...topic("earlier", "Wcześniej"), position: 1000 },
+    ],
+    1000,
+  );
+  const second = chapter(
+    "second",
+    "Drugi",
+    [topic("second-topic", "Inny")],
+    2000,
+  );
+  expect(selectNextLearningTopic([second, first])).toEqual({
+    chapterId: "first",
+    id: "earlier",
+  });
+});
+it("uses unloaded chapter metadata without skipping to a later loaded chapter", () => {
+  const first = {
+    ...chapter("first", "Pierwszy", [], 1000),
+    topicsStatus: "idle" as const,
+    firstIncompleteTopicId: "not-loaded",
+    topicsCount: 1,
+  };
+  const second = chapter("second", "Drugi", [topic("loaded", "Inny")], 2000);
+  expect(selectNextLearningTopic([second, first])).toEqual({
+    chapterId: "first",
+    id: "not-loaded",
+  });
+});
+it("does not offer a finished topic from stale summary metadata", () => {
+  const finished = {
+    ...chapter("first", "Pierwszy", [topic("done", "Gotowy", true)], 1000),
+    firstIncompleteTopicId: "done",
+  };
+  expect(selectNextLearningTopic([finished])).toBeNull();
 });

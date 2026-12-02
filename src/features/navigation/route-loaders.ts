@@ -1,4 +1,8 @@
 export const routeLoaders = {
+  settingsPage: () =>
+    import("@/pages/settings/settings-page").then(({ SettingsPage }) => ({
+      Component: SettingsPage,
+    })),
   startPage: () =>
     import("@/pages/onboarding/start-page").then(({ StartPage }) => ({
       Component: StartPage,

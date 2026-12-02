@@ -1,13 +1,24 @@
-import { useState } from "react";
+import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate } from "react-router";
+import { useNavigate, useBlocker } from "react-router";
 import { LoaderCircle, LogOut, UserRound } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type * as z from "zod";
 import { Button } from "@/components/ui/button";
 import { Tabs, TabsList, TabsTrigger, TabsContent } from "@/components/ui/tabs";
 import { toast } from "@/components/ui/toast-manager";
-import { PreferencesPanel } from "@/features/preferences/components/preferences-panel";
+import {
+  AlertDialog,
+  AlertDialogContent,
+  AlertDialogHeader,
+  AlertDialogTitle,
+  AlertDialogDescription,
+  AlertDialogFooter,
+} from "@/components/ui/alert-dialog";
+import {
+  PreferencesPanel,
+  type PreferencesDraftController,
+} from "@/features/preferences/components/preferences-panel";
 import { InstallAppButton } from "@/features/pwa";
 import { getAuthErrorMessage } from "./auth-error";
 import { useAuth } from "./auth-context";
@@ -22,6 +33,34 @@ export function AccountSettings() {
   const { isSigningOut, handleSignOut } = useSignOut();
   const navigate = useNavigate();
   const [isDeleting, setIsDeleting] = useState(false);
+  const [tab, setTab] = useState("account");
+  const [pendingTab, setPendingTab] = useState<string | null>(null);
+  const [confirming, setConfirming] = useState(false);
+  const [pendingSignOut, setPendingSignOut] = useState(false);
+  const leaving = useRef(false);
+  const saving = useRef(false);
+  const controllers = useRef(new Map<string, PreferencesDraftController>());
+  const [preferenceStatus, setPreferenceStatus] = useState({
+    dirty: false,
+    busy: false,
+  });
+  const register = useCallback(
+    (key: string, controller: PreferencesDraftController) => {
+      controllers.current.set(key, controller);
+      const values = [...controllers.current.values()];
+      const dirty = values.some((value) => value.dirty),
+        busy = values.some((value) => value.busy);
+      setPreferenceStatus((old) =>
+        old.dirty === dirty && old.busy === busy ? old : { dirty, busy },
+      );
+    },
+    [],
+  );
+  const learningController = useCallback(
+    (value: PreferencesDraftController) => register("learning", value),
+    [register],
+  );
+
   const profileForm = useForm<z.infer<typeof profileFormSchema>>({
     resolver: zodResolver(profileFormSchema),
     defaultValues: { name: user ? getUserDisplayName(user) : "" },
@@ -38,7 +77,112 @@ export function AccountSettings() {
     profileForm.formState.isSubmitting ||
     passwordForm.formState.isSubmitting ||
     isDeleting ||
-    isSigningOut;
+    isSigningOut ||
+    preferenceStatus.busy ||
+    confirming;
+  const dirty =
+    profileForm.formState.isDirty ||
+    passwordForm.formState.isDirty ||
+    preferenceStatus.dirty;
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) =>
+      !leaving.current &&
+      dirty &&
+      currentLocation.pathname !== nextLocation.pathname,
+  );
+  useEffect(() => {
+    if (!dirty) return;
+    const warn = (event: BeforeUnloadEvent) => {
+      event.preventDefault();
+      event.returnValue = "";
+    };
+    window.addEventListener("beforeunload", warn);
+    return () => window.removeEventListener("beforeunload", warn);
+  }, [dirty]);
+  function cancelLeave() {
+    setPendingTab(null);
+    setPendingSignOut(false);
+    if (blocker.state === "blocked") blocker.reset();
+  }
+  function continueLeave() {
+    if (pendingSignOut) {
+      setPendingSignOut(false);
+      void signOutAndLeave();
+    } else if (pendingTab) {
+      setTab(pendingTab);
+      setPendingTab(null);
+    } else if (blocker.state === "blocked") blocker.proceed();
+  }
+  async function signOutAndLeave() {
+    leaving.current = true;
+    try {
+      if (await handleSignOut()) navigate("/");
+    } finally {
+      leaving.current = false;
+    }
+  }
+  function showFormError(section: string, focus: () => void) {
+    cancelLeave();
+    setTab(section);
+    setTimeout(focus, 0);
+  }
+  function discardAndLeave() {
+    profileForm.reset();
+    passwordForm.reset();
+    for (const controller of controllers.current.values()) controller.discard();
+    continueLeave();
+  }
+  async function saveAndLeave() {
+    if (isSubmitting || saving.current) return;
+    saving.current = true;
+    setConfirming(true);
+    try {
+      if (profileForm.formState.isDirty) {
+        let ok = false;
+        await profileForm.handleSubmit(async (values) => {
+          ok = await submitProfile(values);
+        })();
+        if (!ok) {
+          showFormError("account", () => profileForm.setFocus("name"));
+          return;
+        }
+      }
+      if (passwordForm.formState.isDirty) {
+        let ok = false;
+        await passwordForm.handleSubmit(async (values) => {
+          ok = await submitPassword(values);
+        })();
+        if (!ok) {
+          showFormError("account", () => {
+            const errors = passwordForm.formState.errors;
+            passwordForm.setFocus(
+              errors.oldPassword
+                ? "oldPassword"
+                : errors.newPassword
+                  ? "newPassword"
+                  : errors.newPasswordConfirmation
+                    ? "newPasswordConfirmation"
+                    : "oldPassword",
+            );
+          });
+          return;
+        }
+      }
+      for (const controller of controllers.current.values())
+        if (controller.dirty && !(await controller.save())) {
+          showFormError("preferences", () =>
+            document
+              .querySelector<HTMLElement>('[aria-invalid="true"]')
+              ?.focus(),
+          );
+          return;
+        }
+      continueLeave();
+    } finally {
+      saving.current = false;
+      setConfirming(false);
+    }
+  }
   if (!user) return null;
   const userId = user.id;
 
@@ -51,10 +195,12 @@ export function AccountSettings() {
         data: { type: "success" },
         description: "Zaktualizowano imię.",
       });
+      return true;
     } catch (error) {
       profileForm.setError("root", {
         message: getAuthErrorMessage(error, "update-name"),
       });
+      return false;
     }
   }
 
@@ -67,16 +213,18 @@ export function AccountSettings() {
         data: { type: "success" },
         description: "Zmieniono hasło.",
       });
+      return true;
     } catch (error) {
       passwordForm.setError("root", {
         message: getAuthErrorMessage(error, "update-password"),
       });
+      return false;
     }
   }
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full max-w-3xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+    <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
+      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
         <header className="space-y-2">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-full bg-secondary">
@@ -93,10 +241,17 @@ export function AccountSettings() {
           </div>
         </header>
 
-        <Tabs defaultValue="account">
+        <Tabs
+          value={tab}
+          onValueChange={(value) => {
+            if (isSubmitting || !value || value === tab) return;
+            if (dirty) setPendingTab(String(value));
+            else setTab(String(value));
+          }}
+        >
           <TabsList aria-label="Ustawienia użytkownika" className="w-full">
             <TabsTrigger value="account">Konto</TabsTrigger>
-            <TabsTrigger value="preferences">Preferencje</TabsTrigger>
+            <TabsTrigger value="preferences">Nauka</TabsTrigger>
           </TabsList>
           <TabsContent value="account" keepMounted className="space-y-8">
             <AccountProfileForm
@@ -121,8 +276,9 @@ export function AccountSettings() {
                 variant="outline"
                 className="mt-5"
                 disabled={isSubmitting}
-                onClick={async () => {
-                  if (await handleSignOut()) navigate("/");
+                onClick={() => {
+                  if (dirty) setPendingSignOut(true);
+                  else void signOutAndLeave();
                 }}
               >
                 {isSigningOut ? (
@@ -141,11 +297,51 @@ export function AccountSettings() {
               onBusyChange={setIsDeleting}
             />
           </TabsContent>
-          <TabsContent value="preferences">
-            <PreferencesPanel userId={userId} />
+          <TabsContent value="preferences" keepMounted>
+            <PreferencesPanel
+              userId={userId}
+              onControllerChange={learningController}
+            />
           </TabsContent>
         </Tabs>
       </div>
+      <AlertDialog
+        open={
+          pendingSignOut || Boolean(pendingTab) || blocker.state === "blocked"
+        }
+        onOpenChange={(open) => {
+          if (!open && !isSubmitting) cancelLeave();
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Niezapisane zmiany</AlertDialogTitle>
+            <AlertDialogDescription>
+              Zapisz ustawienia przed przejściem dalej albo odrzuć wprowadzone
+              zmiany.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter className="flex-wrap">
+            <Button
+              variant="outline"
+              disabled={isSubmitting}
+              onClick={cancelLeave}
+            >
+              Zostań
+            </Button>
+            <Button
+              variant="destructive"
+              disabled={isSubmitting}
+              onClick={discardAndLeave}
+            >
+              Odrzuć zmiany
+            </Button>
+            <Button disabled={isSubmitting} onClick={() => void saveAndLeave()}>
+              {confirming ? "Zapisywanie…" : "Zapisz i kontynuuj"}
+            </Button>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </main>
   );
 }

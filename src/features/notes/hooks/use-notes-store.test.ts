@@ -244,3 +244,57 @@ it("uses prefetched module data on mount without another request", async () => {
     client.clear();
   }
 });
+
+it("clears old arrow destinations during reordering and reloads them after saving", async () => {
+  const chapter = initialChapters[0];
+  const current = chapter.topics[chapter.topics.length - 2];
+  const last = chapter.topics[chapter.topics.length - 1];
+  const repository = Object.create(memoryNotesRepository);
+  repository.getTopicNavigation = vi
+    .fn()
+    .mockResolvedValueOnce({
+      previous: null,
+      next: { topicId: last.id },
+      currentIndex: 1,
+      total: chapter.topics.length,
+    })
+    .mockResolvedValue({
+      previous: { topicId: last.id },
+      next: null,
+      currentIndex: 2,
+      total: chapter.topics.length,
+    });
+  let saved!: () => void;
+  repository.reorderTopics = vi.fn().mockReturnValue(
+    new Promise<void>((resolve) => {
+      saved = resolve;
+    }),
+  );
+  repository.listChapters = vi.fn().mockResolvedValue([chapter]);
+  repository.getLearningSummary = vi.fn().mockResolvedValue(null);
+  const { result } = renderHook(() =>
+    useNotesStore({ repository, initialChapters: [chapter] }),
+  );
+  await act(async () => {
+    await result.current.loadTopicNavigation(current.id);
+  });
+  expect(result.current.topicNavigation?.next?.topicId).toBe(last.id);
+  const previous = result.current.chapters;
+  const reordered = [
+    { ...chapter, topics: [...chapter.topics.slice(0, -2), last, current] },
+  ];
+  act(() => result.current.previewChapters(() => reordered));
+  expect(result.current.topicNavigation).toBeNull();
+  let pending!: Promise<boolean>;
+  act(() => {
+    pending = result.current.commitDrag(previous, reordered, "topic", last.id);
+  });
+  expect(result.current.topicNavigation).toBeNull();
+  await act(async () => {
+    saved();
+    await pending;
+  });
+  expect(repository.getTopicNavigation).toHaveBeenLastCalledWith(current.id);
+  expect(result.current.topicNavigation?.next).toBeNull();
+  expect(result.current.topicNavigation?.previous?.topicId).toBe(last.id);
+});

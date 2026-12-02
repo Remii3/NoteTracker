@@ -1,8 +1,9 @@
+import { resourceRouteKey } from "@/features/navigation/resource-route";
 import { useExpandedChapterTopics } from "../hooks/use-expanded-chapter-topics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notesKeys } from "@/lib/query-keys";
-import { Outlet, useNavigate, useLocation } from "react-router";
+import { Outlet, useNavigate, useLocation, useParams } from "react-router";
 import { LoadError } from "@/components/load-error";
 import {
   WorkspaceLoadingSkeleton,
@@ -82,6 +83,8 @@ export function ModuleWorkspace({
 }: Props) {
   const appNavigate = useNavigate();
   const { pathname } = useLocation();
+  const { topicId: requestedTopicId, topicSlug: legacyTopicSlug } = useParams();
+  const isTopicRoute = Boolean(requestedTopicId || legacyTopicSlug);
   const queryClient = useQueryClient();
   const user = useUser();
   const onNotesWrite = useCallback(
@@ -193,6 +196,21 @@ export function ModuleWorkspace({
     blockDirtyNavigation: isOnline,
   });
 
+  useEffect(() => {
+    for (const chapter of chapters) {
+      queryClient.setQueryData(resourceRouteKey(user.id, "c", chapter.id), {
+        moduleId,
+        chapterId: chapter.id,
+      });
+      for (const topic of chapter.topics)
+        queryClient.setQueryData(resourceRouteKey(user.id, "t", topic.id), {
+          moduleId,
+          chapterId: chapter.id,
+          topicId: topic.id,
+        });
+    }
+  }, [chapters, moduleId, queryClient, user.id]);
+
   const noteSync = useNoteSync({
     scope: draftScope,
     repository,
@@ -212,7 +230,7 @@ export function ModuleWorkspace({
     currentSyncConflict.topicId !== dismissedSyncConflictId,
   );
   const { richTextModule, preloadRichTextEditor } = useRichTextModule(
-    activeView === "notes",
+    activeView === "notes" && Boolean(topicId),
   );
   const {
     addDialogOpen,
@@ -240,7 +258,7 @@ export function ModuleWorkspace({
     initialChapterId: chapterId,
   });
   useExpandedChapterTopics(chapters, expandedChapters, loadChapterTopics);
-  const showsRichTextEditor = activeView === "notes";
+  const showsRichTextEditor = activeView === "notes" && Boolean(topicId);
   const {
     sensors,
     handleDragCancel: handleSidebarDragCancel,
@@ -249,8 +267,6 @@ export function ModuleWorkspace({
     handleDragStart: handleSidebarDragStart,
   } = useWorkspaceDnd({
     chapters,
-    chapterId,
-    topicId,
     isSaving: notesStore.isSaving,
     sortMode,
     previewChapters: notesStore.previewChapters,
@@ -258,7 +274,6 @@ export function ModuleWorkspace({
     commitDrag: notesStore.commitDrag,
     expandChapter,
     setError: setSidebarError,
-    navigateToChapter,
     loadChapterTopics,
   });
   const {
@@ -351,7 +366,7 @@ export function ModuleWorkspace({
   );
 
   function selectChapter(item: Chapter) {
-    navigateToChapter(item.id, item.firstIncompleteTopicId ?? "");
+    navigateToChapter(item.id);
     expandChapter(item.id);
   }
 
@@ -457,6 +472,7 @@ export function ModuleWorkspace({
       richTextModule,
       storageError,
       topicNavigation: notesStore.topicNavigation,
+      topicNavigationLoading: notesStore.topicNavigationLoading,
       expandChapter,
       getDraftContent,
       loadChapterTopics,
@@ -552,6 +568,7 @@ export function ModuleWorkspace({
       ? {
           open: true,
           chapters: orderedChapters,
+          initialChapterId: chapterId || undefined,
           onOpenChange: setAddDialogOpen,
           onAddChapter: addChapter,
           onAddTopics: addTopics,
@@ -638,6 +655,7 @@ export function ModuleWorkspace({
         header={
           notesStore.isLoading ||
           (activeView === "notes" &&
+            isTopicRoute &&
             !notesStore.loadFailed &&
             chapter &&
             chapter.topicsStatus !== "error" &&

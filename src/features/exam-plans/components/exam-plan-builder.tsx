@@ -1,3 +1,9 @@
+import {
+  workspaceDescriptionClass,
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/features/notes/components/workspace-page-styles";
 import { userKeys, examKeys } from "@/lib/query-keys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1086,24 +1092,24 @@ export function ExamPlanBuilder({
   );
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <main className={workspacePageClass}>
+      <div className={`${workspaceContentClass} space-y-8`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
-            <Button variant="ghost" size="icon" onClick={requestCancel}>
-              <ArrowLeft />
-            </Button>
             <div>
-              <h1 className="text-2xl font-semibold">
+              <h1 className={workspaceTitleClass}>
                 {initialDetails ? "Edytuj plan egzaminu" : "Nowy plan egzaminu"}
               </h1>
-              <p className="text-sm text-muted-foreground">
+              <p className={workspaceDescriptionClass}>
                 {step === "scope"
                   ? "Najpierw wybierz termin i materiał."
                   : "Dostosuj tempo i sprawdź prognozę."}
               </p>
             </div>
           </div>
+          <Button variant="outline" onClick={requestCancel}>
+            <ArrowLeft /> Wróć do planów
+          </Button>
           <ol
             className="flex items-center gap-2 text-xs"
             aria-label="Etapy kreatora"

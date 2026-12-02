@@ -1,4 +1,15 @@
-import { useCallback, useEffect } from "react";
+import {
+  ResourceRouteContext,
+  useWorkspaceModuleId,
+} from "@/features/navigation/resource-route";
+import {
+  modulePath,
+  chapterPath,
+  topicPath,
+  sessionPath,
+} from "@/features/navigation/paths";
+import { useLocation } from "react-router";
+import { useCallback, useEffect, useContext } from "react";
 import { useBlocker, useMatches, useNavigate, useParams } from "react-router";
 
 import type { Chapter } from "../types/model";
@@ -23,19 +34,42 @@ export function useWorkspaceRoute({
 }: Options) {
   const matches = useMatches();
   const navigate = useNavigate();
-  const { moduleSlug = "", studyMode: routeStudyMode } = useParams<{
-    moduleSlug: string;
-    studyMode?: string;
-  }>();
-  const basePath = `/${moduleSlug}`;
+  const resource = useContext(ResourceRouteContext);
+  const moduleId = useWorkspaceModuleId();
+  const {
+    chapterId: routeChapterId,
+    topicId: routeTopicId,
+    studyMode: routeStudyMode,
+  } = useParams();
+  const location = useLocation();
+  const basePath = modulePath(moduleId);
   const leafMatch = matches.at(-1);
-  const routeHandle = leafMatch?.handle as ModuleRouteHandle | undefined;
-  const activeView = routeHandle?.activeView ?? "chapters";
-  const chapterSlug = leafMatch?.params.chapterSlug ?? "";
-  const topicSlug = leafMatch?.params.topicSlug ?? "";
-  const chapter = chapters.find(
-    (item) => item.slug === chapterSlug || item.id === chapterSlug,
+  // Index routes can have no handle; inherit their parent's view metadata.
+  const routeHandle = matches.reduce<Partial<ModuleRouteHandle>>(
+    (inherited, match) => ({
+      ...inherited,
+      ...(match.handle as Partial<ModuleRouteHandle> | undefined),
+    }),
+    {},
   );
+  const activeView = routeHandle?.activeView ?? "chapters";
+  const chapterSlug =
+    resource?.chapterId ??
+    routeChapterId ??
+    leafMatch?.params.chapterSlug ??
+    "";
+  const topicSlug = routeTopicId ?? leafMatch?.params.topicSlug ?? "";
+  // Optimistic moves update the hierarchy before the route metadata is refreshed.
+  // A topic's stable URL follows its ID, even while its parent changes.
+  const chapter =
+    (routeTopicId
+      ? chapters.find((item) =>
+          item.topics.some((topic) => topic.id === routeTopicId),
+        )
+      : undefined) ??
+    chapters.find(
+      (item) => item.slug === chapterSlug || item.id === chapterSlug,
+    );
   const topic = chapter?.topics.find(
     (item) => item.slug === topicSlug || item.id === topicSlug,
   );
@@ -51,15 +85,12 @@ export function useWorkspaceRoute({
     (nextChapterId: string, nextTopicId = "", replace = false) => {
       const nextChapter = chapters.find((item) => item.id === nextChapterId);
       if (!nextChapter) return;
-      const nextTopic = nextChapter.topics.find(
-        (item) => item.id === nextTopicId,
-      );
-      const path = nextTopic
-        ? `${basePath}/chapters/${nextChapter.slug}/${nextTopic.slug}`
-        : `${basePath}/chapters/${nextChapter.slug}${nextTopicId ? `/${nextTopicId}` : ""}`;
+      const path = nextTopicId
+        ? topicPath(nextTopicId)
+        : chapterPath(nextChapter.id);
       navigate(path, { replace });
     },
-    [basePath, chapters, navigate],
+    [chapters, navigate],
   );
   const navigateHome = useCallback(
     () => navigate(basePath),
@@ -90,8 +121,9 @@ export function useWorkspaceRoute({
     [basePath, navigate],
   );
   const navigateStudySession = useCallback(
-    (mode: string, id: string) => navigate(`${basePath}/study/${mode}/${id}`),
-    [basePath, navigate],
+    (_mode: string, id: string) =>
+      navigate(sessionPath(id), { state: { moduleId } }),
+    [navigate, moduleId],
   );
 
   const navigationBlocker = useBlocker(
@@ -113,25 +145,22 @@ export function useWorkspaceRoute({
       return;
     }
     if (chapter.topicsStatus !== "loaded") return;
-    if (topic) {
-      if (chapterSlug !== chapter.slug || topicSlug !== topic.slug) {
-        navigate(`${basePath}/chapters/${chapter.slug}/${topic.slug}`, {
-          replace: true,
-        });
-      }
-      return;
-    }
-
-    const firstTopic = chapter.topics[0];
-    if (firstTopic) {
-      navigate(`${basePath}/chapters/${chapter.slug}/${firstTopic.slug}`, {
-        replace: true,
-      });
-    } else if (chapterSlug !== chapter.slug || topicSlug) {
-      navigate(`${basePath}/chapters/${chapter.slug}`, { replace: true });
-    }
+    const destination = topic
+      ? topicPath(topic.id)
+      : topicSlug && chapter.topics[0]
+        ? topicPath(chapter.topics[0].id)
+        : chapterPath(chapter.id);
+    // Canonicalize legacy hierarchy links once the resource has been loaded.
+    if (location.pathname !== destination)
+      navigate(
+        { pathname: destination, search: location.search, hash: location.hash },
+        { replace: true },
+      );
   }, [
     activeView,
+    location.pathname,
+    location.search,
+    location.hash,
     basePath,
     chapter,
     chapterSlug,

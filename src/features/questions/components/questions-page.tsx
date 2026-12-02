@@ -1,4 +1,11 @@
 import {
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+  workspaceDescriptionClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
+import {
   useRemoveQuestion,
   useImportQuestions,
 } from "../hooks/use-question-mutations";
@@ -362,24 +369,24 @@ export function QuestionsPage({
           if (view === "questions")
             listScrollTop.current = event.currentTarget.scrollTop;
         }}
-        className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12"
+        className={workspacePageClass}
       >
-        <div className="mx-auto max-w-6xl">
+        <div className={workspaceContentClass}>
           <div>
-            <p className="mb-2 text-sm font-medium text-primary">
-              {moduleName}
-            </p>
-            <h1
-              ref={listHeading}
-              tabIndex={-1}
-              className="text-3xl font-semibold"
-            >
+            {moduleId && (
+              <WorkspaceBreadcrumb
+                moduleId={moduleId}
+                moduleName={moduleName}
+                pages={[{ label: "Baza pytań" }]}
+              />
+            )}
+            <h1 ref={listHeading} tabIndex={-1} className={workspaceTitleClass}>
               Baza pytań
             </h1>
             {initialLoading ? (
               <Skeleton className="mt-2 h-6 w-64" />
             ) : (
-              <p className="mt-2 text-muted-foreground">
+              <p className={workspaceDescriptionClass}>
                 {total} pytań przygotowanych do nauki.
               </p>
             )}

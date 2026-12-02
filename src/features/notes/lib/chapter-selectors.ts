@@ -82,3 +82,19 @@ export function selectVisibleChapters(
     return statusOrder || first.position - second.position;
   });
 }
+
+// Learning follows the authored order, independently of display sorting/search.
+export function selectNextLearningTopic(chapters: Chapter[]) {
+  for (const chapter of [...chapters].sort(
+    (a, b) => a.position - b.position || a.id.localeCompare(b.id),
+  )) {
+    const id =
+      chapter.topicsStatus === "loaded"
+        ? [...chapter.topics]
+            .sort((a, b) => a.position - b.position || a.id.localeCompare(b.id))
+            .find((topic) => !topic.completed)?.id
+        : chapter.firstIncompleteTopicId;
+    if (id) return { chapterId: chapter.id, id };
+  }
+  return null;
+}

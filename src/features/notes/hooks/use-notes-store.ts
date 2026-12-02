@@ -88,6 +88,7 @@ export function useNotesStore({
   const cacheSequenceRef = useRef(0);
   const searchRequestRef = useRef(0);
   const navigationRequestRef = useRef(0);
+  const navigationTopicRef = useRef<string | null>(null);
   const [isLoading, setIsLoading] = useState(loadOnMount && !cachedSnapshot);
   const [searchResults, setSearchResults] = useState<Chapter[] | null>(null);
   const [isSearching, setIsSearching] = useState(false);
@@ -95,6 +96,7 @@ export function useNotesStore({
     useState<LearningSummary | null>(cachedSnapshot?.learningSummary ?? null);
   const [topicNavigation, setTopicNavigation] =
     useState<TopicNavigation | null>(null);
+  const [topicNavigationLoading, setTopicNavigationLoading] = useState(false);
   const [pendingOperations, setPendingOperations] = useState(0);
   const [loadFailed, setLoadFailed] = useState(false);
   const [contentErrors, setContentErrors] = useState<Record<string, string>>(
@@ -340,6 +342,9 @@ export function useNotesStore({
   const loadTopicNavigation = useCallback(
     async (topicId: string) => {
       const requestId = ++navigationRequestRef.current;
+      navigationTopicRef.current = topicId;
+      setTopicNavigationLoading(true);
+      setTopicNavigation(null);
       try {
         const navigation = await repository.getTopicNavigation(topicId);
         if (requestId === navigationRequestRef.current)
@@ -350,6 +355,9 @@ export function useNotesStore({
           getErrorMessage(caughtError, "Nie udało się pobrać nawigacji."),
         );
         return null;
+      } finally {
+        if (requestId === navigationRequestRef.current)
+          setTopicNavigationLoading(false);
       }
     },
     [repository],
@@ -439,14 +447,21 @@ export function useNotesStore({
 
   const previewChapters = useCallback(
     (updater: (chapters: Chapter[]) => Chapter[]) => {
+      ++navigationRequestRef.current;
+      setTopicNavigationLoading(true);
+      setTopicNavigation(null);
       applyChapters(updater(materializeChapters(stateRef.current)));
     },
     [applyChapters],
   );
 
   const restoreChapters = useCallback(
-    (snapshot: Chapter[]) => applyChapters(snapshot),
-    [applyChapters],
+    (snapshot: Chapter[]) => {
+      applyChapters(snapshot);
+      if (navigationTopicRef.current)
+        void loadTopicNavigation(navigationTopicRef.current);
+    },
+    [applyChapters, loadTopicNavigation],
   );
 
   const commitDrag = useCallback(
@@ -502,11 +517,19 @@ export function useNotesStore({
         );
         return false;
       } finally {
+        if (navigationTopicRef.current)
+          await loadTopicNavigation(navigationTopicRef.current);
         operationLockRef.current = false;
         setPendingOperations((count) => Math.max(0, count - 1));
       }
     },
-    [applyChapters, refreshAfterWrite, repository, onWrite],
+    [
+      applyChapters,
+      refreshAfterWrite,
+      repository,
+      onWrite,
+      loadTopicNavigation,
+    ],
   );
 
   const addChapterWithTopics = useCallback(
@@ -674,6 +697,7 @@ export function useNotesStore({
     searchResults,
     learningSummary,
     topicNavigation,
+    topicNavigationLoading,
     previewChapters,
     removeItem,
     removeItems,

@@ -1,3 +1,4 @@
+import { ResourceRouteContext } from "@/features/navigation/resource-route";
 // @vitest-environment jsdom
 import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
 import { render } from "@/test/render";
@@ -39,12 +40,12 @@ it("recognizes the module statistics route", () => {
   const router = createMemoryRouter(
     [
       {
-        path: "/:moduleSlug/*",
+        path: "/m/:moduleSlug/*",
         element: <Workspace />,
         handle: routeHandle.statistics,
       },
     ],
-    { initialEntries: ["/m/statistics"] },
+    { initialEntries: ["/m/m/statistics"] },
   );
   render(<RouterProvider router={router} />);
   expect(screen.getByText("statistics")).toBeTruthy();
@@ -67,7 +68,7 @@ it("keeps route state in a parent layout while rendering a child page", () => {
   const router = createMemoryRouter(
     [
       {
-        path: "/:moduleSlug",
+        path: "/m/:moduleSlug",
         element: <Layout />,
         children: [
           {
@@ -78,7 +79,7 @@ it("keeps route state in a parent layout while rendering a child page", () => {
         ],
       },
     ],
-    { initialEntries: ["/m/gallery"] },
+    { initialEntries: ["/m/m/gallery"] },
   );
   render(<RouterProvider router={router} />);
   expect(screen.getByText("gallery")).toBeTruthy();
@@ -95,11 +96,11 @@ it("keeps a deep link unchanged when the initial chapter load failed", () => {
     });
     return <span data-testid="path">{window.location.pathname}</span>;
   }
-  const path = "/m/chapters/chapter/topic";
+  const path = "/m/m/chapters/chapter/topic";
   const router = createMemoryRouter(
     [
       {
-        path: "/:moduleSlug/chapters/:chapterSlug/:topicSlug",
+        path: "/m/:moduleSlug/chapters/:chapterSlug/:topicSlug",
         element: <Workspace />,
         handle: routeHandle.chapter,
       },
@@ -140,12 +141,12 @@ it("stops after a failed chapter request until the user retries", async () => {
   const router = createMemoryRouter(
     [
       {
-        path: "/:moduleSlug/chapters/:chapterSlug",
+        path: "/c/:chapterId",
         element: <Workspace />,
         handle: routeHandle.chapter,
       },
     ],
-    { initialEntries: [`/m/chapters/${chapter.slug}`] },
+    { initialEntries: [`/c/${chapter.id}`] },
   );
   render(<RouterProvider router={router} />);
   await screen.findByText("error");
@@ -179,28 +180,142 @@ it("navigates immediately to an unloaded chapter and retains the requested topic
   const router = createMemoryRouter(
     [
       {
-        path: "/:moduleSlug",
-        Component: Workspace,
+        element: (
+          <ResourceRouteContext.Provider
+            value={{ moduleId: "module", chapterId: chapter.id }}
+          >
+            <Workspace />
+          </ResourceRouteContext.Provider>
+        ),
         children: [
-          { index: true, element: null },
+          { path: "/m/:moduleSlug", element: null },
+          { path: "/t/:topicId", element: null, handle: routeHandle.chapter },
           {
-            path: "chapters/:chapterSlug/:topicSlug?",
+            path: "/c/:chapterId",
             element: null,
             handle: routeHandle.chapter,
           },
         ],
       },
     ],
-    { initialEntries: ["/biology"] },
+    { initialEntries: ["/m/biology"] },
   );
   render(<RouterProvider router={router} />);
   fireEvent.click(
     screen.getByRole("button", { name: "Open unloaded chapter" }),
   );
   await waitFor(() =>
-    expect(router.state.location.pathname).toBe(
-      `/biology/chapters/${chapter.slug}/requested-topic`,
-    ),
+    expect(router.state.location.pathname).toBe("/t/requested-topic"),
   );
   expect(resolveChapterTopics).toHaveBeenCalledWith(chapter.id);
 });
+
+it("replaces legacy topic links with stable IDs while preserving search and hash", async () => {
+  const chapter = { ...initialChapters[0], topicsStatus: "loaded" as const };
+  const topic = chapter.topics[0];
+  function Workspace() {
+    useWorkspaceRoute({
+      chapters: [chapter],
+      isTopicDirty: () => false,
+      resolveChapterTopics: vi.fn(),
+    });
+    return <Outlet />;
+  }
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <ResourceRouteContext.Provider
+            value={{ moduleId: "module", chapterId: chapter.id }}
+          >
+            <Workspace />
+          </ResourceRouteContext.Provider>
+        ),
+        children: [
+          {
+            path: "/m/:moduleSlug/chapters/:chapterSlug/:topicSlug",
+            element: null,
+            handle: routeHandle.chapter,
+          },
+          { path: "/t/:topicId", element: null, handle: routeHandle.chapter },
+        ],
+      },
+    ],
+    {
+      initialEntries: [
+        `/m/biology/chapters/${chapter.slug}/${topic.slug}?from=today#note`,
+      ],
+    },
+  );
+  render(<RouterProvider router={router} />);
+  await waitFor(() =>
+    expect(router.state.location.pathname).toBe(`/t/${topic.id}`),
+  );
+  expect(router.state.location.search).toBe("?from=today");
+  expect(router.state.location.hash).toBe("#note");
+  expect(router.state.historyAction).toBe("REPLACE");
+});
+
+it("keeps a populated chapter overview open instead of redirecting to its first topic", async () => {
+  const chapter = { ...initialChapters[0], topicsStatus: "loaded" as const };
+  function Workspace() {
+    const route = useWorkspaceRoute({
+      chapters: [chapter],
+      isTopicDirty: () => false,
+      resolveChapterTopics: vi.fn(),
+    });
+    return <span>{route.chapter?.title}</span>;
+  }
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/c/:chapterId",
+        element: <Workspace />,
+        handle: routeHandle.chapter,
+      },
+    ],
+    { initialEntries: [`/c/${chapter.id}`] },
+  );
+  render(<RouterProvider router={router} />);
+  await screen.findByText(chapter.title);
+  expect(router.state.location.pathname).toBe(`/c/${chapter.id}`);
+});
+
+it.each(["/m/biology/questions", "/m/biology/questions/history"])(
+  "keeps questions active for nested routes without their own view metadata: %s",
+  (path) => {
+    function Workspace() {
+      const route = useWorkspaceRoute({
+        chapters: [],
+        isTopicDirty: () => false,
+        resolveChapterTopics: vi.fn(),
+      });
+      return <span>{route.activeView}</span>;
+    }
+    const router = createMemoryRouter(
+      [
+        {
+          element: <Workspace />,
+          children: [
+            {
+              path: "/m/:moduleSlug/questions",
+              handle: { activeView: "questions" },
+              children: [
+                { index: true, element: null },
+                {
+                  path: "history",
+                  handle: { moduleView: "question-history" },
+                  element: null,
+                },
+              ],
+            },
+          ],
+        },
+      ],
+      { initialEntries: [path] },
+    );
+    render(<RouterProvider router={router} />);
+    expect(screen.getByText("questions")).toBeTruthy();
+    expect(screen.queryByText("chapters")).toBeNull();
+  },
+);

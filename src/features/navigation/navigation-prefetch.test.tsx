@@ -34,7 +34,7 @@ it("waits for intent, cancels on leave, and supports buttons with a destination"
     <>
       <NavigationPrefetch />
       <a href="/modules">Modules</a>
-      <button data-prefetch-to="/biology">Module</button>
+      <button data-prefetch-to="/m/biology">Module</button>
     </>,
   );
   const link = view.getByText("Modules");
@@ -47,6 +47,7 @@ it("waits for intent, cancels on leave, and supports buttons with a destination"
   fireEvent.pointerOver(view.getByText("Module"));
   await tick(150);
   expect(mocks.prefetch).toHaveBeenCalledWith(expect.anything(), "user", [
+    "m",
     "biology",
   ]);
 });

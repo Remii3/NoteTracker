@@ -1,3 +1,5 @@
+import { sessionPath } from "@/features/navigation/paths";
+import { Navigate, useLocation } from "react-router";
 import { useNavigate, useParams, useSearchParams } from "react-router";
 import { useUser } from "@/features/auth";
 
@@ -6,6 +8,7 @@ import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function StudySessionPage() {
   const user = useUser();
+  const location = useLocation();
   const { sessionId = "" } = useParams<{ sessionId: string }>();
   const [searchParams] = useSearchParams();
   const navigate = useNavigate();
@@ -13,6 +16,14 @@ export function StudySessionPage() {
     useModuleContext();
 
   if (!questionsRepository || !sessionId) return null;
+  if (location.pathname !== sessionPath(sessionId))
+    return (
+      <Navigate
+        to={`${sessionPath(sessionId)}${location.search}${location.hash}`}
+        replace
+        state={location.state}
+      />
+    );
 
   return (
     <StudySession

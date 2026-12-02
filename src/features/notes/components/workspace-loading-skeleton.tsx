@@ -1,3 +1,8 @@
+import {
+  workspaceLoadingPageClass,
+  workspaceContentClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { ChapterOverviewSkeleton } from "./chapter-overview";
 import { cn } from "cn";
 import { SidebarMenuSub } from "@/components/ui/sidebar";
 import {
@@ -9,8 +14,7 @@ import {
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
 
-const pageClass =
-  "min-h-0 flex-1 overflow-hidden px-5 py-8 sm:px-8 lg:px-12 lg:py-12";
+const pageClass = workspaceLoadingPageClass;
 
 function HeadingSkeleton({ eyebrow = true }: { eyebrow?: boolean }) {
   return (
@@ -57,7 +61,7 @@ export function ModuleCardsSkeleton() {
 }
 function ChapterCardsSkeleton() {
   return (
-    <div className="mt-8 grid gap-4 md:grid-cols-2">
+    <div className="mt-4 grid gap-4 md:grid-cols-2">
       {Array.from({ length: 4 }, (_, index) => (
         <div key={index} className="rounded-xl border bg-background p-5">
           <div className="mb-5 flex justify-between gap-4">
@@ -68,8 +72,9 @@ function ChapterCardsSkeleton() {
             <Skeleton className="h-5 w-9" />
           </div>
           <Skeleton className="h-2 w-full" />
-          <div className="mt-4 flex justify-end">
+          <div className="mt-4 flex items-center justify-between gap-3">
             <Skeleton className="h-4 w-28" />
+            <Skeleton className="h-8 w-32" />
           </div>
         </div>
       ))}
@@ -79,7 +84,7 @@ function ChapterCardsSkeleton() {
 function ChaptersSkeleton() {
   return (
     <>
-      <HeadingSkeleton />
+      <HeadingSkeleton eyebrow={false} />
       <section className="mt-6 rounded-xl border bg-muted/20 p-5">
         <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
           <div className="min-w-0 flex-1">
@@ -95,6 +100,12 @@ function ChaptersSkeleton() {
           <Skeleton className="h-9 w-44 shrink-0" />
         </div>
       </section>
+      <div className="mt-6 flex flex-wrap gap-2">
+        {[0, 1, 2, 3].map((index) => (
+          <Skeleton key={index} className="h-9 w-28" />
+        ))}
+      </div>
+      <Skeleton className="mt-8 h-7 w-32" />
       <ChapterCardsSkeleton />
     </>
   );
@@ -113,7 +124,7 @@ export function TopicLoadingSkeleton({
       aria-busy="true"
       aria-label="Ładowanie rozdziału"
     >
-      <div className="mx-auto max-w-6xl space-y-10" aria-hidden="true">
+      <div className={`${workspaceContentClass} space-y-8`} aria-hidden="true">
         <div className="flex items-start justify-between gap-4">
           <div className="min-w-0 flex-1">
             {chapterTitle ? (
@@ -123,7 +134,7 @@ export function TopicLoadingSkeleton({
             ) : (
               <Skeleton className="mb-2 h-5 w-52" />
             )}
-            <Skeleton className="h-9 w-80 max-w-full sm:h-10" />
+            <Skeleton className="h-9 w-80 max-w-full" />
           </div>
           <div className="flex items-center gap-2">
             <Skeleton className="size-4 rounded-sm" />
@@ -170,7 +181,7 @@ export function TodayLoadingSkeleton() {
       aria-busy="true"
       aria-label="Ładowanie planu dnia"
     >
-      <div className="mx-auto max-w-6xl space-y-6" aria-hidden="true">
+      <div className={`${workspaceContentClass} space-y-8`} aria-hidden="true">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <Skeleton className="h-5 w-40" />
@@ -306,11 +317,13 @@ export function WorkspaceLoadingSkeleton({
   pathname?: string;
   moduleName?: string;
 }) {
-  const [scope = "", view = ""] = pathname?.split("/").filter(Boolean) ?? [
-    "module",
-  ];
+  const segments = pathname?.split("/").filter(Boolean) ?? [];
+  const scope = segments[0] ?? "";
+  const view = scope === "m" ? (segments[2] ?? "") : "";
   if (pathname === "/") return <TodayLoadingSkeleton />;
-  if (view === "chapters")
+  if (scope === "c" || (view === "chapters" && !segments[4]))
+    return <ChapterOverviewSkeleton />;
+  if (view === "chapters" || scope === "t")
     return <TopicLoadingSkeleton moduleName={moduleName} />;
   const variant = [
     "modules",
@@ -318,11 +331,41 @@ export function WorkspaceLoadingSkeleton({
     "statistics",
     "trash",
     "welcome",
+    "settings",
   ].includes(scope)
     ? scope
-    : view || "chapters";
+    : scope === "s"
+      ? "study"
+      : view || "chapters";
   let content: ReactNode;
-  if (variant === "chapters") content = <ChaptersSkeleton />;
+  if (variant === "settings")
+    content = (
+      <>
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-11 rounded-full" />
+          <div>
+            <Skeleton className="h-8 w-40" />
+            <Skeleton className="mt-2 h-5 w-56" />
+          </div>
+        </div>
+        <div className="mt-8 flex gap-2 rounded-lg bg-muted p-1">
+          {[0, 1].map((index) => (
+            <Skeleton key={index} className="h-9 min-w-0 flex-1" />
+          ))}
+        </div>
+        <div className="mt-6 space-y-6">
+          {[0, 1].map((index) => (
+            <div key={index} className="space-y-4 rounded-xl border p-6">
+              <Skeleton className="h-6 w-24" />
+              <Skeleton className="h-4 w-3/4" />
+              <Skeleton className="h-9 w-full" />
+              <Skeleton className="h-9 w-28" />
+            </div>
+          ))}
+        </div>
+      </>
+    );
+  else if (variant === "chapters") content = <ChaptersSkeleton />;
   else if (variant === "modules")
     content = (
       <>
@@ -388,7 +431,7 @@ export function WorkspaceLoadingSkeleton({
     content = (
       <>
         <HeadingSkeleton />
-        <div className="mt-8 grid gap-4 md:grid-cols-2">
+        <div className="mt-4 grid gap-4 md:grid-cols-2">
           {[0, 1, 2, 3].map((index) => (
             <div key={index} className="space-y-4 rounded-xl border p-5">
               <Skeleton className="h-6 w-3/4" />
@@ -414,6 +457,7 @@ export function WorkspaceLoadingSkeleton({
           ? "Ładowanie modułu"
           : ((
               {
+                settings: "Ładowanie ustawień",
                 modules: "Ładowanie modułów",
                 calendar: "Ładowanie kalendarza",
                 statistics: "Ładowanie statystyk",
@@ -431,7 +475,7 @@ export function WorkspaceLoadingSkeleton({
         className={
           variant === "modules" || variant === "trash"
             ? undefined
-            : "mx-auto max-w-6xl"
+            : workspaceContentClass
         }
         aria-hidden="true"
       >
@@ -442,7 +486,11 @@ export function WorkspaceLoadingSkeleton({
 }
 
 export function WorkspaceActionsSkeleton({ pathname }: { pathname?: string }) {
-  const topic = pathname?.includes("/chapters/");
+  if (pathname === "/settings") return null;
+  const topic =
+    pathname?.includes("/chapters/") ||
+    pathname?.startsWith("/c/") ||
+    pathname?.startsWith("/t/");
   return (
     <div
       role="status"

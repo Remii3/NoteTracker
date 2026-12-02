@@ -32,6 +32,7 @@ type Props = {
   richTextModule: RichTextModule | null;
   storageError: string | null;
   topicNavigation: TopicNavigation | null;
+  topicNavigationLoading?: boolean;
   expandChapter: (chapterId: string) => void;
   getDraftContent: (topic: Topic) => NoteContent;
   loadChapterTopics: (chapterId: string) => Promise<Topic[] | null>;
@@ -66,6 +67,7 @@ export function ChapterWorkspace({
   richTextModule,
   storageError,
   topicNavigation,
+  topicNavigationLoading,
   expandChapter,
   getDraftContent,
   loadChapterTopics,
@@ -179,6 +181,7 @@ export function ChapterWorkspace({
       )}
       {!isEditing && topic && (
         <StudyNavigation
+          loading={topicNavigationLoading}
           previousTopic={topicNavigation?.previous ?? null}
           nextTopic={topicNavigation?.next ?? null}
           currentIndex={topicNavigation?.currentIndex ?? 0}

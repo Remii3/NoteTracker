@@ -1,3 +1,4 @@
+import { LegacyModuleRedirect } from "@/features/navigation/legacy-module-redirect";
 import { NavigationPrefetch } from "@/features/navigation/navigation-prefetch";
 import { routeLoaders } from "@/features/navigation/route-loaders";
 import { AuthPage } from "@/pages/auth/auth-page";
@@ -70,6 +71,11 @@ const router = createBrowserRouter([
                 HydrateFallback: WorkspaceLoading,
               },
               {
+                path: "settings",
+                lazy: routeLoaders.settingsPage,
+                HydrateFallback: WorkspaceLoading,
+              },
+              {
                 path: "trash",
                 lazy: routeLoaders.trashPage,
                 HydrateFallback: WorkspaceLoading,
@@ -77,54 +83,74 @@ const router = createBrowserRouter([
             ],
           },
           {
-            path: "/:moduleSlug",
+            path: "/:legacyModuleSlug/*",
+            element: <LegacyModuleRedirect />,
+          },
+          {
             lazy: routeLoaders.modulePage,
             HydrateFallback: WorkspaceLoading,
             children: [
               {
-                index: true,
-                lazy: routeLoaders.chaptersPage,
-              },
-              {
-                path: "chapters/:chapterSlug/:topicSlug?",
+                path: "/c/:chapterId",
                 lazy: routeLoaders.chapterPage,
                 handle: { activeView: "notes" },
               },
               {
-                path: "gallery",
-                lazy: routeLoaders.galleryPage,
-                handle: { activeView: "gallery" },
+                path: "/t/:topicId",
+                lazy: routeLoaders.chapterPage,
+                handle: { activeView: "notes" },
               },
               {
-                path: "statistics",
-                lazy: routeLoaders.moduleStatisticsPage,
-                handle: { activeView: "statistics" },
-              },
-              {
-                path: "exams/:examPlanId?",
-                lazy: routeLoaders.examPlansPage,
-                handle: { activeView: "exams", moduleView: "exams" },
-              },
-              {
-                path: "questions",
-                lazy: routeLoaders.questionsPage,
-                handle: { activeView: "questions" },
-                children: [
-                  { index: true, element: null },
-                  {
-                    path: "history",
-                    lazy: routeLoaders.questionHistoryPage,
-                    handle: {
-                      moduleView: "question-history",
-                      activeView: "questions",
-                    },
-                  },
-                ],
-              },
-              {
-                path: "study/:studyMode/:sessionId",
+                path: "/s/:sessionId",
                 lazy: routeLoaders.studySessionPage,
                 handle: { activeView: "questions" },
+              },
+              {
+                path: "/m/:moduleSlug",
+                children: [
+                  { index: true, lazy: routeLoaders.chaptersPage },
+                  {
+                    path: "chapters/:chapterSlug/:topicSlug?",
+                    lazy: routeLoaders.chapterPage,
+                    handle: { activeView: "notes" },
+                  },
+                  {
+                    path: "gallery",
+                    lazy: routeLoaders.galleryPage,
+                    handle: { activeView: "gallery" },
+                  },
+                  {
+                    path: "statistics",
+                    lazy: routeLoaders.moduleStatisticsPage,
+                    handle: { activeView: "statistics" },
+                  },
+                  {
+                    path: "exams/:examPlanId?",
+                    lazy: routeLoaders.examPlansPage,
+                    handle: { activeView: "exams", moduleView: "exams" },
+                  },
+                  {
+                    path: "questions",
+                    lazy: routeLoaders.questionsPage,
+                    handle: { activeView: "questions" },
+                    children: [
+                      { index: true, element: null },
+                      {
+                        path: "history",
+                        lazy: routeLoaders.questionHistoryPage,
+                        handle: {
+                          moduleView: "question-history",
+                          activeView: "questions",
+                        },
+                      },
+                    ],
+                  },
+                  {
+                    path: "study/:studyMode/:sessionId",
+                    lazy: routeLoaders.studySessionPage,
+                    handle: { activeView: "questions" },
+                  },
+                ],
               },
             ],
           },

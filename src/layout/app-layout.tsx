@@ -3,6 +3,8 @@ import {
   useContext,
   useMemo,
   useState,
+  useLayoutEffect,
+  type CSSProperties,
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
@@ -20,8 +22,7 @@ import {
 import { AppHeaderActionsProvider } from "@/layout/app-header-actions";
 import { BookOpen } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
-import { InAppReviewReminder } from "@/features/preferences/components/in-app-review-reminder";
-import { AccountSettingsSheet } from "@/features/auth/account-settings-sheet";
+import { ThemeToggle } from "@/features/theme";
 import {
   ModuleSidebarSkeleton,
   WorkspaceActionsSkeleton,
@@ -55,41 +56,42 @@ export function AppLayoutHost() {
   const pending = navigation.state === "loading";
   const currentModule = matches.find((match) => match.params.moduleSlug)?.params
     .moduleSlug;
-  const nextSegment = navigation.location?.pathname.split("/")[1];
-  const globalSegments = [
-    "",
-    "welcome",
-    "modules",
-    "calendar",
-    "statistics",
-    "trash",
-  ];
+  const nextSegments = navigation.location?.pathname.split("/").filter(Boolean);
   const nextModule =
-    nextSegment && !globalSegments.includes(nextSegment)
-      ? nextSegment
+    nextSegments?.[0] === "m"
+      ? decodeURIComponent(nextSegments[1] ?? "")
       : undefined;
-  const changingModule = pending && currentModule !== nextModule;
+  const currentResource = matches.some(
+    (match) =>
+      match.params.chapterId || match.params.topicId || match.params.sessionId,
+  );
+  const nextResource = ["c", "t", "s"].includes(nextSegments?.[0] ?? "");
+  const changingModule =
+    pending &&
+    (nextResource
+      ? !(currentModule || currentResource)
+      : currentResource && nextModule
+        ? false
+        : currentModule !== nextModule);
 
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
   const [account, setAccount] = useState<HTMLDivElement | null>(null);
   const [overlay, setOverlay] = useState<HTMLDivElement | null>(null);
-  const [accountOpen, setAccountOpen] = useState(false);
   const slots = useMemo(
     () => ({
       sidebar,
       header,
       account,
       overlay,
-      openAccount: () => setAccountOpen(true),
+      openAccount: () => navigate("/settings"),
     }),
-    [sidebar, header, account, overlay],
+    [sidebar, header, account, overlay, navigate],
   );
   return (
     <LayoutSlotsContext.Provider value={slots}>
       <AppLayoutFrame
         onOpenHome={() => navigate("/")}
-        accountSettings={{ open: accountOpen, onOpenChange: setAccountOpen }}
         pending={pending}
         sidebar={
           <>
@@ -158,30 +160,45 @@ function AppLayoutFrame({
   overlay,
   sidebar,
   pending = false,
-  accountSettings,
 }: AppLayoutProps & {
   pending?: boolean;
-  accountSettings?: { open: boolean; onOpenChange: (open: boolean) => void };
 }) {
   const [headerActionsTarget, setHeaderActionsTarget] =
     useState<HTMLDivElement | null>(null);
-  const [accountSettingsOpen, setAccountSettingsOpen] = useState(false);
+  const navigate = useNavigate();
+  const [footer, setFooter] = useState<HTMLDivElement | null>(null);
+  const [footerHeight, setFooterHeight] = useState<number>();
+  useLayoutEffect(() => {
+    if (!footer) return;
+    const measure = () => {
+      const height = footer.getBoundingClientRect().height;
+      if (height > 0) setFooterHeight(height);
+    };
+    measure();
+    if (typeof ResizeObserver === "undefined") return;
+    const observer = new ResizeObserver(measure);
+    observer.observe(footer);
+    return () => observer.disconnect();
+  }, [footer]);
 
   return (
     <>
-      <InAppReviewReminder />
-      <SidebarProvider>
+      <SidebarProvider
+        style={
+          {
+            "--workspace-footer-height": footerHeight
+              ? `${footerHeight}px`
+              : undefined,
+          } as CSSProperties
+        }
+      >
         <Sidebar>
           <AppSidebarHeader onOpenHome={onOpenHome} />
           <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
             {sidebar}
           </div>
-          <SidebarFooter className="shrink-0 border-t">
-            {accountMenu(() =>
-              accountSettings
-                ? accountSettings.onOpenChange(true)
-                : setAccountSettingsOpen(true),
-            )}
+          <SidebarFooter ref={setFooter} className="shrink-0 border-t">
+            {accountMenu(() => navigate("/settings"))}
           </SidebarFooter>
         </Sidebar>
         <AppHeaderActionsProvider target={headerActionsTarget}>
@@ -204,10 +221,6 @@ function AppLayoutFrame({
           </SidebarInset>
         </AppHeaderActionsProvider>
         {overlay}
-        <AccountSettingsSheet
-          open={accountSettings?.open ?? accountSettingsOpen}
-          onOpenChange={accountSettings?.onOpenChange ?? setAccountSettingsOpen}
-        />
       </SidebarProvider>
     </>
   );
@@ -231,6 +244,7 @@ function AppSidebarHeader({ onOpenHome }: { onOpenHome: () => void }) {
         <BookOpen className="text-primary" />
         <span className="truncate">Sylabio</span>
       </NavLink>
+      <ThemeToggle className="ml-auto" />
     </SidebarHeader>
   );
 }

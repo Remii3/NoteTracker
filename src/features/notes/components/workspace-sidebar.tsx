@@ -1,3 +1,5 @@
+import { modulePath } from "@/features/navigation/paths";
+import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
 import { SidebarChapterRowsSkeleton } from "./workspace-loading-skeleton";
 import {
   ArrowUpDown,
@@ -54,7 +56,6 @@ import type { Chapter } from "../types/model";
 import { Input } from "@/components/ui/input";
 import { SidebarChapter } from "./sidebar-chapter";
 import { Skeleton } from "@/components/ui/skeleton";
-import { useParams } from "react-router";
 
 type Props = {
   chapters: Chapter[];
@@ -141,7 +142,7 @@ export function WorkspaceSidebar({
   isLoading,
   isSearching,
 }: Props) {
-  const { moduleSlug } = useParams();
+  const moduleSlug = useWorkspaceModuleId();
   const { isMobile, setOpen, setOpenMobile } = useSidebar();
   const searchInputRef = useRef<HTMLInputElement>(null);
   const chapterListRef = useRef<HTMLDivElement>(null);
@@ -169,8 +170,8 @@ export function WorkspaceSidebar({
   const compactNavigation = [
     {
       path: "",
-      label: "Wszystkie rozdziały",
-      ariaLabel: "Przejdź do wszystkich rozdziałów",
+      label: "Przegląd modułu",
+      ariaLabel: "Przejdź do przeglądu modułu",
       icon: LibraryBig,
       active: isChapters,
       onClick: onOpenChapters,
@@ -287,7 +288,7 @@ export function WorkspaceSidebar({
                     type="button"
                     variant="ghost"
                     size="icon-sm"
-                    data-prefetch-to={`/${moduleSlug}${path ? `/${path}` : ""}`}
+                    data-prefetch-to={`${modulePath(moduleSlug)}${path ? `/${path}` : ""}`}
                     aria-label={ariaLabel}
                     aria-current={active ? "page" : undefined}
                     className={

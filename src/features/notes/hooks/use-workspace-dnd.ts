@@ -20,16 +20,8 @@ import { titlesAreEqual } from "../lib/title-utils";
 import type { Chapter } from "../types/model";
 import type { SortMode } from "../types/workspace-types";
 
-type NavigateToChapter = (
-  chapterId: string,
-  topicId?: string,
-  replace?: boolean,
-) => void;
-
 type Options = {
   chapters: Chapter[];
-  chapterId: string;
-  topicId: string;
   isSaving: boolean;
   sortMode: SortMode;
   previewChapters: (updater: (chapters: Chapter[]) => Chapter[]) => void;
@@ -42,7 +34,6 @@ type Options = {
   ) => Promise<boolean>;
   expandChapter: (chapterId: string) => void;
   setError: Dispatch<SetStateAction<string | null>>;
-  navigateToChapter: NavigateToChapter;
   loadChapterTopics: (
     chapterId: string,
     options?: { prefetch?: boolean },
@@ -51,8 +42,6 @@ type Options = {
 
 export function useWorkspaceDnd({
   chapters,
-  chapterId,
-  topicId,
   isSaving,
   sortMode,
   previewChapters,
@@ -60,14 +49,9 @@ export function useWorkspaceDnd({
   commitDrag,
   expandChapter,
   setError,
-  navigateToChapter,
   loadChapterTopics,
 }: Options) {
   const dragSnapshot = useRef<Chapter[] | null>(null);
-  const dragSelectionSnapshot = useRef<{
-    chapterId: string;
-    topicId: string;
-  } | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 5 } }),
     useSensor(KeyboardSensor, {
@@ -78,22 +62,13 @@ export function useWorkspaceDnd({
   function handleDragStart({ active }: DragStartEvent) {
     if (isSaving) return;
     dragSnapshot.current = chapters;
-    dragSelectionSnapshot.current = { chapterId, topicId };
     setError(null);
     if (active.data.current?.type !== "topic") return;
   }
 
   function handleDragCancel() {
     if (dragSnapshot.current) restoreChapters(dragSnapshot.current);
-    if (dragSelectionSnapshot.current) {
-      navigateToChapter(
-        dragSelectionSnapshot.current.chapterId,
-        dragSelectionSnapshot.current.topicId,
-        true,
-      );
-    }
     dragSnapshot.current = null;
-    dragSelectionSnapshot.current = null;
   }
 
   function handleDragOver({ active, over }: DragOverEvent) {
@@ -148,8 +123,6 @@ export function useWorkspaceDnd({
         targetIndex,
       );
     });
-    if (topicId === active.id)
-      navigateToChapter(targetChapterId, topicId, true);
     expandChapter(targetChapterId);
   }
 
@@ -172,7 +145,6 @@ export function useWorkspaceDnd({
       originalChapter.id !== currentChapter.id;
     const previous = dragSnapshot.current;
     dragSnapshot.current = null;
-    dragSelectionSnapshot.current = null;
 
     if (active.id === over.id) {
       if (
@@ -255,7 +227,6 @@ export function useWorkspaceDnd({
       ? await commitDrag(previous, nextChapters, "topic", String(active.id))
       : false;
     if (!saved) return;
-    navigateToChapter(overChapterId, String(active.id), true);
     expandChapter(overChapterId);
     if (movedBetweenChapters)
       toast.add({

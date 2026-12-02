@@ -1,3 +1,4 @@
+import { resourceRouteKey } from "@/features/navigation/resource-route";
 // @vitest-environment jsdom
 import {
   act,
@@ -66,11 +67,7 @@ vi.mock("@/features/notes/components/module-workspace", () => ({
       mocks.mount();
       return mocks.unmount;
     }, []);
-    return (
-      <button onClick={() => navigate("/biology/chapters/chapter/topic")}>
-        Open topic
-      </button>
-    );
+    return <button onClick={() => navigate("/t/topic")}>Open topic</button>;
   },
 }));
 afterEach(() => {
@@ -90,15 +87,26 @@ it("shows section skeletons for module data and keeps the workspace mounted when
   const router = createMemoryRouter(
     [
       {
-        path: "/:moduleSlug/*",
         Component: ModulePage,
+        children: [{ path: "/m/:moduleSlug/*" }, { path: "/t/:topicId" }],
       },
     ],
     {
-      initialEntries: [{ pathname: "/biology", state: { moduleId: "module" } }],
+      initialEntries: [
+        {
+          pathname: "/m/biology",
+          state: { moduleId: "10000000-0000-4000-8000-000000000001" },
+        },
+      ],
     },
   );
-  render(<RouterProvider router={router} />, createQueryClient());
+  const client = createQueryClient();
+  client.setQueryData(resourceRouteKey("user", "t", "topic"), {
+    moduleId: "10000000-0000-4000-8000-000000000001",
+    chapterId: "chapter",
+    topicId: "topic",
+  });
+  render(<RouterProvider router={router} />, client);
   expect(
     screen.getByRole("status", { name: "Ładowanie nawigacji modułu" }),
   ).toBeTruthy();
@@ -107,14 +115,14 @@ it("shows section skeletons for module data and keeps the workspace mounted when
   ).toBeTruthy();
   expect(screen.queryByLabelText("Ładowanie aplikacji…")).toBeNull();
   await act(async () => {
-    resolve({ id: "module", slug: "biology", name: "Biologia" });
+    resolve({
+      id: "10000000-0000-4000-8000-000000000001",
+      slug: "biology",
+      name: "Biologia",
+    });
   });
   fireEvent.click(await screen.findByRole("button", { name: "Open topic" }));
-  await waitFor(() =>
-    expect(router.state.location.pathname).toBe(
-      "/biology/chapters/chapter/topic",
-    ),
-  );
+  await waitFor(() => expect(router.state.location.pathname).toBe("/t/topic"));
   expect(mocks.getBySlug).not.toHaveBeenCalled();
   expect(mocks.mount).toHaveBeenCalledTimes(1);
   expect(mocks.unmount).not.toHaveBeenCalled();

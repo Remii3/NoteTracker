@@ -1,3 +1,8 @@
+import {
+  modulePath,
+  topicPath,
+  sessionPath,
+} from "@/features/navigation/paths";
 import { questionKeys, userKeys } from "@/lib/query-keys";
 import { useState, type FormEvent } from "react";
 import type { NavigateFunction } from "react-router";
@@ -145,10 +150,9 @@ export function TodayDashboardPage(props: Props) {
       const sessionId = await quickSessionMutation.mutateAsync(
         data.sessionTarget.moduleId,
       );
-      props.onNavigate(
-        `/${data.sessionTarget.moduleSlug}/study/flashcards/${sessionId}?from=today`,
-        { state: { moduleId: data.sessionTarget.moduleId } },
-      );
+      props.onNavigate(`${sessionPath(sessionId)}?from=today`, {
+        state: { moduleId: data.sessionTarget.moduleId },
+      });
     } catch {
       toast.add({
         data: { type: "error" },
@@ -230,9 +234,12 @@ export function TodayDashboardPage(props: Props) {
                     question={question}
                     busy={deferring === `question:${question.id}`}
                     onOpen={() =>
-                      props.onNavigate(`/${question.moduleSlug}/questions`, {
-                        state: { moduleId: question.moduleId },
-                      })
+                      props.onNavigate(
+                        `${modulePath(question.moduleId)}/questions`,
+                        {
+                          state: { moduleId: question.moduleId },
+                        },
+                      )
                     }
                     onDefer={(days) =>
                       void deferTask("question", question.id, days)
@@ -271,10 +278,9 @@ export function TodayDashboardPage(props: Props) {
                     topic={topic}
                     busy={deferring === `topic:${topic.id}`}
                     onOpen={() =>
-                      props.onNavigate(
-                        `/${topic.moduleSlug}/chapters/${topic.chapterSlug}/${topic.topicSlug}`,
-                        { state: { moduleId: topic.moduleId } },
-                      )
+                      props.onNavigate(topicPath(topic.id), {
+                        state: { moduleId: topic.moduleId },
+                      })
                     }
                     onDefer={(days) => void deferTask("topic", topic.id, days)}
                   />
@@ -431,7 +437,7 @@ function QuestionRow({
   return (
     <div className="flex items-center gap-3 border-b px-5 py-4 last:border-b-0">
       <button
-        data-prefetch-to={`/${question.moduleSlug}/questions`}
+        data-prefetch-to={`${modulePath(question.moduleId)}/questions`}
         className="min-w-0 flex-1 text-left"
         onClick={onOpen}
       >
@@ -470,7 +476,7 @@ function TopicRow({
   return (
     <div className="flex items-center gap-2 border-b px-5 py-4 last:border-b-0">
       <button
-        data-prefetch-to={`/${topic.moduleSlug}/chapters/${topic.chapterSlug}/${topic.topicSlug}`}
+        data-prefetch-to={topicPath(topic.id)}
         className="min-w-0 flex-1 text-left"
         onClick={onOpen}
       >
@@ -482,7 +488,7 @@ function TopicRow({
       <Button
         variant="ghost"
         size="icon-sm"
-        data-prefetch-to={`/${topic.moduleSlug}/chapters/${topic.chapterSlug}/${topic.topicSlug}`}
+        data-prefetch-to={topicPath(topic.id)}
         aria-label={`Otwórz ${topic.title}`}
         onClick={onOpen}
       >

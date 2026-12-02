@@ -1,3 +1,4 @@
+import { modulePath } from "@/features/navigation/paths";
 import { CalendarSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { calendarOptions } from "@/features/navigation/page-query";
 import { AlertTriangle, CalendarRange, Clock3 } from "lucide-react";
@@ -232,13 +233,16 @@ export function ExamCalendarPage() {
                 {calendar.plans.map((plan) => (
                   <button
                     key={plan.id}
-                    data-prefetch-to={`/${plan.moduleSlug}/exams/${plan.id}`}
+                    data-prefetch-to={`${modulePath(plan.moduleId)}/exams/${plan.id}`}
                     type="button"
                     className="rounded-xl text-left outline-none focus-visible:ring-2 focus-visible:ring-ring"
                     onClick={() =>
-                      navigate(`/${plan.moduleSlug}/exams/${plan.id}`, {
-                        state: { moduleId: plan.moduleId },
-                      })
+                      navigate(
+                        `${modulePath(plan.moduleId)}/exams/${plan.id}`,
+                        {
+                          state: { moduleId: plan.moduleId },
+                        },
+                      )
                     }
                   >
                     <Card className="h-full cursor-pointer hover:border-primary/40">
@@ -346,13 +350,13 @@ export function ExamCalendarPage() {
                             {selectedPlans.map((plan) => (
                               <Button
                                 key={plan.id}
-                                data-prefetch-to={`/${plan.moduleSlug}/exams/${plan.id}`}
+                                data-prefetch-to={`${modulePath(plan.moduleId)}/exams/${plan.id}`}
                                 type="button"
                                 variant="outline"
                                 className="h-auto w-full justify-start px-3 py-2 text-left"
                                 onClick={() =>
                                   navigate(
-                                    `/${plan.moduleSlug}/exams/${plan.id}`,
+                                    `${modulePath(plan.moduleId)}/exams/${plan.id}`,
                                     {
                                       state: { moduleId: plan.moduleId },
                                     },

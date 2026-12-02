@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
 import {
+  act,
   cleanup,
   fireEvent,
   render as testingRender,
@@ -42,7 +43,7 @@ function render(ui: ReactNode) {
   );
 }
 
-function setup(path = "/biology/questions") {
+function setup(path = "/m/biology/questions") {
   const list = vi.fn().mockResolvedValue({ questions: [], total: 0 });
   const repository = {
     list,
@@ -62,8 +63,9 @@ function setup(path = "/biology/questions") {
           orderedChapters: [],
           questionsRepository: repository,
           loadChapterTopics: loadTopics,
-          navigateQuestions: () => navigate("/biology/questions"),
-          navigateQuestionHistory: () => navigate("/biology/questions/history"),
+          navigateQuestions: () => navigate("/m/biology/questions"),
+          navigateQuestionHistory: () =>
+            navigate("/m/biology/questions/history"),
           navigateStudySession: vi.fn(),
         }) as unknown as ModuleContextValue,
       [navigate],
@@ -77,7 +79,7 @@ function setup(path = "/biology/questions") {
   const router = createMemoryRouter(
     [
       {
-        path: "/biology",
+        path: "/m/biology",
         element: <Host />,
         children: [
           {
@@ -106,11 +108,15 @@ it("preserves search, sort and scroll when navigating through history and browse
       expect.objectContaining({ query: "komórka", sort: "newest" }),
     ),
   );
-  fireEvent.click(screen.getByRole("combobox", { name: "Sortowanie pytań" }));
+  fireEvent.click(
+    await screen.findByRole("combobox", { name: "Sortowanie pytań" }),
+  );
   const oldest = await screen.findByRole("option", { name: "Najstarsze" });
   fireEvent.pointerDown(oldest, { pointerType: "mouse" });
   fireEvent.click(oldest);
-  fireEvent.click(screen.getByRole("checkbox", { name: "Nie pamiętam" }));
+  fireEvent.click(
+    await screen.findByRole("checkbox", { name: "Nie pamiętam" }),
+  );
   await waitFor(() =>
     expect(list).toHaveBeenLastCalledWith(
       expect.objectContaining({
@@ -120,6 +126,7 @@ it("preserves search, sort and scroll when navigating through history and browse
       }),
     ),
   );
+  await screen.findByRole("checkbox", { name: "Nie pamiętam" });
   const calls = list.mock.calls.length;
   const main = screen.getByRole("main");
   main.scrollTop = 240;
@@ -147,16 +154,20 @@ it("preserves search, sort and scroll when navigating through history and browse
       .getAttribute("aria-checked"),
   ).toBe("true");
   expect(list).toHaveBeenCalledTimes(calls);
-  await router.navigate(-1);
+  await act(async () => {
+    await router.navigate(-1);
+  });
   await screen.findByRole("heading", { name: "Historia nauki" });
-  await router.navigate(-1);
+  await act(async () => {
+    await router.navigate(-1);
+  });
   await screen.findByRole("heading", { name: "Baza pytań" });
   expect(
     (screen.getByRole("textbox", { name: /Szukaj/ }) as HTMLInputElement).value,
   ).toBe("komórka");
 });
 it("supports direct history links, a deterministic return and shared dialogs", async () => {
-  const { router } = setup("/biology/questions/history");
+  const { router } = setup("/m/biology/questions/history");
   await screen.findByRole("heading", { name: "Historia nauki" });
   fireEvent.click(screen.getByRole("button", { name: "Dodaj pytanie" }));
   expect(
@@ -166,10 +177,10 @@ it("supports direct history links, a deterministic return and shared dialogs", a
   await waitFor(() => expect(screen.queryByRole("dialog")).toBeNull());
   fireEvent.click(screen.getByRole("button", { name: "Wróć do bazy pytań" }));
   await screen.findByRole("heading", { name: "Baza pytań" });
-  expect(router.state.location.pathname).toBe("/biology/questions");
+  expect(router.state.location.pathname).toBe("/m/biology/questions");
 });
 it("opens session setup and import from the history toolbar", async () => {
-  setup("/biology/questions/history");
+  setup("/m/biology/questions/history");
   await screen.findByRole("heading", { name: "Historia nauki" });
   const flashcards = screen.getByRole("button", {
     name: "Sprawdź się w fiszkach",
@@ -190,7 +201,7 @@ it("opens session setup and import from the history toolbar", async () => {
 });
 
 it("keeps additional header actions available from the compact menu", async () => {
-  setup("/biology/questions/history");
+  setup("/m/biology/questions/history");
   await screen.findByRole("heading", { name: "Historia nauki" });
   fireEvent.click(screen.getByRole("button", { name: "Więcej akcji pytań" }));
   fireEvent.click(

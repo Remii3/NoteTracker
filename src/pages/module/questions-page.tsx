@@ -6,7 +6,7 @@ import { dismissOnboarding } from "@/features/onboarding/lib/onboarding-storage"
 
 export function QuestionsPage() {
   const user = useUser();
-  const history = Boolean(useMatch("/:moduleSlug/questions/history"));
+  const history = Boolean(useMatch("/m/:moduleSlug/questions/history"));
   const [searchParams, setSearchParams] = useSearchParams();
   const onboarding = searchParams.get("onboarding") === "questions";
   const {

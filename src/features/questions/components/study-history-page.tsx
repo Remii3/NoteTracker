@@ -1,4 +1,12 @@
 import {
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+  workspaceDescriptionClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { modulePath } from "@/features/navigation/paths";
+import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
+import {
   BookOpenCheck,
   CheckCircle2,
   Clock3,
@@ -81,14 +89,21 @@ export function StudyHistoryPage({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
-      <div className="mx-auto max-w-5xl">
+    <main className={workspacePageClass}>
+      <div className={workspaceContentClass}>
         <div>
-          <p className="mb-2 text-sm font-medium text-primary">{moduleName}</p>
-          <h1 ref={headingRef} tabIndex={-1} className="text-3xl font-semibold">
+          <WorkspaceBreadcrumb
+            moduleId={moduleId}
+            moduleName={moduleName}
+            pages={[
+              { label: "Baza pytań", to: modulePath(moduleId, "questions") },
+              { label: "Historia nauki" },
+            ]}
+          />
+          <h1 ref={headingRef} tabIndex={-1} className={workspaceTitleClass}>
             Historia nauki
           </h1>
-          <p className="mt-2 text-muted-foreground">
+          <p className={workspaceDescriptionClass}>
             Wyniki testów i sesji z fiszkami.
           </p>
         </div>

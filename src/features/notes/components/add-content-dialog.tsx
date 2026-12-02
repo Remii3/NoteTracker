@@ -33,6 +33,7 @@ type ChapterOption = {
 type Props = {
   open: boolean;
   chapters: Chapter[];
+  initialChapterId?: string;
   onOpenChange: (open: boolean) => void;
   onAddChapter: (title: string, topicTitles: string[]) => Promise<boolean>;
   onAddTopics: (chapterId: string, titles: string[]) => Promise<boolean>;
@@ -41,6 +42,7 @@ type Props = {
 export function AddContentDialog({
   open,
   chapters,
+  initialChapterId,
   onOpenChange,
   onAddChapter,
   onAddTopics,
@@ -57,8 +59,15 @@ export function AddContentDialog({
     title: chapter.title,
   }));
   const [selectedChapterOption, setSelectedChapterOption] =
-    useState<ChapterOption | null>(null);
-  const [chapterQuery, setChapterQuery] = useState("");
+    useState<ChapterOption | null>(
+      () =>
+        chapterOptions.find((option) => option.value === initialChapterId) ??
+        null,
+    );
+  const [chapterQuery, setChapterQuery] = useState(
+    () =>
+      chapters.find((chapter) => chapter.id === initialChapterId)?.title ?? "",
+  );
   const trimmedChapterQuery = chapterQuery.trim();
   const exactChapterExists = chapterOptions.some(
     (option) => normalizeTitle(option.title) === normalizeTitle(chapterQuery),

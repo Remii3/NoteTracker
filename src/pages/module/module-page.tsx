@@ -1,3 +1,9 @@
+import { isResourceId, modulePath } from "@/features/navigation/paths";
+import {
+  ResourceRouteContext,
+  resourceRouteOptions,
+  type ResourceKind,
+} from "@/features/navigation/resource-route";
 import { aiKeys } from "@/lib/query-keys";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 
@@ -40,12 +46,32 @@ export function ModulePage() {
   const userId = user?.id;
   const navigate = useNavigate();
   const location = useLocation();
-  const { moduleSlug } = useParams<{ moduleSlug: string }>();
+  const {
+    moduleSlug,
+    chapterId: routeChapterId,
+    topicId: routeTopicId,
+    sessionId: routeSessionId,
+  } = useParams();
+  const kind: ResourceKind = routeTopicId ? "t" : routeChapterId ? "c" : "s";
+  const resourceId =
+    routeTopicId ??
+    routeChapterId ??
+    (!moduleSlug ? routeSessionId : undefined);
+  const resource = useQuery({
+    ...resourceRouteOptions(userId ?? "", kind, resourceId ?? ""),
+    enabled: Boolean(userId && resourceId),
+  });
   const navigationState = location.state as { moduleId?: unknown } | null;
-  const routedModuleId =
-    typeof navigationState?.moduleId === "string"
-      ? navigationState.moduleId
-      : undefined;
+  const routedModuleId = resourceId
+    ? (resource.data?.moduleId ??
+      (routeSessionId && typeof navigationState?.moduleId === "string"
+        ? navigationState.moduleId
+        : undefined))
+    : moduleSlug && isResourceId(moduleSlug)
+      ? moduleSlug
+      : typeof navigationState?.moduleId === "string"
+        ? navigationState.moduleId
+        : undefined;
   const modulesRepository = useMemo(
     () => new SupabaseModulesRepository(supabase, userId ?? ""),
     [userId],
@@ -85,7 +111,7 @@ export function ModulePage() {
       { ...queryInput, moduleSlug: moduleSlug ?? "" },
       queryClient,
     ),
-    enabled: Boolean(userId && moduleSlug && !routedModuleId),
+    enabled: Boolean(userId && moduleSlug && !routedModuleId && !resourceId),
   });
   const resolvedId = routedModuleId ?? resolvedModule.data;
   const moduleResource = useQuery({
@@ -139,12 +165,13 @@ export function ModulePage() {
   }, [moduleId, recordVisit, userId]);
 
   useEffect(() => {
-    if (!selectedModule || selectedModule.slug === moduleSlug) return;
+    if (!moduleSlug || !selectedModule || selectedModule.id === moduleSlug)
+      return;
     navigate(
       {
         pathname: location.pathname.replace(
-          /^\/[^/]+/,
-          `/${selectedModule.slug}`,
+          /^\/m\/[^/]+/,
+          modulePath(selectedModule.id),
         ),
         search: location.search,
         hash: location.hash,
@@ -263,16 +290,22 @@ export function ModulePage() {
     return () => window.removeEventListener("online", sync);
   }, [moduleId, offlineService]);
 
-  const resolving = !routedModuleId && resolvedModule.isPending;
+  const resolving = resourceId
+    ? !routedModuleId && resource.isPending
+    : !routedModuleId && resolvedModule.isPending;
   const loadFailed =
-    (!routedModuleId && resolvedModule.isError) ||
+    (resourceId
+      ? resource.isError
+      : !routedModuleId && resolvedModule.isError) ||
     (moduleResource.isError && !selectedModule);
   const moduleMissing =
-    (!routedModuleId && resolvedModule.data === null) ||
+    (resourceId
+      ? resource.data === null
+      : !routedModuleId && resolvedModule.data === null) ||
     (Boolean(resolvedId) && !moduleResource.isPending && !selectedModule);
   const loading =
     resolving || (Boolean(resolvedId) && moduleResource.isPending);
-  if (!user || !moduleSlug) return null;
+  if (!user) return null;
   if (loading || loadFailed || moduleMissing)
     return (
       <AppLayout
@@ -313,7 +346,9 @@ export function ModulePage() {
                 : "Moduł nie istnieje lub jest niedostępny."
             }
             onRetry={() => {
-              if (resolvedId) void moduleResource.refetch();
+              if (resourceId && (resource.isError || !resource.data))
+                void resource.refetch();
+              else if (resolvedId) void moduleResource.refetch();
               else void resolvedModule.refetch();
             }}
             onBack={() => navigate("/")}
@@ -323,26 +358,30 @@ export function ModulePage() {
     );
 
   return (
-    <ModuleWorkspace
-      moduleId={moduleId ?? ""}
-      key={`${user.id}:${moduleId}`}
-      draftScope={`${user.id}:${moduleId}`}
-      repository={repository}
-      imagesService={imagesService}
-      questionsRepository={questionsRepository}
-      questionGenerationService={questionGenerationService}
-      summaryGenerationService={summaryGenerationService}
-      modulesRepository={modulesRepository}
-      statisticsRepository={statisticsRepository}
-      statisticsCacheScope={user.id}
-      initialChapters={[]}
-      loadOnMount
-      userName={getUserDisplayName(user)}
-      userEmail={user.email}
-      moduleName={selectedModule?.name}
-      moduleNameLoading={loading}
-      onOpenModules={() => navigate("/")}
-      onModuleProgressChange={handleModuleProgressChange}
-    />
+    <ResourceRouteContext.Provider
+      value={{ moduleId: moduleId ?? "", ...resource.data }}
+    >
+      <ModuleWorkspace
+        moduleId={moduleId ?? ""}
+        key={`${user.id}:${moduleId}`}
+        draftScope={`${user.id}:${moduleId}`}
+        repository={repository}
+        imagesService={imagesService}
+        questionsRepository={questionsRepository}
+        questionGenerationService={questionGenerationService}
+        summaryGenerationService={summaryGenerationService}
+        modulesRepository={modulesRepository}
+        statisticsRepository={statisticsRepository}
+        statisticsCacheScope={user.id}
+        initialChapters={[]}
+        loadOnMount
+        userName={getUserDisplayName(user)}
+        userEmail={user.email}
+        moduleName={selectedModule?.name}
+        moduleNameLoading={loading}
+        onOpenModules={() => navigate("/")}
+        onModuleProgressChange={handleModuleProgressChange}
+      />
+    </ResourceRouteContext.Provider>
   );
 }

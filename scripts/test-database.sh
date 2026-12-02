@@ -43,4 +43,5 @@ run_sql supabase/tests/today-combo.sql
 run_sql supabase/tests/study-timing.sql
 run_sql supabase/tests/recent-modules.sql
 run_sql supabase/tests/trash-cleanup.sql
+run_sql supabase/tests/preferences.sql
 printf 'Database bootstrap and RLS tests passed.\n'

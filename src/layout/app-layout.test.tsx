@@ -12,12 +12,8 @@ import { AppLayout, AppLayoutHost } from "./app-layout";
 import { AppHeaderActions } from "./app-header-actions";
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
-vi.mock("@/features/preferences/components/in-app-review-reminder", () => ({
-  InAppReviewReminder: () => null,
-}));
-vi.mock("@/features/auth/account-settings-sheet", () => ({
-  AccountSettingsSheet: ({ open }: { open: boolean }) =>
-    open ? <div>Account settings</div> : null,
+vi.mock("@/features/theme", () => ({
+  ThemeToggle: () => <button>Motyw</button>,
 }));
 afterEach(cleanup);
 
@@ -37,25 +33,28 @@ function Page({ name }: { name: string }) {
   );
 }
 
-it("preserves shell DOM and account settings when changing workspace", async () => {
+it("navigates to global settings without remounting the shell", async () => {
   const router = createMemoryRouter([
     {
       Component: AppLayoutHost,
       children: [
         { path: "/", element: <Page name="Global" /> },
-        { path: "/:moduleSlug", element: <Page name="Module" /> },
+        { path: "/settings", element: <Page name="Settings" /> },
+        { path: "/m/:moduleSlug", element: <Page name="Module" /> },
       ],
     },
   ]);
   render(<RouterProvider router={router} />);
   const logo = screen.getByRole("link", { name: "Sylabio" });
   const header = screen.getByRole("banner");
-  fireEvent.click(screen.getByRole("button", { name: "Account" }));
-  expect(screen.getByText("Account settings")).toBeTruthy();
-  await act(() => router.navigate("/biology"));
+  await act(async () => {
+    fireEvent.click(screen.getByRole("button", { name: "Account" }));
+  });
+  expect(router.state.location.pathname).toBe("/settings");
+  expect(screen.getByText("Settings content")).toBeTruthy();
+  await act(() => router.navigate("/m/biology"));
   expect(screen.getByRole("link", { name: "Sylabio" })).toBe(logo);
   expect(screen.getByRole("banner")).toBe(header);
-  expect(screen.getByText("Account settings")).toBeTruthy();
   expect(
     screen.getByRole("navigation", { name: "Module navigation" }),
   ).toBeTruthy();
@@ -74,7 +73,7 @@ it("shows section skeletons during a lazy transition and keeps the shell mounted
       children: [
         { path: "/", element: <Page name="Global" /> },
         {
-          path: "/:moduleSlug",
+          path: "/m/:moduleSlug",
           lazy: async () => {
             await lazy;
             return { element: <Page name="Module" /> };
@@ -87,7 +86,7 @@ it("shows section skeletons during a lazy transition and keeps the shell mounted
   const header = screen.getByRole("banner");
   let transition!: Promise<void>;
   await act(async () => {
-    transition = router.navigate("/biology");
+    transition = router.navigate("/m/biology");
   });
   expect(screen.getByRole("banner")).toBe(header);
   expect(

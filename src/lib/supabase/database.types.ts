@@ -594,6 +594,14 @@ export type Database = {
       };
     };
     Functions: {
+      save_user_preferences: {
+        Args: {
+          weekly_goal_enabled?: boolean;
+          weekly_topics?: number;
+          desired_retention?: number;
+        };
+        Returns: undefined;
+      };
       complete_trash_image_deletions: {
         Args: { deleted_keys: string[] };
         Returns: undefined;

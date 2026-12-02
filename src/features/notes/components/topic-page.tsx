@@ -1,3 +1,10 @@
+import {
+  workspacePageClass,
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/features/notes/components/workspace-page-styles";
+import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
+import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
 import { NoteTextSkeleton } from "./workspace-loading-skeleton";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { Chapter, NoteContent, Topic } from "../types/model";
@@ -49,18 +56,20 @@ export function TopicPage({
   onToggleCompleted,
   onAddContent,
 }: Props) {
+  const moduleId = useWorkspaceModuleId();
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
+    <main className={workspacePageClass}>
       {chapter && topic ? (
-        <div className="mx-auto max-w-6xl space-y-10">
+        <div className={`${workspaceContentClass} space-y-8`}>
           <div className="flex items-start justify-between gap-4">
-            <div>
-              <p className="mb-2 text-sm font-medium text-primary/90">
-                {moduleName} <span>/</span> {chapter.title}
-              </p>
-              <h2 className="text-3xl font-semibold tracking-tight sm:text-4xl">
-                {topic.title}
-              </h2>
+            <div className="min-w-0 flex-1">
+              <WorkspaceBreadcrumb
+                moduleId={moduleId}
+                moduleName={moduleName}
+                chapter={chapter}
+                topic={topic}
+              />
+              <h1 className={workspaceTitleClass}>{topic.title}</h1>
             </div>
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Checkbox

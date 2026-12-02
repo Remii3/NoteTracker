@@ -1,8 +1,8 @@
+import { chapterPath, topicPath } from "@/features/navigation/paths";
 import {
   editableTopicListClassName,
   sidebarRowActionClassName,
 } from "./sidebar-row-styles";
-import { useParams } from "react-router";
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   SortableContext,
@@ -91,7 +91,6 @@ export function SidebarChapter(props: Props) {
     onDeleteItem,
     onMoveChapter,
   } = props;
-  const { moduleSlug } = useParams();
   const isSearch = Boolean(search.trim());
   const topicsLoading =
     !isSearch &&
@@ -133,7 +132,7 @@ export function SidebarChapter(props: Props) {
           <SidebarMenuButton
             isActive={isChapterActive}
             aria-current={isChapterActive ? "page" : undefined}
-            data-prefetch-to={`/${moduleSlug}/chapters/${chapter.slug}`}
+            data-prefetch-to={chapterPath(chapter.id)}
             onClick={() => onSelectChapter(chapter)}
             className="h-8 min-w-0 flex-1 px-0 before:hidden hover:bg-transparent active:bg-transparent data-active:bg-transparent"
           >
@@ -253,7 +252,7 @@ export function SidebarChapter(props: Props) {
                       isActive={child.id === topicId}
                       aria-current={child.id === topicId ? "page" : undefined}
                       render={<button type="button" />}
-                      data-prefetch-to={`/${moduleSlug}/chapters/${chapter.slug}/${child.slug}`}
+                      data-prefetch-to={topicPath(child.id)}
                       onClick={() => onSelectTopic(chapter.id, child.id)}
                       className="h-8 min-w-0 flex-1 px-0 hover:bg-transparent active:bg-transparent data-active:bg-transparent"
                     >
