@@ -1,20 +1,20 @@
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import type { Chapter, Topic } from "@/features/notes/types/model";
+import { Pencil, Plus, Trash2 } from "lucide-react";
 import {
   invalidateQuestionReads,
   questionKeys,
   topicQuestionsQueryOptions,
 } from "../data/question-query";
-import { SectionError } from "./section-error";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { Chapter, Topic } from "@/features/notes/types/model";
-import { Pencil, Plus, Trash2 } from "lucide-react";
-import { useState } from "react";
+import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 
 import { Button } from "@/components/ui/button";
 import type { Question } from "../model/types";
 import { QuestionDialog } from "./question-dialog";
 import type { QuestionsRepository } from "../data/questions-repository";
+import { SectionError } from "./section-error";
+import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast-manager";
+import { useState } from "react";
 
 type Props = {
   chapter: Chapter;
@@ -64,7 +64,12 @@ export function TopicQuestionsSection({
           </p>
         </div>
         {isEditing && (
-          <Button size="sm" onClick={() => setEditing(null)}>
+          <Button
+            type="button"
+            variant="default"
+            size="sm"
+            onClick={() => setEditing(null)}
+          >
             <Plus /> Dodaj pytanie
           </Button>
         )}

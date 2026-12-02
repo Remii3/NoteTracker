@@ -204,7 +204,7 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
             loading={isUploading}
             loadingText="Dodawanie…"
             type="button"
-            variant="outline"
+            variant="default"
             size="sm"
             disabled={isUploading || !service}
             onClick={() => inputRef.current?.click()}
