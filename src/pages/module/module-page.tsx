@@ -37,7 +37,6 @@ import { AppLayout } from "@/layout/app-layout";
 import { AccountMenu } from "@/features/auth";
 import {
   ModuleSidebarSkeleton,
-  WorkspaceActionsSkeleton,
   WorkspaceLoadingSkeleton,
 } from "@/features/notes/components/workspace-loading-skeleton";
 
@@ -320,17 +319,14 @@ export function ModulePage() {
         onOpenHome={() => navigate("/")}
         sidebar={
           loading && !loadFailed ? (
-            <ModuleSidebarSkeleton />
+            <ModuleSidebarSkeleton
+              moduleId={moduleId ?? resolvedId ?? undefined}
+            />
           ) : (
             <p className="p-4 text-sm text-muted-foreground">
               Nawigacja modułu niedostępna.
             </p>
           )
-        }
-        header={
-          loading && !loadFailed ? (
-            <WorkspaceActionsSkeleton pathname={location.pathname} />
-          ) : undefined
         }
       >
         {loading && !loadFailed ? (

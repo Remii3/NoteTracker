@@ -1,12 +1,6 @@
-import {
-  useCallback,
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ReactNode,
-} from "react";
-import { Brain, Target } from "lucide-react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { PreferenceSection } from "./preference-section";
+import { preferenceSections } from "./preference-sections";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -222,11 +216,7 @@ function PreferencesEditor({
         disabled={busy}
         className="min-w-0 space-y-5 disabled:opacity-70"
       >
-        <PreferenceSection
-          icon={Target}
-          title="Cel tygodniowy"
-          description="Ustal, ile tematów chcesz ukończyć w każdym tygodniu. Postęp zobaczysz w statystykach."
-        >
+        <PreferenceSection {...preferenceSections.goal}>
           <label className="flex items-start gap-3">
             <Checkbox
               className="mt-0.5"
@@ -270,11 +260,7 @@ function PreferencesEditor({
             )}
           </div>
         </PreferenceSection>
-        <PreferenceSection
-          icon={Brain}
-          title="Powtórki FSRS v6"
-          description="Terminy są wyliczane osobno dla każdego pytania. Po 1000 odpowiedziach możesz dopasować model do własnej pamięci."
-        >
+        <PreferenceSection {...preferenceSections.fsrs}>
           <div className="w-full max-w-xs">
             <p id="fsrs-retention-label" className="mb-3 text-sm font-medium">
               Docelowa retencja: {Math.round(draft.fsrsDesiredRetention * 100)}%
@@ -340,33 +326,5 @@ function PreferencesEditor({
         </Button>
       </div>
     </form>
-  );
-}
-function PreferenceSection({
-  children,
-  description,
-  icon: Icon,
-  title,
-}: {
-  children: ReactNode;
-  description: string;
-  icon: typeof Target;
-  title: string;
-}) {
-  return (
-    <section className="min-w-0 rounded-xl border bg-card p-5 shadow-sm sm:p-6">
-      <div className="mb-5 flex min-w-0 gap-3">
-        <span className="grid size-9 shrink-0 place-items-center rounded-lg bg-secondary">
-          <Icon className="size-4" />
-        </span>
-        <div className="min-w-0">
-          <h2 className="font-semibold">{title}</h2>
-          <p className="mt-1 break-words text-sm text-muted-foreground">
-            {description}
-          </p>
-        </div>
-      </div>
-      {children}
-    </section>
   );
 }

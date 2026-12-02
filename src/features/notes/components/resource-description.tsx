@@ -16,8 +16,12 @@ export function ResourceDescription({
   resourceId: string;
 }) {
   const user = useUser();
-  const { descriptionNavigationBlocker, setDescriptionNavigationBlocked } =
-    useModuleContext();
+  const {
+    descriptionNavigationBlocker,
+    setDescriptionNavigationBlocked,
+    isEditing,
+    onChangeEditingMode,
+  } = useModuleContext();
   const repository = useMemo(
     () => new SupabaseOverviewDescriptions(supabase, user.id),
     [user.id],
@@ -29,6 +33,8 @@ export function ResourceDescription({
       scope={scope}
       resourceId={resourceId}
       repository={repository}
+      editing={isEditing}
+      onEditingChange={onChangeEditingMode}
       navigationBlocker={descriptionNavigationBlocker}
       onNavigationGuardChange={setDescriptionNavigationBlocked}
     />

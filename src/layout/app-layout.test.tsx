@@ -62,7 +62,7 @@ it("navigates to global settings without remounting the shell", async () => {
   expect(screen.getByRole("button", { name: "Module action" })).toBeTruthy();
 });
 
-it("shows section skeletons during a lazy transition and keeps the shell mounted", async () => {
+it("keeps available controls and content visible during a lazy transition", async () => {
   let finish!: () => void;
   const lazy = new Promise<void>((resolve) => {
     finish = resolve;
@@ -90,12 +90,14 @@ it("shows section skeletons during a lazy transition and keeps the shell mounted
   });
   expect(screen.getByRole("banner")).toBe(header);
   expect(
-    screen.getByRole("status", { name: "Ładowanie nawigacji modułu" }),
-  ).toBeTruthy();
+    screen.queryByRole("status", { name: "Ładowanie nawigacji modułu" }),
+  ).toBeNull();
   expect(
-    screen.getByRole("status", { name: "Ładowanie działań" }),
-  ).toBeTruthy();
-  expect(screen.getByRole("status", { name: "Ładowanie modułu" })).toBeTruthy();
+    screen.queryByRole("status", { name: "Ładowanie działań" }),
+  ).toBeNull();
+  expect(screen.queryByRole("status", { name: "Ładowanie modułu" })).toBeNull();
+  expect(screen.getByRole("button", { name: "Global action" })).toBeTruthy();
+  expect(screen.getByText("Global content")).toBeTruthy();
   expect(screen.getByRole("button", { name: "Account" })).toBeTruthy();
   await act(async () => {
     finish();

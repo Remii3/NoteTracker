@@ -111,8 +111,8 @@ it("shows section skeletons for module data and keeps the workspace mounted when
     screen.getByRole("status", { name: "Ładowanie nawigacji modułu" }),
   ).toBeTruthy();
   expect(
-    screen.getByRole("status", { name: "Ładowanie działań" }),
-  ).toBeTruthy();
+    screen.queryByRole("status", { name: "Ładowanie działań" }),
+  ).toBeNull();
   expect(screen.queryByLabelText("Ładowanie aplikacji…")).toBeNull();
   await act(async () => {
     resolve({

@@ -12,6 +12,8 @@ import type { QuestionGenerationService } from "@/features/questions/data/questi
 import type { SummaryGenerationService } from "@/features/summaries/data/summary-generation-service";
 
 export type ModuleContextValue = {
+  isEditing: boolean;
+  onChangeEditingMode: (isEditing: boolean) => void;
   descriptionNavigationBlocker?: Blocker;
   setDescriptionNavigationBlocked?: (blocked: boolean) => void;
   moduleId: string;

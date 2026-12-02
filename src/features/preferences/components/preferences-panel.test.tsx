@@ -49,6 +49,28 @@ function mount() {
   );
   return screen.findByLabelText("Liczba tematów na tydzień");
 }
+
+it("keeps section labels visible while preference values are loading", () => {
+  repository.get.mockReturnValue(new Promise(() => {}));
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  render(
+    <QueryClientProvider client={client}>
+      <PreferencesPanel userId="user" />
+    </QueryClientProvider>,
+  );
+  expect(screen.getByRole("heading", { name: "Cel tygodniowy" })).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Powtórki FSRS v6" }),
+  ).toBeTruthy();
+  expect(
+    screen
+      .getByRole("button", { name: "Zapisz preferencje" })
+      .hasAttribute("disabled"),
+  ).toBe(true);
+  expect(screen.queryByRole("spinbutton")).toBeNull();
+});
 it("saves a disabled goal with its last valid value after clearing the input", async () => {
   const input = await mount();
   expect(

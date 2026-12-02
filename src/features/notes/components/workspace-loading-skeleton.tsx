@@ -13,6 +13,27 @@ import {
 } from "./sidebar-row-styles";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Link } from "react-router";
+import { modulePath } from "@/features/navigation/paths";
+import {
+  ArrowUpDown,
+  BarChart3,
+  CalendarClock,
+  Images,
+  Layers3,
+  LibraryBig,
+  MoreHorizontal,
+  Plus,
+  Search,
+  Target,
+  GraduationCap,
+  Clock3,
+  Play,
+  BookOpenCheck,
+  Sparkles,
+} from "lucide-react";
 
 const pageClass = workspaceLoadingPageClass;
 
@@ -173,7 +194,9 @@ export function NoteTextSkeleton() {
     </div>
   );
 }
-export function TodayLoadingSkeleton() {
+export function TodayLoadingSkeleton({
+  heading = "Czas na naukę",
+}: { heading?: string } = {}) {
   return (
     <main
       className="min-h-0 flex-1 overflow-hidden bg-muted/25 p-4 sm:p-7 lg:p-9"
@@ -181,21 +204,37 @@ export function TodayLoadingSkeleton() {
       aria-busy="true"
       aria-label="Ładowanie planu dnia"
     >
-      <div className={`${workspaceContentClass} space-y-8`} aria-hidden="true">
+      <div className="mx-auto max-w-6xl space-y-6">
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <Skeleton className="h-5 w-40" />
-            <Skeleton className="mt-1 h-10 w-80 max-w-full" />
-            <Skeleton className="mt-2 h-5 w-64 max-w-full" />
+            <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+              {heading}
+            </h1>
+            <Skeleton className="mt-3 h-6 w-48" />
+            <p className="mt-2 text-muted-foreground">
+              Najważniejsze rzeczy na dziś — bez przekopywania się przez
+              statystyki.
+            </p>
           </div>
-          <Skeleton className="h-12 w-48 shrink-0" />
+          <Button size="lg" disabled className="h-12 px-5 shadow-sm">
+            <Play className="fill-current" />
+            Rozpocznij 10-minutową sesję
+          </Button>
         </div>
         <div className="grid gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((index) => (
-            <div key={index} className="rounded-xl border bg-card p-6">
+          {[
+            { title: "Cel tygodniowy", Icon: Target },
+            { title: "Najbliższy egzamin", Icon: GraduationCap },
+            { title: "Ostatnia sesja", Icon: Clock3 },
+          ].map(({ title, Icon }) => (
+            <div key={title} className="rounded-xl border bg-card p-6">
               <div className="flex items-center justify-between">
-                <Skeleton className="h-5 w-32" />
-                <Skeleton className="size-5" />
+                <h2 className="font-semibold">{title}</h2>
+                <Icon
+                  className="size-5 text-muted-foreground"
+                  aria-hidden="true"
+                />
               </div>
               <Skeleton className="mt-4 h-9 w-16" />
               <Skeleton className="mt-2 h-4 w-40" />
@@ -203,15 +242,20 @@ export function TodayLoadingSkeleton() {
           ))}
         </div>
         <div className="grid gap-6 lg:grid-cols-[minmax(0,1.35fr)_minmax(19rem,.65fr)]">
-          {[0, 1].map((index) => (
+          {[
+            { title: "Pytania na dziś", Icon: BookOpenCheck },
+            { title: "Warto kontynuować", Icon: Sparkles },
+          ].map(({ title, Icon }) => (
             <div
-              key={index}
+              key={title}
               className="overflow-hidden rounded-xl border bg-card"
             >
               <div className="flex items-center gap-3 p-6">
-                <Skeleton className="size-10 shrink-0 rounded-xl" />
+                <span className="grid size-10 shrink-0 place-items-center rounded-xl bg-primary/10 text-primary">
+                  <Icon className="size-5" />
+                </span>
                 <div className="flex-1">
-                  <Skeleton className="h-6 w-36" />
+                  <h2 className="text-lg font-semibold">{title}</h2>
                   <Skeleton className="mt-1 h-4 w-28" />
                 </div>
               </div>
@@ -485,37 +529,6 @@ export function WorkspaceLoadingSkeleton({
   );
 }
 
-export function WorkspaceActionsSkeleton({ pathname }: { pathname?: string }) {
-  if (pathname === "/settings") return null;
-  const topic =
-    pathname?.includes("/chapters/") ||
-    pathname?.startsWith("/c/") ||
-    pathname?.startsWith("/t/");
-  return (
-    <div
-      role="status"
-      aria-label="Ładowanie działań"
-      aria-busy="true"
-      className="flex min-w-0 items-center gap-2 sm:gap-3"
-    >
-      {topic ? (
-        <>
-          <Skeleton className="size-4 rounded-full" />
-          <div className="flex h-8 items-center gap-1 rounded-md bg-muted/70 p-0.5">
-            <Skeleton className="h-7 w-8 sm:w-24" />
-            <Skeleton className="h-7 w-8 sm:w-20" />
-          </div>
-        </>
-      ) : (
-        <>
-          <Skeleton className="h-8 w-8 sm:w-24" />
-          <Skeleton className="hidden h-8 w-56 sm:block lg:w-72" />
-          <Skeleton className="h-8 w-8 sm:w-56" />
-        </>
-      )}
-    </div>
-  );
-}
 export function SidebarTopicsSkeleton({
   count = 3,
   showDragHandle = true,
@@ -581,7 +594,9 @@ export function SidebarChapterRowsSkeleton() {
   );
 }
 
-export function ModuleSidebarSkeleton() {
+export function ModuleSidebarSkeleton({
+  moduleId,
+}: { moduleId?: string } = {}) {
   return (
     <div
       role="status"
@@ -589,24 +604,73 @@ export function ModuleSidebarSkeleton() {
       aria-busy="true"
       className="flex min-h-0 flex-1 flex-col overflow-hidden"
     >
-      <div
-        className="flex h-10 shrink-0 items-center gap-1 border-b px-2"
-        aria-hidden="true"
-      >
-        <Skeleton className="mr-auto h-3 w-10" />
-        {Array.from({ length: 5 }, (_, index) => (
-          <Skeleton key={index} className="size-10 shrink-0 md:size-8" />
+      <div className="flex h-10 shrink-0 items-center gap-1 border-b px-2">
+        <span className="mr-auto text-xs font-medium text-sidebar-foreground/70">
+          Widoki
+        </span>
+        {[
+          { path: "", label: "Moduł", Icon: LibraryBig },
+          { path: "statistics", label: "Statystyki", Icon: BarChart3 },
+          { path: "exams", label: "Plany egzaminów", Icon: CalendarClock },
+          { path: "gallery", label: "Galeria", Icon: Images },
+          { path: "questions", label: "Baza pytań", Icon: Layers3 },
+        ].map(({ path, label, Icon }) => (
+          <Button
+            key={path}
+            variant="ghost"
+            size="icon-sm"
+            className="size-10 shrink-0 md:size-8"
+            aria-label={label}
+            disabled={!moduleId}
+            nativeButton={!moduleId}
+            render={
+              moduleId ? <Link to={modulePath(moduleId, path)} /> : undefined
+            }
+          >
+            <Icon />
+          </Button>
         ))}
       </div>
-      <div className="shrink-0 space-y-2 border-b p-2" aria-hidden="true">
+      <div className="shrink-0 space-y-2 border-b p-2">
         <div className="flex h-8 items-center gap-2">
-          <Skeleton className="mr-auto h-3 w-16" />
-          <Skeleton className="size-8" />
-          <Skeleton className="size-8" />
+          <span className="mr-auto text-xs font-medium text-sidebar-foreground/70">
+            Rozdziały
+          </span>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled
+            aria-label="Dodaj rozdział"
+          >
+            <Plus />
+          </Button>
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            disabled
+            aria-label="Opcje rozdziałów"
+          >
+            <MoreHorizontal />
+          </Button>
         </div>
         <div className="flex gap-2">
-          <Skeleton className="h-9 min-w-0 flex-1" />
-          <Skeleton className="size-9 shrink-0" />
+          <div className="relative min-w-0 flex-1">
+            <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+            <Input
+              disabled
+              className="pl-8"
+              placeholder="Szukaj rozdziałów i tematów"
+              aria-label="Szukaj rozdziałów i tematów"
+            />
+          </div>
+          <Button
+            variant="outline"
+            size="icon"
+            disabled
+            aria-label="Sortowanie rozdziałów"
+          >
+            <ArrowUpDown />
+          </Button>
         </div>
       </div>
       <div className="min-h-0 flex-1 overflow-hidden p-2" aria-hidden="true">

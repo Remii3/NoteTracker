@@ -19,6 +19,7 @@ import type { StudyMode } from "../model/types";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { Skeleton } from "@/components/ui/skeleton";
 import type { Chapter } from "@/features/notes/types/model";
 import type { QuestionsRepository } from "../data/questions-repository";
 
@@ -66,6 +67,23 @@ export function UnfinishedSessions({
           void resource.refetch();
         }}
       />
+    );
+  if (resource.isPending)
+    return (
+      <section
+        aria-label="Kontynuuj naukę"
+        className="mt-6 rounded-xl border p-4"
+      >
+        <h2 className="font-semibold">Kontynuuj naukę</h2>
+        <div
+          role="status"
+          aria-label="Ładowanie niedokończonych sesji"
+          className="mt-3 space-y-2"
+        >
+          <Skeleton className="h-12 w-full" />
+          <Skeleton className="h-12 w-full" />
+        </div>
+      </section>
     );
   if (!sessions.length) return null;
 

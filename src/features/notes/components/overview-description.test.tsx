@@ -17,15 +17,16 @@ import { AppHeaderActionsProvider } from "@/layout/app-header-actions";
 
 afterEach(cleanup);
 
-function setup(description = "") {
+function setup(description = "", read?: () => Promise<string>) {
   const repository = {
-    read: vi.fn().mockResolvedValue(description),
+    read: read ? vi.fn(read) : vi.fn().mockResolvedValue(description),
     save: vi.fn().mockImplementation(async (_scope, _id, text) => text.trim()),
   };
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false }, mutations: { retry: false } },
   });
   function Page() {
+    const [editing, setEditing] = useState(false);
     const [blocked, setBlocked] = useState(false);
     const [headerTarget, setHeaderTarget] = useState<HTMLDivElement | null>(
       null,
@@ -39,6 +40,8 @@ function setup(description = "") {
           scope="module"
           resourceId="module"
           repository={repository}
+          editing={editing}
+          onEditingChange={setEditing}
           navigationBlocker={blocker}
           onNavigationGuardChange={setBlocked}
         />
@@ -59,6 +62,31 @@ function setup(description = "") {
   );
   return { repository, client, router };
 }
+
+it("keeps the mode toggle available before the description arrives", async () => {
+  let resolve!: (description: string) => void;
+  const pending = new Promise<string>((done) => {
+    resolve = done;
+  });
+  setup("", () => pending);
+  fireEvent.click(screen.getByRole("button", { name: "Włącz tryb edycji" }));
+  expect(screen.queryByRole("textbox")).toBeNull();
+  expect(
+    screen
+      .getByRole("button", { name: "Włącz tryb edycji" })
+      .getAttribute("aria-pressed"),
+  ).toBe("true");
+  await act(async () => {
+    resolve("Opis po pobraniu");
+  });
+  expect(
+    (
+      (await screen.findByRole("textbox", {
+        name: "Opis modułu",
+      })) as HTMLTextAreaElement
+    ).value,
+  ).toBe("Opis po pobraniu");
+});
 
 it("adds a short description and keeps the saved value in the user cache", async () => {
   const { repository, client } = setup();

@@ -21,6 +21,8 @@ export function OverviewDescription({
   scope,
   resourceId,
   repository,
+  editing,
+  onEditingChange,
   navigationBlocker: blocker,
   onNavigationGuardChange,
 }: {
@@ -28,6 +30,8 @@ export function OverviewDescription({
   scope: DescriptionScope;
   resourceId: string;
   repository: OverviewDescriptions;
+  editing: boolean;
+  onEditingChange: (editing: boolean) => void;
   navigationBlocker?: Blocker;
   onNavigationGuardChange?: (blocked: boolean) => void;
 }) {
@@ -37,9 +41,12 @@ export function OverviewDescription({
     queryKey,
     queryFn: ({ signal }) => repository.read(scope, resourceId, signal),
   });
-  const [editing, setEditing] = useState(false);
-  const [draft, setDraft] = useState("");
-  const [original, setOriginal] = useState("");
+  const [editSession, setEditSession] = useState<{
+    draft: string;
+    original: string;
+  } | null>(null);
+  const original = editSession?.original ?? query.data ?? "";
+  const draft = editSession?.draft ?? query.data ?? "";
   const [expanded, setExpanded] = useState(false);
   const [overflowing, setOverflowing] = useState(false);
   const preview = useRef<HTMLParagraphElement>(null);
@@ -52,19 +59,15 @@ export function OverviewDescription({
       repository.save(scope, resourceId, description),
     onSuccess: (description) => {
       queryClient.setQueryData(queryKey, description);
-      setOriginal(description);
-      setDraft(description);
+      setEditSession(null);
       setExpanded(false);
+      if (blocker?.state === "blocked") blocker.proceed();
     },
   });
   useEffect(() => {
     onNavigationGuardChange?.(dirty || mutation.isPending);
     return () => onNavigationGuardChange?.(false);
   }, [dirty, mutation.isPending, onNavigationGuardChange]);
-  useEffect(() => {
-    if (blocker?.state === "blocked" && !dirty && !mutation.isPending)
-      blocker.proceed();
-  }, [blocker, dirty, mutation.isPending]);
   useBeforeUnload((event) => {
     if (dirty || mutation.isPending) {
       event.preventDefault();
@@ -74,7 +77,10 @@ export function OverviewDescription({
   const unsaved = useUnsavedChanges({
     dirty,
     busy: () => mutation.isPending,
-    onClose: () => setEditing(false),
+    onClose: () => {
+      setEditSession(null);
+      onEditingChange(false);
+    },
   });
 
   useEffect(() => {
@@ -98,28 +104,25 @@ export function OverviewDescription({
       }
       aria-label={label}
     >
-      {query.data !== undefined && (
-        <AppHeaderActions>
-          <WorkspaceHeader
-            showEditingMode
-            isEditing={editing}
-            isSaving={mutation.isPending}
-            hasUnsavedChanges={dirty}
-            onPreloadEditor={() => undefined}
-            onChangeEditingMode={(next) => {
-              if (next === editing || mutation.isPending) return;
-              if (!next) {
-                unsaved.requestClose();
-                return;
-              }
-              setDraft(description);
-              setOriginal(description);
-              mutation.reset();
-              setEditing(true);
-            }}
-          />
-        </AppHeaderActions>
-      )}
+      <AppHeaderActions>
+        <WorkspaceHeader
+          showEditingMode
+          isEditing={editing}
+          isSaving={mutation.isPending}
+          hasUnsavedChanges={dirty}
+          onPreloadEditor={() => undefined}
+          onChangeEditingMode={(next) => {
+            if (next === editing || mutation.isPending) return;
+            if (!next) {
+              unsaved.requestClose();
+              return;
+            }
+            setEditSession(null);
+            mutation.reset();
+            onEditingChange(true);
+          }}
+        />
+      </AppHeaderActions>
       {query.data === undefined ? (
         query.isError || query.fetchStatus === "paused" ? (
           <div className="flex items-center gap-2 text-sm text-muted-foreground">
@@ -182,7 +185,9 @@ export function OverviewDescription({
             ref={editor}
             id={fieldId}
             value={draft}
-            onChange={(event) => setDraft(event.target.value)}
+            onChange={(event) =>
+              setEditSession({ draft: event.target.value, original })
+            }
             maxLength={DESCRIPTION_MAX_LENGTH}
             disabled={mutation.isPending}
             className="mt-2 min-h-32"
@@ -219,7 +224,7 @@ export function OverviewDescription({
         }}
         onDiscard={() => {
           if (blocker?.state === "blocked") {
-            setEditing(false);
+            setEditSession(null);
             blocker.proceed();
           }
         }}

@@ -1,4 +1,7 @@
 import { Skeleton } from "@/components/ui/skeleton";
+import { Button } from "@/components/ui/button";
+import { PreferenceSection } from "./preference-section";
+import { preferenceSections } from "./preference-sections";
 export function PreferencesSkeleton() {
   return (
     <div
@@ -7,26 +10,28 @@ export function PreferencesSkeleton() {
       aria-label="Ładowanie preferencji"
       className="min-w-0 space-y-5"
     >
-      {Array.from({ length: 2 }, (_, index) => (
-        <div
-          key={index}
-          aria-hidden="true"
-          className="min-w-0 rounded-xl border p-5 sm:p-6"
-        >
-          <div className="mb-5 flex gap-3">
-            <Skeleton className="size-9 shrink-0" />
-            <div className="min-w-0 flex-1">
-              <Skeleton className="h-5 w-36 max-w-full" />
-              <Skeleton className="mt-2 h-4 w-full" />
-              <Skeleton className="mt-2 h-4 w-3/4" />
-            </div>
-          </div>
-          <Skeleton className="h-5 w-40 max-w-full" />
-          <Skeleton className="mt-5 h-5 w-48 max-w-full" />
-          <Skeleton className="mt-2 h-9 w-full max-w-xs" />
+      <PreferenceSection {...preferenceSections.goal}>
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-4" />
+          <span className="text-sm font-medium">Włącz cel tygodniowy</span>
         </div>
-      ))}
-      <Skeleton aria-hidden="true" className="h-9 w-36" />
+        <p className="mt-5 text-sm font-medium">Liczba tematów na tydzień</p>
+        <Skeleton className="mt-2 h-9 w-full max-w-xs" />
+      </PreferenceSection>
+      <PreferenceSection {...preferenceSections.fsrs}>
+        <div className="flex items-center gap-2 text-sm font-medium">
+          Docelowa retencja:
+          <Skeleton className="h-5 w-10" />
+        </div>
+        <Skeleton className="mt-3 h-5 w-full max-w-xs" />
+        <Skeleton className="mt-4 h-5 w-48" />
+        <Button type="button" variant="outline" disabled className="mt-3">
+          Spersonalizuj harmonogram
+        </Button>
+      </PreferenceSection>
+      <Button type="button" disabled>
+        Zapisz preferencje
+      </Button>
     </div>
   );
 }

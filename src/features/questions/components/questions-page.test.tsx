@@ -17,6 +17,33 @@ beforeAll(() => {
 });
 afterEach(cleanup);
 
+it("shows list data and filters without waiting for availability or unfinished sessions", async () => {
+  const repository = {
+    listSessions: vi.fn(() => new Promise(() => {})),
+    list: vi.fn().mockResolvedValue({ questions: [], total: 0 }),
+    getAvailability: vi.fn(() => new Promise(() => {})),
+  } as unknown as QuestionsRepository;
+  render(
+    <QuestionsPage
+      chapters={[]}
+      repository={repository}
+      loadTopics={vi.fn()}
+      onOpenSession={vi.fn()}
+      onOpenHistory={vi.fn()}
+    />,
+  );
+  expect(screen.getByRole("textbox", { name: "Szukaj pytania" })).toBeTruthy();
+  expect(
+    screen.getByRole("combobox", { name: "Sortowanie pytań" }),
+  ).toBeTruthy();
+  expect(
+    await screen.findByText("0 pytań przygotowanych do nauki."),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("status", { name: "Ładowanie niedokończonych sesji" }),
+  ).toBeTruthy();
+});
+
 it("requests the default sort order and exposes the sorting control", async () => {
   const list = vi.fn().mockResolvedValue({ questions: [], total: 0 });
   const repository = {

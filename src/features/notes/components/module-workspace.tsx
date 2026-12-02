@@ -3,12 +3,9 @@ import { useExpandedChapterTopics } from "../hooks/use-expanded-chapter-topics";
 import { useCallback, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notesKeys } from "@/lib/query-keys";
-import { Outlet, useNavigate, useLocation, useParams } from "react-router";
+import { Outlet, useNavigate, useLocation } from "react-router";
 import { LoadError } from "@/components/load-error";
-import {
-  WorkspaceLoadingSkeleton,
-  WorkspaceActionsSkeleton,
-} from "./workspace-loading-skeleton";
+import { WorkspaceLoadingSkeleton } from "./workspace-loading-skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { AccountMenu, useUser } from "@/features/auth";
 import { invalidateNotesQueries } from "../data/notes-query";
@@ -83,8 +80,6 @@ export function ModuleWorkspace({
 }: Props) {
   const appNavigate = useNavigate();
   const { pathname } = useLocation();
-  const { topicId: requestedTopicId, topicSlug: legacyTopicSlug } = useParams();
-  const isTopicRoute = Boolean(requestedTopicId || legacyTopicSlug);
   const queryClient = useQueryClient();
   const [descriptionNavigationBlocked, setDescriptionNavigationBlocked] =
     useState(false);
@@ -437,6 +432,8 @@ export function ModuleWorkspace({
   }
 
   const contextValue: ModuleContextValue = {
+    isEditing,
+    onChangeEditingMode: changeEditingMode,
     descriptionNavigationBlocker: navigationBlocker,
     setDescriptionNavigationBlocked,
     moduleId,
@@ -657,22 +654,7 @@ export function ModuleWorkspace({
             onOpenGuide={() => appNavigate("/welcome")}
           />
         )}
-        header={
-          notesStore.isLoading ||
-          (activeView === "notes" &&
-            isTopicRoute &&
-            !notesStore.loadFailed &&
-            chapter &&
-            chapter.topicsStatus !== "error" &&
-            (!topic ||
-              (topic.contentLoaded === false &&
-                !notesStore.contentErrors[topic.id])) &&
-            chapter?.topicsCount !== 0) ? (
-            <WorkspaceActionsSkeleton pathname={pathname} />
-          ) : header ? (
-            <WorkspaceHeader {...header} />
-          ) : undefined
-        }
+        header={header ? <WorkspaceHeader {...header} /> : undefined}
         onOpenHome={onOpenModules ?? navigateHome}
         overlay={<WorkspaceDialogs {...dialogs} />}
         sidebar={<WorkspaceSidebar {...sidebar} />}

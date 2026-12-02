@@ -8,7 +8,7 @@ import {
   type ReactNode,
 } from "react";
 import { createPortal } from "react-dom";
-import { Outlet, useNavigate, useNavigation, useMatches } from "react-router";
+import { Outlet, useNavigate } from "react-router";
 import {
   Sidebar,
   SidebarFooter,
@@ -23,11 +23,6 @@ import { AppHeaderActionsProvider } from "@/layout/app-header-actions";
 import { BookOpen } from "lucide-react";
 import { buttonVariants } from "@/components/ui/button";
 import { ThemeToggle } from "@/features/theme";
-import {
-  ModuleSidebarSkeleton,
-  WorkspaceActionsSkeleton,
-  WorkspaceLoadingSkeleton,
-} from "@/features/notes/components/workspace-loading-skeleton";
 import { NavLink } from "react-router";
 
 type AppLayoutProps = {
@@ -51,28 +46,6 @@ const LayoutSlotsContext = createContext<LayoutSlots | null>(null);
 // Keep the shell mounted across global and module routes; routes replace slots.
 export function AppLayoutHost() {
   const navigate = useNavigate();
-  const navigation = useNavigation();
-  const matches = useMatches();
-  const pending = navigation.state === "loading";
-  const currentModule = matches.find((match) => match.params.moduleSlug)?.params
-    .moduleSlug;
-  const nextSegments = navigation.location?.pathname.split("/").filter(Boolean);
-  const nextModule =
-    nextSegments?.[0] === "m"
-      ? decodeURIComponent(nextSegments[1] ?? "")
-      : undefined;
-  const currentResource = matches.some(
-    (match) =>
-      match.params.chapterId || match.params.topicId || match.params.sessionId,
-  );
-  const nextResource = ["c", "t", "s"].includes(nextSegments?.[0] ?? "");
-  const changingModule =
-    pending &&
-    (nextResource
-      ? !(currentModule || currentResource)
-      : currentResource && nextModule
-        ? false
-        : currentModule !== nextModule);
 
   const [sidebar, setSidebar] = useState<HTMLDivElement | null>(null);
   const [header, setHeader] = useState<HTMLDivElement | null>(null);
@@ -92,32 +65,14 @@ export function AppLayoutHost() {
     <LayoutSlotsContext.Provider value={slots}>
       <AppLayoutFrame
         onOpenHome={() => navigate("/")}
-        pending={pending}
         sidebar={
-          <>
-            <div
-              ref={setSidebar}
-              className={
-                changingModule ? "hidden" : "flex min-h-0 flex-1 flex-col"
-              }
-            />
-            {changingModule && <ModuleSidebarSkeleton />}
-          </>
+          <div ref={setSidebar} className="flex min-h-0 flex-1 flex-col" />
         }
         header={
-          <>
-            <div
-              ref={setHeader}
-              className={
-                pending ? "hidden" : "flex items-center gap-2 empty:hidden sm:gap-3"
-              }
-            />
-            {pending && (
-              <WorkspaceActionsSkeleton
-                pathname={navigation.location?.pathname}
-              />
-            )}
-          </>
+          <div
+            ref={setHeader}
+            className="flex items-center gap-2 empty:hidden sm:gap-3"
+          />
         }
         accountMenu={() => <div ref={setAccount} />}
         overlay={
@@ -126,12 +81,7 @@ export function AppLayoutHost() {
           </>
         }
       >
-        <div className={pending ? "hidden" : "contents"}>
-          <Outlet />
-        </div>
-        {pending && (
-          <WorkspaceLoadingSkeleton pathname={navigation.location?.pathname} />
-        )}
+        <Outlet />
       </AppLayoutFrame>
     </LayoutSlotsContext.Provider>
   );
@@ -159,10 +109,7 @@ function AppLayoutFrame({
   onOpenHome,
   overlay,
   sidebar,
-  pending = false,
-}: AppLayoutProps & {
-  pending?: boolean;
-}) {
+}: AppLayoutProps) {
   const [headerActionsTarget, setHeaderActionsTarget] =
     useState<HTMLDivElement | null>(null);
   const navigate = useNavigate();
@@ -209,11 +156,7 @@ function AppLayoutFrame({
                 {header}
                 <div
                   ref={setHeaderActionsTarget}
-                  className={
-                    pending
-                      ? "hidden"
-                      : "flex min-w-0 items-center gap-2 empty:hidden sm:gap-3"
-                  }
+                  className="flex min-w-0 items-center gap-2 empty:hidden sm:gap-3"
                 />
               </div>
             </header>

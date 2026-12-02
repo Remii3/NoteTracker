@@ -100,7 +100,12 @@ export function TodayDashboardPage(props: Props) {
       : null;
   const [examOpen, setExamOpen] = useState(false);
 
-  if (resource.isPending) return <TodayLoadingSkeleton />;
+  if (resource.isPending)
+    return (
+      <TodayLoadingSkeleton
+        heading={`${greeting()}, ${firstName(props.userName) ?? "czas na naukę"}`}
+      />
+    );
   if ((resource.isError && !resource.data) || !resource.data)
     return (
       <main className="flex-1 overflow-y-auto p-5 sm:p-8">

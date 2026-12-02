@@ -18,7 +18,6 @@ import {
 import {
   questionsListQueryOptions,
   questionAvailabilityQueryOptions,
-  unfinishedSessionsQueryOptions,
   invalidateQuestionReads,
 } from "../data/question-query";
 import { ModalStatus } from "@/components/modal-status";
@@ -222,10 +221,6 @@ export function QuestionsPage({
   const availabilityQuery = useQuery(
     questionAvailabilityQueryOptions(moduleId ?? "", undefined, repository),
   );
-  const unfinished = useQuery({
-    ...unfinishedSessionsQueryOptions(moduleId ?? "", 2, repository),
-    enabled: view === "questions",
-  });
   const questions = [
     ...new Map(
       (list.data?.pages.flatMap((page) => page.questions) ?? []).map(
@@ -238,10 +233,7 @@ export function QuestionsPage({
   const loading = list.isFetching;
   const loadFailed = list.isError;
   const hasMore = list.hasNextPage;
-  const initialLoading =
-    list.isPending ||
-    availabilityQuery.isPending ||
-    (view === "questions" && unfinished.isPending);
+  const initialLoading = list.isPending;
   const { fetchNextPage, refetch, isFetching } = list;
   const { refetch: refetchAvailability } = availabilityQuery;
   async function load(append = false) {
@@ -391,9 +383,7 @@ export function QuestionsPage({
               </p>
             )}
           </div>
-          {initialLoading ? (
-            <QuestionsPageSkeleton />
-          ) : (
+          {
             <>
               <UnfinishedSessions
                 moduleId={moduleId ?? ""}
@@ -593,7 +583,7 @@ export function QuestionsPage({
                   </div>
                 )}
               </div>
-              {loading && !questions.length ? (
+              {initialLoading ? (
                 <QuestionCardsSkeleton />
               ) : (
                 <div className="mt-6 grid xl:grid-cols-3 grid-cols-1 lg:grid-cols-2 gap-4">
@@ -708,7 +698,7 @@ export function QuestionsPage({
                   )}
                 </div>
               )}
-              {loading && questions.length > 0 && (
+              {list.isFetchingNextPage && questions.length > 0 && (
                 <QuestionCardsSkeleton count={3} />
               )}
               <div
@@ -730,7 +720,7 @@ export function QuestionsPage({
                 )}
               </div>
             </>
-          )}
+          }
           <AlertDialog
             open={deleteIds.length > 0}
             onOpenChange={(open) => {
@@ -875,28 +865,6 @@ function QuestionCardsSkeleton({ count = 6 }: { count?: number }) {
           <Skeleton className="h-5 w-1/2" />
         </div>
       ))}
-    </div>
-  );
-}
-
-function QuestionsPageSkeleton() {
-  return (
-    <div role="status" aria-label="Ładowanie bazy pytań" aria-busy="true">
-      <div aria-hidden="true" className="mt-6 space-y-4 rounded-xl border p-4">
-        <Skeleton className="h-5 w-40" />
-        <Skeleton className="h-12 w-full" />
-        <Skeleton className="h-12 w-full" />
-      </div>
-      <div
-        aria-hidden="true"
-        className="mt-8 grid gap-3 md:grid-cols-2 lg:grid-cols-4"
-      >
-        {Array.from({ length: 4 }, (_, index) => (
-          <Skeleton key={index} className="h-10 w-full" />
-        ))}
-      </div>
-      <Skeleton className="mt-6 h-9 w-56" />
-      <QuestionCardsSkeleton />
     </div>
   );
 }
