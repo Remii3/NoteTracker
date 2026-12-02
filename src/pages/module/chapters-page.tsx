@@ -1,7 +1,13 @@
 import { modulePath } from "@/features/navigation/paths";
-import { ChaptersOverview } from "@/features/notes/components/chapters-overview";
+import {
+  ChaptersOverview,
+  type ChaptersOverviewState,
+} from "@/features/notes/components/chapters-overview";
+import { useQueryClient } from "@tanstack/react-query";
+import { overviewKeys } from "@/lib/query-keys";
+import { ResourceDescription } from "@/features/notes/components/resource-description";
 import { useModuleContext } from "@/features/notes/components/module-context";
-import { useState } from "react";
+import { useCallback, useState } from "react";
 import { ModuleImportDialog } from "@/features/modules/import/module-import-dialog";
 import { toast } from "@/components/ui/toast-manager";
 import { AiSummaryDialog } from "@/features/summaries/components/ai-summary-dialog";
@@ -33,6 +39,16 @@ export function ChaptersPage() {
     summaryGenerationService,
     chapterWorkspaceProps,
   } = useModuleContext();
+  const queryClient = useQueryClient();
+  const rememberView = useCallback(
+    (state: ChaptersOverviewState) => {
+      queryClient.setQueryData(
+        overviewKeys.chapterView(user.id, moduleId),
+        state,
+      );
+    },
+    [queryClient, user.id, moduleId],
+  );
 
   function finishOnboarding() {
     dismissOnboarding(user.id);
@@ -43,6 +59,14 @@ export function ChaptersPage() {
   return (
     <>
       <ChaptersOverview
+        key={moduleId}
+        initialViewState={queryClient.getQueryData<ChaptersOverviewState>(
+          overviewKeys.chapterView(user.id, moduleId),
+        )}
+        onViewStateChange={rememberView}
+        description={
+          <ResourceDescription scope="module" resourceId={moduleId} />
+        }
         chapters={chapters}
         moduleName={moduleName}
         moduleId={moduleId}

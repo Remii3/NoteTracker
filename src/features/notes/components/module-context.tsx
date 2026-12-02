@@ -1,4 +1,5 @@
 import { createContext, useContext, type ComponentProps } from "react";
+import type { Blocker } from "react-router";
 
 import type { QuestionsRepository } from "@/features/questions/data/questions-repository";
 import type { StatisticsRepository } from "@/features/statistics/data/statistics-repository";
@@ -11,6 +12,8 @@ import type { QuestionGenerationService } from "@/features/questions/data/questi
 import type { SummaryGenerationService } from "@/features/summaries/data/summary-generation-service";
 
 export type ModuleContextValue = {
+  descriptionNavigationBlocker?: Blocker;
+  setDescriptionNavigationBlocked?: (blocked: boolean) => void;
   moduleId: string;
   chapters: Chapter[];
   orderedChapters: Chapter[];

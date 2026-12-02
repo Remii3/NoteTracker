@@ -22,6 +22,7 @@ type Options = {
   loadFailed?: boolean;
   resolveChapterTopics: (chapterId: string) => Promise<unknown>;
   blockDirtyNavigation?: boolean;
+  additionalNavigationBlocked?: boolean;
 };
 
 export function useWorkspaceRoute({
@@ -31,6 +32,7 @@ export function useWorkspaceRoute({
   loadFailed = false,
   resolveChapterTopics,
   blockDirtyNavigation = true,
+  additionalNavigationBlocked = false,
 }: Options) {
   const matches = useMatches();
   const navigate = useNavigate();
@@ -128,9 +130,10 @@ export function useWorkspaceRoute({
 
   const navigationBlocker = useBlocker(
     ({ currentLocation, nextLocation }) =>
-      blockDirtyNavigation &&
-      editorDirty &&
-      currentLocation.pathname !== nextLocation.pathname,
+      additionalNavigationBlocked ||
+      (blockDirtyNavigation &&
+        editorDirty &&
+        currentLocation.pathname !== nextLocation.pathname),
   );
 
   useEffect(() => {

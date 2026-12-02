@@ -13,9 +13,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { topicPath } from "@/features/navigation/paths";
 import { Link } from "react-router";
 import type { Chapter } from "../types/model";
+import type { ReactNode } from "react";
 import { getProgress, selectNextLearningTopic } from "../lib/chapter-selectors";
 
 export function ChapterOverview({
+  description,
   chapter,
   moduleId,
   moduleName,
@@ -23,6 +25,7 @@ export function ChapterOverview({
   onRetry,
   onAddContent,
 }: {
+  description?: ReactNode;
   chapter?: Chapter;
   moduleId: string;
   moduleName?: string;
@@ -53,6 +56,7 @@ export function ChapterOverview({
           {chapter.completedTopicsCount} z {chapter.topicsCount} tematów
           ukończonych
         </p>
+        {description}
         <section
           className="mt-6 rounded-xl border bg-muted/20 p-5"
           aria-label="Postęp rozdziału"

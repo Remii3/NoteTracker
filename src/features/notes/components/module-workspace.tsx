@@ -86,6 +86,8 @@ export function ModuleWorkspace({
   const { topicId: requestedTopicId, topicSlug: legacyTopicSlug } = useParams();
   const isTopicRoute = Boolean(requestedTopicId || legacyTopicSlug);
   const queryClient = useQueryClient();
+  const [descriptionNavigationBlocked, setDescriptionNavigationBlocked] =
+    useState(false);
   const user = useUser();
   const onNotesWrite = useCallback(
     (affectedChapters: Chapter[]) => {
@@ -194,6 +196,7 @@ export function ModuleWorkspace({
     loadFailed: notesStore.loadFailed,
     resolveChapterTopics: loadChapterTopics,
     blockDirtyNavigation: isOnline,
+    additionalNavigationBlocked: descriptionNavigationBlocked,
   });
 
   useEffect(() => {
@@ -434,6 +437,8 @@ export function ModuleWorkspace({
   }
 
   const contextValue: ModuleContextValue = {
+    descriptionNavigationBlocker: navigationBlocker,
+    setDescriptionNavigationBlocked,
     moduleId,
     chapters,
     orderedChapters,
@@ -597,7 +602,7 @@ export function ModuleWorkspace({
         }
       : null,
     navigation:
-      navigationBlocker.state === "blocked"
+      navigationBlocker.state === "blocked" && !descriptionNavigationBlocked
         ? {
             onCancel: navigationBlocker.reset,
             onDiscard: discardDraftAndContinueNavigation,

@@ -109,7 +109,7 @@ export function AppLayoutHost() {
             <div
               ref={setHeader}
               className={
-                pending ? "hidden" : "flex items-center gap-2 sm:gap-3"
+                pending ? "hidden" : "flex items-center gap-2 empty:hidden sm:gap-3"
               }
             />
             {pending && (
@@ -212,7 +212,7 @@ function AppLayoutFrame({
                   className={
                     pending
                       ? "hidden"
-                      : "flex min-w-0 items-center gap-2 sm:gap-3"
+                      : "flex min-w-0 items-center gap-2 empty:hidden sm:gap-3"
                   }
                 />
               </div>

@@ -152,6 +152,7 @@ export type Database = {
       };
       modules: {
         Row: {
+          description: string;
           id: string;
           is_pinned: boolean;
           user_id: string;
@@ -164,6 +165,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          description?: string;
           id?: string;
           is_pinned?: boolean;
           user_id: string;
@@ -176,6 +178,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          description?: string;
           is_pinned?: boolean;
           slug?: string;
           name?: string;
@@ -475,6 +478,7 @@ export type Database = {
       };
       chapters: {
         Row: {
+          description: string;
           id: string;
           module_id: string;
           position: number;
@@ -485,6 +489,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          description?: string;
           id?: string;
           module_id: string;
           position: number;
@@ -495,6 +500,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          description?: string;
           id?: string;
           module_id?: string;
           position?: number;

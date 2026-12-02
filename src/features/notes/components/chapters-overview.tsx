@@ -10,7 +10,6 @@ import {
   modulePath,
 } from "@/features/navigation/paths";
 import {
-  ArrowLeft,
   ArrowRight,
   ArrowUpDown,
   CheckCircle2,
@@ -32,20 +31,16 @@ import {
   selectDashboardSummary,
   selectNextLearningTopic,
 } from "../lib/chapter-selectors";
-import { useMemo, useState } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import type { ReactNode } from "react";
 
 import { Link } from "react-router";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { Progress } from "@/components/ui/progress";
 import { AppHeaderActions } from "@/layout/app-header-actions";
 
-const CHAPTERS_PER_PAGE = 20;
+const CHAPTER_BATCH_SIZE = 20;
 type OverviewSortMode =
   "manual" | "az" | "za" | "progress-desc" | "progress-asc";
 
@@ -57,7 +52,17 @@ const SORT_LABELS: Record<OverviewSortMode, string> = {
   "progress-asc": "Najmniejszy postęp",
 };
 
+export type ChaptersOverviewState = {
+  query: string;
+  sortMode: OverviewSortMode;
+  visibleLimit: number;
+  scrollTop: number;
+};
+
 type Props = {
+  initialViewState?: ChaptersOverviewState;
+  onViewStateChange?: (state: ChaptersOverviewState) => void;
+  description?: ReactNode;
   chapters: Chapter[];
   moduleName?: string;
   moduleId: string;
@@ -71,6 +76,9 @@ type Props = {
 };
 
 export function ChaptersOverview({
+  initialViewState,
+  onViewStateChange,
+  description,
   chapters,
   moduleName,
   moduleId,
@@ -82,9 +90,30 @@ export function ChaptersOverview({
   onSummarize,
   onAddContent,
 }: Props) {
-  const [query, setQuery] = useState("");
-  const [page, setPage] = useState(1);
-  const [sortMode, setSortMode] = useState<OverviewSortMode>("manual");
+  const [query, setQuery] = useState(initialViewState?.query ?? "");
+  const [visibleLimit, setVisibleLimit] = useState(
+    initialViewState?.visibleLimit ?? CHAPTER_BATCH_SIZE,
+  );
+  const [sortMode, setSortMode] = useState<OverviewSortMode>(
+    initialViewState?.sortMode ?? "manual",
+  );
+  const mainRef = useRef<HTMLElement>(null);
+  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const scrollTop = useRef(initialViewState?.scrollTop ?? 0);
+  const initialScrollTop = useRef(initialViewState?.scrollTop ?? 0);
+
+  useLayoutEffect(() => {
+    if (mainRef.current) mainRef.current.scrollTop = initialScrollTop.current;
+  }, []);
+
+  useEffect(() => {
+    onViewStateChange?.({
+      query,
+      sortMode,
+      visibleLimit,
+      scrollTop: scrollTop.current,
+    });
+  }, [query, sortMode, visibleLimit, onViewStateChange]);
   const localSummary = selectDashboardSummary(chapters);
   const completedTopics =
     summary?.completedTopics ?? localSummary.completedTopics;
@@ -120,15 +149,27 @@ export function ChaptersOverview({
       return progressOrder || first.position - second.position;
     });
   }, [chapters, query, sortMode]);
-  const totalPages = Math.max(
-    1,
-    Math.ceil(filteredChapters.length / CHAPTERS_PER_PAGE),
-  );
-  const currentPage = Math.min(page, totalPages);
-  const visibleChapters = filteredChapters.slice(
-    (currentPage - 1) * CHAPTERS_PER_PAGE,
-    currentPage * CHAPTERS_PER_PAGE,
-  );
+  const visibleChapters = filteredChapters.slice(0, visibleLimit);
+  const hasMore = visibleLimit < filteredChapters.length;
+
+  useEffect(() => {
+    const sentinel = loadMoreRef.current;
+    if (!sentinel || !hasMore || typeof IntersectionObserver === "undefined")
+      return;
+    let revealed = false;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting || revealed) return;
+        revealed = true;
+        setVisibleLimit((limit) =>
+          Math.min(filteredChapters.length, limit + CHAPTER_BATCH_SIZE),
+        );
+      },
+      { root: mainRef.current, rootMargin: "300px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, visibleLimit, filteredChapters.length, query, sortMode]);
 
   const searchInput = (className?: string) => (
     <div className={`relative ${className ?? ""}`}>
@@ -137,11 +178,11 @@ export function ChaptersOverview({
         value={query}
         onChange={(event) => {
           setQuery(event.target.value);
-          setPage(1);
+          setVisibleLimit(CHAPTER_BATCH_SIZE);
         }}
         placeholder="Szukaj rozdziału"
         aria-label="Szukaj rozdziału"
-        className="h-8 pl-9"
+        className="pl-9"
       />
     </div>
   );
@@ -171,53 +212,20 @@ export function ChaptersOverview({
           <FileUp />
           <span className="hidden sm:inline">Importuj</span>
         </Button>
-        {searchInput("hidden w-56 sm:block lg:w-72")}
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={query ? "secondary" : "outline"}
-                className="sm:hidden"
-                aria-label="Szukaj rozdziału"
-              />
-            }
-          >
-            <Search />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-3 sm:hidden">
-            {searchInput()}
-          </PopoverContent>
-        </Popover>
-        <Select
-          value={sortMode}
-          onValueChange={(value) => {
-            if (!value) return;
-            setSortMode(value as OverviewSortMode);
-            setPage(1);
-          }}
-        >
-          <SelectTrigger
-            size="sm"
-            className="sm:w-56"
-            aria-label="Sortowanie rozdziałów"
-          >
-            <ArrowUpDown />
-            <SelectValue className="hidden sm:flex">
-              {SORT_LABELS[sortMode]}
-            </SelectValue>
-          </SelectTrigger>
-          <SelectContent align="end">
-            {Object.entries(SORT_LABELS).map(([value, label]) => (
-              <SelectItem key={value} value={value}>
-                {label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
       </AppHeaderActions>
-      <main className={workspacePageClass}>
+      <main
+        ref={mainRef}
+        className={workspacePageClass}
+        onScroll={(event) => {
+          scrollTop.current = event.currentTarget.scrollTop;
+          onViewStateChange?.({
+            query,
+            sortMode,
+            visibleLimit,
+            scrollTop: scrollTop.current,
+          });
+        }}
+      >
         <div className={workspaceContentClass}>
           <div>
             <h1 className={workspaceTitleClass}>{moduleName ?? "Moduł"}</h1>
@@ -228,6 +236,7 @@ export function ChaptersOverview({
             </p>
           </div>
 
+          {description}
           <section className="mt-6 rounded-xl border bg-muted/20 p-5">
             <div className="flex flex-col gap-4 sm:flex-row sm:items-center">
               <div className="min-w-0 flex-1">
@@ -298,127 +307,168 @@ export function ChaptersOverview({
               </Link>
             ))}
           </nav>
-          <h2 className="mt-8 text-xl font-semibold">Rozdziały</h2>
-          {visibleChapters.length ? (
-            <div className="mt-4 grid gap-4 md:grid-cols-2">
-              {visibleChapters.map((chapter) => {
-                const next = selectNextLearningTopic([chapter]);
-                const progress = getProgress(
-                  chapter.completedTopicsCount,
-                  chapter.topicsCount,
-                );
-                return (
-                  <article
-                    key={chapter.id}
-                    className="relative rounded-xl border bg-background p-5 transition-colors hover:border-primary/40"
-                  >
-                    <div className="mb-5 flex items-start justify-between gap-4">
-                      <div className="min-w-0">
-                        <h3 className="font-semibold">
-                          <Link
-                            to={chapterPath(chapter.id)}
-                            className="text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
-                            data-prefetch-to={chapterPath(chapter.id)}
-                            onClick={(event) => {
-                              if (
-                                event.button !== 0 ||
-                                event.metaKey ||
-                                event.ctrlKey ||
-                                event.shiftKey ||
-                                event.altKey
-                              )
-                                return;
-                              event.preventDefault();
-                              onOpenChapter(chapter.id, "");
-                            }}
-                          >
-                            {chapter.title}
-                          </Link>
-                        </h3>
-                        <p className="mt-1 text-sm text-muted-foreground">
-                          {chapter.completedTopicsCount} z {chapter.topicsCount}{" "}
-                          tematów
-                        </p>
-                      </div>
-                      <span className="text-sm font-semibold text-primary">
-                        {progress}%
-                      </span>
-                    </div>
-                    <Progress
-                      value={progress}
-                      aria-label={`Postęp rozdziału ${chapter.title}`}
-                    />
-                    <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
-                      <span className="text-xs text-muted-foreground">
-                        Otwórz rozdział
-                      </span>
-                      {next && (
-                        <Button
-                          className="relative z-10"
-                          size="sm"
-                          variant="outline"
-                          data-prefetch-to={topicPath(next.id)}
-                          onClick={() => onOpenChapter(chapter.id, next.id)}
-                          aria-label={`${chapter.completedTopicsCount ? "Kontynuuj" : "Rozpocznij"}: ${chapter.title}`}
-                        >
-                          {chapter.completedTopicsCount
-                            ? "Kontynuuj"
-                            : "Rozpocznij"}
-                          <ArrowRight />
-                        </Button>
-                      )}
-                    </div>
-                  </article>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="mt-8 rounded-xl border border-dashed px-5 py-12 text-center text-sm text-muted-foreground">
-              <p>
-                {chapters.length
-                  ? `Nie znaleziono rozdziału pasującego do „${query.trim()}”.`
-                  : "Dodaj pierwszy rozdział, aby rozpocząć naukę."}
-              </p>
-              {!chapters.length && onAddContent && (
-                <Button
-                  className="mt-5"
-                  data-onboarding="add-content"
-                  onClick={onAddContent}
+          <section className="mt-8" aria-labelledby="module-chapters-heading">
+            <h2 id="module-chapters-heading" className="text-xl font-semibold">
+              Rozdziały
+            </h2>
+            <div className="mt-4 flex flex-col gap-3 sm:flex-row">
+              {searchInput("min-w-0 flex-1")}
+              <Select
+                value={sortMode}
+                onValueChange={(value) => {
+                  if (!value) return;
+                  setSortMode(value as OverviewSortMode);
+                  setVisibleLimit(CHAPTER_BATCH_SIZE);
+                }}
+              >
+                <SelectTrigger
+                  className="w-full sm:w-56"
+                  aria-label="Sortowanie rozdziałów"
                 >
-                  Dodaj rozdział i tematy
-                </Button>
-              )}
+                  <ArrowUpDown />
+                  <SelectValue>{SORT_LABELS[sortMode]}</SelectValue>
+                </SelectTrigger>
+                <SelectContent align="end">
+                  {Object.entries(SORT_LABELS).map(([value, label]) => (
+                    <SelectItem key={value} value={value}>
+                      {label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
-          )}
-
-          {filteredChapters.length > CHAPTERS_PER_PAGE && (
-            <nav
-              aria-label="Strony rozdziałów"
-              className="mt-6 flex items-center justify-center gap-3"
+            <p
+              role="status"
+              aria-live="polite"
+              className="mt-3 text-xs text-muted-foreground"
             >
-              <Button
-                type="button"
-                variant="outline"
-                disabled={currentPage === 1}
-                onClick={() => setPage((value) => Math.max(1, value - 1))}
-              >
-                <ArrowLeft /> Poprzednia
-              </Button>
-              <span className="text-sm tabular-nums text-muted-foreground">
-                {currentPage} / {totalPages}
-              </span>
-              <Button
-                type="button"
-                variant="outline"
-                disabled={currentPage === totalPages}
-                onClick={() =>
-                  setPage((value) => Math.min(totalPages, value + 1))
-                }
-              >
-                Następna <ArrowRight />
-              </Button>
-            </nav>
-          )}
+              Pokazano {visibleChapters.length} z {filteredChapters.length}{" "}
+              rozdziałów
+            </p>
+            {visibleChapters.length ? (
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                {visibleChapters.map((chapter) => {
+                  const next = selectNextLearningTopic([chapter]);
+                  const progress = getProgress(
+                    chapter.completedTopicsCount,
+                    chapter.topicsCount,
+                  );
+                  return (
+                    <article
+                      key={chapter.id}
+                      className="relative rounded-xl border bg-background p-5 transition-colors hover:border-primary/40"
+                    >
+                      <div className="mb-5 flex items-start justify-between gap-4">
+                        <div className="min-w-0">
+                          <h3 className="font-semibold">
+                            <Link
+                              to={chapterPath(chapter.id)}
+                              className="text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
+                              data-prefetch-to={chapterPath(chapter.id)}
+                              onClick={(event) => {
+                                if (
+                                  event.button !== 0 ||
+                                  event.metaKey ||
+                                  event.ctrlKey ||
+                                  event.shiftKey ||
+                                  event.altKey
+                                )
+                                  return;
+                                event.preventDefault();
+                                onOpenChapter(chapter.id, "");
+                              }}
+                            >
+                              {chapter.title}
+                            </Link>
+                          </h3>
+                          <p className="mt-1 text-sm text-muted-foreground">
+                            {chapter.completedTopicsCount} z{" "}
+                            {chapter.topicsCount} tematów
+                          </p>
+                        </div>
+                        <span className="text-sm font-semibold text-primary">
+                          {progress}%
+                        </span>
+                      </div>
+                      <Progress
+                        value={progress}
+                        aria-label={`Postęp rozdziału ${chapter.title}`}
+                      />
+                      <div className="mt-4 flex flex-wrap items-center justify-between gap-3">
+                        <span className="text-xs text-muted-foreground">
+                          Otwórz rozdział
+                        </span>
+                        {next && (
+                          <Button
+                            className="relative z-10"
+                            size="sm"
+                            variant="outline"
+                            data-prefetch-to={topicPath(next.id)}
+                            onClick={() => onOpenChapter(chapter.id, next.id)}
+                            aria-label={`${chapter.completedTopicsCount ? "Kontynuuj" : "Rozpocznij"}: ${chapter.title}`}
+                          >
+                            {chapter.completedTopicsCount
+                              ? "Kontynuuj"
+                              : "Rozpocznij"}
+                            <ArrowRight />
+                          </Button>
+                        )}
+                      </div>
+                    </article>
+                  );
+                })}
+              </div>
+            ) : (
+              <div className="mt-8 rounded-xl border border-dashed px-5 py-12 text-center text-sm text-muted-foreground">
+                <p>
+                  {chapters.length
+                    ? `Nie znaleziono rozdziału pasującego do „${query.trim()}”.`
+                    : "Dodaj pierwszy rozdział, aby rozpocząć naukę."}
+                </p>
+                {query && chapters.length > 0 && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    className="mt-4"
+                    onClick={() => {
+                      setQuery("");
+                      setVisibleLimit(CHAPTER_BATCH_SIZE);
+                    }}
+                  >
+                    Wyczyść wyszukiwanie
+                  </Button>
+                )}
+                {!chapters.length && onAddContent && (
+                  <Button
+                    className="mt-5"
+                    data-onboarding="add-content"
+                    onClick={onAddContent}
+                  >
+                    Dodaj rozdział i tematy
+                  </Button>
+                )}
+              </div>
+            )}
+
+            {hasMore && (
+              <div ref={loadMoreRef} className="mt-6 flex justify-center">
+                <Button
+                  type="button"
+                  variant="outline"
+                  onClick={() =>
+                    setVisibleLimit((limit) =>
+                      Math.min(
+                        filteredChapters.length,
+                        limit + CHAPTER_BATCH_SIZE,
+                      ),
+                    )
+                  }
+                >
+                  Pokaż więcej
+                </Button>
+              </div>
+            )}
+          </section>
         </div>
       </main>
     </>
