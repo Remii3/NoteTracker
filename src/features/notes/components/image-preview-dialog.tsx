@@ -310,6 +310,8 @@ export function ImagePreviewDialog({
     return () => window.removeEventListener("keydown", handleKeyDown, true);
   });
 
+  if (!image) return null;
+
   return (
     <Dialog
       open={Boolean(image)}
@@ -322,7 +324,7 @@ export function ImagePreviewDialog({
     >
       <DialogContent
         showCloseButton={false}
-        className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-black p-0 text-white ring-0 data-closed:zoom-out-100 data-open:zoom-in-100 sm:max-w-none"
+        className="top-0 left-0 flex h-dvh w-screen max-w-none translate-x-0 translate-y-0 flex-col gap-0 overflow-hidden rounded-none bg-black p-0 text-white ring-0 data-open:animate-none data-closed:animate-none sm:max-w-none"
       >
         <DialogTitle className="sr-only">
           {image?.originalFilename ?? "Podgląd zdjęcia"}

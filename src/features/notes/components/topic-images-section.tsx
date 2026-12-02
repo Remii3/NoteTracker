@@ -1,4 +1,4 @@
-import { useRef, useState, type DragEvent as ReactDragEvent } from "react";
+import { useRef, useState } from "react";
 import {
   closestCenter,
   DndContext,
@@ -18,7 +18,6 @@ import {
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ImagePlus, Trash2 } from "lucide-react";
-import { FileDropzone } from "@/components/ui/file-dropzone";
 import { toast } from "@/components/ui/toast-manager";
 
 import {
@@ -138,7 +137,6 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TopicImage | null>(null);
-  const [isDragging, setIsDragging] = useState(false);
   const [activeImage, setActiveImage] = useState<TopicImage | null>(null);
   const sensors = useSensors(
     useSensor(PointerSensor),
@@ -179,13 +177,6 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
     }
   }
 
-  function handleDrop(event: ReactDragEvent<HTMLButtonElement>) {
-    event.preventDefault();
-    setIsDragging(false);
-    if (!isEditing || isUploading) return;
-    void uploadFiles([...event.dataTransfer.files]);
-  }
-
   function handleReorder(event: DragEndEvent) {
     setActiveImage(null);
     const { active, over } = event;
@@ -204,7 +195,7 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
   }
 
   return (
-    <section>
+    <section aria-label="Zdjęcia tematu">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
           <h3 className="font-semibold">Zdjęcia</h3>
@@ -248,89 +239,73 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
         </p>
       )}
 
-      {isLoading ? (
-        <div
-          aria-label="Ładowanie zdjęć"
-          className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
-        >
-          {Array.from({ length: 3 }, (_, index) => (
-            <Skeleton key={index} className="aspect-4/3 rounded-lg" />
-          ))}
-        </div>
-      ) : (
-        <>
-          {images.length > 0 && (
-            <DndContext
-              sensors={sensors}
-              collisionDetection={closestCenter}
-              onDragStart={({ active }) => {
-                setActiveImage(
-                  images.find((image) => image.id === active.id) ?? null,
-                );
-              }}
-              onDragCancel={() => setActiveImage(null)}
-              onDragEnd={handleReorder}
-            >
-              <SortableContext
-                items={images.map((image) => image.id)}
-                strategy={rectSortingStrategy}
+      <div role="group" aria-label="Lista zdjęć">
+        {isLoading ? (
+          <div
+            aria-label="Ładowanie zdjęć"
+            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+          >
+            {Array.from({ length: 3 }, (_, index) => (
+              <Skeleton key={index} className="aspect-4/3 rounded-lg" />
+            ))}
+          </div>
+        ) : (
+          <>
+            {images.length > 0 && (
+              <DndContext
+                sensors={sensors}
+                collisionDetection={closestCenter}
+                onDragStart={({ active }) => {
+                  setActiveImage(
+                    images.find((image) => image.id === active.id) ?? null,
+                  );
+                }}
+                onDragCancel={() => setActiveImage(null)}
+                onDragEnd={handleReorder}
               >
-                <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
-                  {images.map((image) => (
-                    <SortableImage
-                      key={image.id}
-                      image={image}
-                      isEditing={isEditing}
-                      disabled={
-                        isUploading || isReordering || Boolean(removingId)
-                      }
-                      isRemoving={removingId === image.id}
-                      onOpen={() => setPreviewId(image.id)}
-                      onRemove={() => setPendingDelete(image)}
-                    />
-                  ))}
-                </div>
-              </SortableContext>
-              <DragOverlay adjustScale={false} dropAnimation={null}>
-                {activeImage && (
-                  <div className="pointer-events-none overflow-hidden rounded-lg border bg-background shadow-lg ring-2 ring-primary/40">
-                    <img
-                      src={activeImage.url}
-                      alt={activeImage.originalFilename}
-                      draggable={false}
-                      className="block aspect-4/3 w-full object-contain"
-                    />
+                <SortableContext
+                  items={images.map((image) => image.id)}
+                  strategy={rectSortingStrategy}
+                >
+                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                    {images.map((image) => (
+                      <SortableImage
+                        key={image.id}
+                        image={image}
+                        isEditing={isEditing}
+                        disabled={
+                          isUploading || isReordering || Boolean(removingId)
+                        }
+                        isRemoving={removingId === image.id}
+                        onOpen={() => setPreviewId(image.id)}
+                        onRemove={() => setPendingDelete(image)}
+                      />
+                    ))}
                   </div>
-                )}
-              </DragOverlay>
-            </DndContext>
-          )}
+                </SortableContext>
+                <DragOverlay adjustScale={false} dropAnimation={null}>
+                  {activeImage && (
+                    <div className="pointer-events-none overflow-hidden rounded-lg border bg-background shadow-lg ring-2 ring-primary/40">
+                      <img
+                        src={activeImage.url}
+                        alt={activeImage.originalFilename}
+                        draggable={false}
+                        className="block aspect-4/3 w-full object-contain"
+                      />
+                    </div>
+                  )}
+                </DragOverlay>
+              </DndContext>
+            )}
 
-          {isEditing && (
-            <FileDropzone
-              loading={isUploading}
-              loadingText="Przygotowywanie zdjęć…"
-              disabled={isUploading || !service}
-              className="mt-4"
-              compact
-              icon={ImagePlus}
-              title="Przeciągnij zdjęcia tutaj"
-              description="lub kliknij, aby wybrać pliki"
-              hint="JPG, PNG lub WebP, maksymalnie 10 MB"
-              isDragging={isDragging}
-              onDragStateChange={setIsDragging}
-              onClick={() => inputRef.current?.click()}
-              onDrop={handleDrop}
-            />
-          )}
-
-          {!isEditing && images.length === 0 && (
-            <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
-              Ten temat nie ma jeszcze żadnych zdjęć
-            </div>
-          )}
-        </>
-      )}
+            {images.length === 0 && (
+              <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
+                Ten temat nie ma jeszcze żadnych zdjęć
+              </div>
+            )}
+          </>
+        )}
+      </div>
 
       <ImagePreviewDialog
         images={images}
