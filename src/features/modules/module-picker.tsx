@@ -3,11 +3,6 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import {
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-} from "@/components/ui/popover";
 import { ModuleCardsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { AppHeaderActions } from "@/layout/app-header-actions";
@@ -191,16 +186,15 @@ export function ModulePicker({
     }
   }
 
-  const searchInput = (className?: string, autoFocus = false) => (
-    <div className={`relative ${className ?? ""}`}>
+  const searchInput = (
+    <div className="relative mt-6 w-full sm:max-w-sm">
       <Search className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-muted-foreground" />
       <Input
         value={search}
         onChange={(event) => setSearch(event.target.value)}
         placeholder="Szukaj modułów"
         aria-label="Szukaj modułów"
-        className="h-8 px-9"
-        autoFocus={autoFocus}
+        className="px-9"
       />
       {search && (
         <Button
@@ -220,25 +214,6 @@ export function ModulePicker({
   return (
     <>
       <AppHeaderActions>
-        {searchInput("hidden w-56 sm:block lg:w-64")}
-        <Popover>
-          <PopoverTrigger
-            render={
-              <Button
-                type="button"
-                size="icon-sm"
-                variant={search ? "secondary" : "outline"}
-                className="sm:hidden"
-                aria-label="Szukaj modułów"
-              />
-            }
-          >
-            <Search />
-          </PopoverTrigger>
-          <PopoverContent align="end" className="w-72 p-3 sm:hidden">
-            {searchInput(undefined, true)}
-          </PopoverContent>
-        </Popover>
         <Button
           size="sm"
           variant="outline"
@@ -275,6 +250,7 @@ export function ModulePicker({
               </p>
             </div>
           </header>
+          {searchInput}
           {error && (
             <div className="mt-8 flex items-center gap-3 text-sm text-destructive">
               <span>{error}</span>
