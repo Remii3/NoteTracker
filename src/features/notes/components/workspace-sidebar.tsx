@@ -359,7 +359,7 @@ export function WorkspaceSidebar({
           </DropdownMenu>
         </div>
         <div className="flex gap-2">
-          <div className="group relative min-w-0 flex-1">
+          <div className="relative min-w-0 flex-1">
             <Search className="pointer-events-none absolute left-2.5 top-1/2 size-4 -translate-y-1/2 text-muted-foreground" />
             <Input
               ref={searchInputRef}
@@ -373,11 +373,11 @@ export function WorkspaceSidebar({
                 else event.currentTarget.blur();
               }}
               aria-keyshortcuts="/"
-              placeholder="Szukaj rozdziałów"
-              className="pr-8 pl-8"
+              placeholder="Szukaj rozdziałów i tematów"
+              className="peer/search pr-8 pl-8"
             />
             {!search && (
-              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden h-5 -translate-y-1/2 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground group-focus-within:hidden md:inline-flex">
+              <kbd className="pointer-events-none absolute top-1/2 right-2 hidden h-5 -translate-y-1/2 items-center rounded border bg-muted px-1.5 font-mono text-[10px] text-muted-foreground peer-focus/search:hidden md:inline-flex">
                 /
               </kbd>
             )}
