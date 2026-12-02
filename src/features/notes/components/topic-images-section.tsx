@@ -19,6 +19,7 @@ import {
 import { CSS } from "@dnd-kit/utilities";
 import { GripVertical, ImagePlus, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/toast-manager";
+import { pluralizePl } from "@/lib/pluralize-pl";
 
 import {
   AlertDialog,
@@ -200,7 +201,14 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
         <div>
           <h3 className="font-semibold">Zdjęcia</h3>
           <p className="text-sm text-muted-foreground">
-            Prywatne, widoczne tylko dla Ciebie.
+            {images.length}{" "}
+            {pluralizePl(images.length, {
+              one: "zdjęcie",
+              few: "zdjęcia",
+              many: "zdjęć",
+              other: "zdjęcia",
+            })}{" "}
+            w tym temacie
           </p>
         </div>
         {isEditing && (

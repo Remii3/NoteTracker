@@ -1,21 +1,21 @@
+import type { Chapter, NoteContent, Topic } from "../types/model";
 import {
-  workspacePageClass,
   workspaceContentClass,
+  workspacePageClass,
   workspaceTitleClass,
 } from "@/features/notes/components/workspace-page-styles";
-import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
-import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
-import { NoteTextSkeleton } from "./workspace-loading-skeleton";
-import { Skeleton } from "@/components/ui/skeleton";
-import type { Chapter, NoteContent, Topic } from "../types/model";
 
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { NoteTextSkeleton } from "./workspace-loading-skeleton";
 import { Plus } from "lucide-react";
 import type { QuestionsRepository } from "@/features/questions/data/questions-repository";
+import { Skeleton } from "@/components/ui/skeleton";
 import { TopicImagesSection } from "./topic-images-section";
 import type { TopicImagesService } from "../data/topic-images-service";
 import { TopicQuestionsSection } from "@/features/questions/components/topic-questions-section";
+import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
+import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
 
 type RichTextModule = typeof import("./rich-text-editor");
 
@@ -82,7 +82,9 @@ export function TopicPage({
           <section>
             {isEditing ? (
               <>
-                <h3 className="mb-2 block text-sm font-medium">Notatka</h3>
+                <div className="mb-4 flex items-center gap-3">
+                  <h3 className="font-semibold">Notatka</h3>
+                </div>
                 <div id="note-editor">
                   {richTextModule ? (
                     <richTextModule.RichTextEditor

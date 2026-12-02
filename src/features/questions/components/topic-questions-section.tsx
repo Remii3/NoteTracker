@@ -15,6 +15,7 @@ import { SectionError } from "./section-error";
 import { Skeleton } from "@/components/ui/skeleton";
 import { toast } from "@/components/ui/toast-manager";
 import { useState } from "react";
+import { pluralizePl } from "@/lib/pluralize-pl";
 
 type Props = {
   chapter: Chapter;
@@ -60,7 +61,12 @@ export function TopicQuestionsSection({
               ? "Ładowanie pytań…"
               : resource.isError && !resource.data
                 ? "Pytania przypisane do tematu"
-                : `${total} pytań w tym temacie`}
+                : `${total} ${pluralizePl(total, {
+                    one: "pytanie",
+                    few: "pytania",
+                    many: "pytań",
+                    other: "pytania",
+                  })} w tym temacie`}
           </p>
         </div>
         {isEditing && (
