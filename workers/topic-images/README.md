@@ -53,15 +53,24 @@ z katalogu głównego przez `pnpm install --frozen-lockfile`.
 4. Wdróż Worker:
 
    ```bash
-   pnpm deploy
+   pnpm run deploy
+
+   or
+
+   pnpm --dir workers/topic-images run typecheck
    ```
+
+   pnpm --dir workers/topic-images test
+   pnpm --dir workers/topic-images run deploy
+
+````
 
 5. Dodaj otrzymany adres Workera do `.env.local` i do zmiennych projektu w
-   Vercel:
+Vercel:
 
-   ```text
-   VITE_R2_IMAGES_API_URL=https://notetracker-topic-images.<konto>.workers.dev
-   ```
+```text
+VITE_R2_IMAGES_API_URL=https://notetracker-topic-images.<konto>.workers.dev
+````
 
 6. Uruchom ponownie aplikację lokalną i wykonaj ponowny deploy na Vercel.
 

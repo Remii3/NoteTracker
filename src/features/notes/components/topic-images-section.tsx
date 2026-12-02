@@ -83,13 +83,13 @@ function SortableImage({
         transition: isDragging ? undefined : transition,
       }}
       className={cn(
-        "group/image relative overflow-hidden rounded-lg border bg-muted/20",
+        "group/image relative overflow-hidden rounded-xl border bg-muted/20",
         isDragging && "opacity-0",
       )}
     >
       <button
         type="button"
-        className="block aspect-4/3 w-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+        className="block aspect-4/3 w-full cursor-zoom-in overflow-hidden outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
         onClick={onOpen}
       >
         <img
@@ -97,7 +97,7 @@ function SortableImage({
           alt={image.originalFilename}
           loading="lazy"
           draggable={false}
-          className="size-full object-contain"
+          className="size-full object-contain transition-transform duration-200 group-hover/image:scale-[1.02]"
         />
       </button>
       {isEditing && (
@@ -293,7 +293,7 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
                 </SortableContext>
                 <DragOverlay adjustScale={false} dropAnimation={null}>
                   {activeImage && (
-                    <div className="pointer-events-none overflow-hidden rounded-lg border bg-background shadow-lg ring-2 ring-primary/40">
+                    <div className="pointer-events-none overflow-hidden rounded-xl border bg-background shadow-lg ring-2 ring-primary/40">
                       <img
                         src={activeImage.url}
                         alt={activeImage.originalFilename}

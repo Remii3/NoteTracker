@@ -701,7 +701,7 @@ $$;
 ALTER FUNCTION "public"."get_module_gallery_images"("target_module_id" "uuid", "sort_mode" "text", "page_offset" integer, "page_limit" integer) OWNER TO "postgres";
 
 
-CREATE OR REPLACE FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer DEFAULT 4, "chapter_offset" integer DEFAULT 0, "chapter_limit" integer DEFAULT 7) RETURNS TABLE("id" "uuid", "topic_id" "uuid", "storage_key" "text", "original_filename" "text", "format" "text", "width" integer, "height" integer, "bytes" bigint, "image_position" bigint, "topic_title" "text", "topic_slug" "text", "chapter_id" "uuid", "chapter_title" "text", "chapter_slug" "text", "chapter_total" bigint)
+CREATE OR REPLACE FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer DEFAULT 4, "chapter_offset" integer DEFAULT 0, "chapter_limit" integer DEFAULT 7, "chapter_search" text DEFAULT '') RETURNS TABLE("id" "uuid", "topic_id" "uuid", "storage_key" "text", "original_filename" "text", "format" "text", "width" integer, "height" integer, "bytes" bigint, "image_position" bigint, "topic_title" "text", "topic_slug" "text", "chapter_id" "uuid", "chapter_title" "text", "chapter_slug" "text", "chapter_total" bigint)
     LANGUAGE "plpgsql" STABLE
     SET "search_path" TO ''
     AS $$
@@ -724,7 +724,8 @@ begin
   ), selected_chapters as (
     select progress.*
     from chapter_progress as progress
-    where exists (
+    where strpos(lower(progress.title), lower(trim(chapter_search))) > 0
+    and exists (
       select 1
       from public.topics as topic
       join public.topic_images as image on image.topic_id = topic.id
@@ -780,7 +781,7 @@ end;
 $$;
 
 
-ALTER FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer) OWNER TO "postgres";
+ALTER FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer, "chapter_search" text) OWNER TO "postgres";
 
 
 CREATE OR REPLACE FUNCTION "public"."get_module_image_keys"("target_module_id" "uuid") RETURNS TABLE("storage_key" "text")
@@ -2801,10 +2802,10 @@ GRANT ALL ON FUNCTION "public"."get_module_gallery_images"("target_module_id" "u
 
 
 
-REVOKE ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer) FROM PUBLIC;
-GRANT ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer) TO "anon";
-GRANT ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer) TO "authenticated";
-GRANT ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer) TO "service_role";
+REVOKE ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer, "chapter_search" text) FROM PUBLIC;
+GRANT ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer, "chapter_search" text) TO "anon";
+GRANT ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer, "chapter_search" text) TO "authenticated";
+GRANT ALL ON FUNCTION "public"."get_module_gallery_sections"("target_module_id" "uuid", "sort_mode" "text", "per_chapter_limit" integer, "chapter_offset" integer, "chapter_limit" integer, "chapter_search" text) TO "service_role";
 
 
 

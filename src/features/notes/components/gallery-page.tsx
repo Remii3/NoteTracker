@@ -25,7 +25,7 @@ import type { GalleryImage, TopicImage } from "../types/topic-image";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
-import { AppHeaderActions } from "@/layout/app-header-actions";
+import { Input } from "@/components/ui/input";
 import { ImagePreviewDialog } from "./image-preview-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
 import type { SortMode } from "../types/workspace-types";
@@ -55,6 +55,8 @@ export function GalleryPage({
   service,
   onOpenTopic,
 }: Props) {
+  const [search, setSearch] = useState("");
+  const [chapterSearch, setChapterSearch] = useState("");
   const [gallerySort, setGallerySort] = useState(sortMode);
   const [sections, setSections] = useState<GalleryChapterSection[]>([]);
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -92,6 +94,7 @@ export function GalleryPage({
         SECTION_PAGE_SIZE,
         chapterOffset,
         CHAPTER_PAGE_SIZE,
+        chapterSearch,
       );
       if (requestVersion !== requestVersionRef.current) {
         for (const image of page.sections.flatMap((section) => section.images))
@@ -168,7 +171,8 @@ export function GalleryPage({
         return [];
       })
       .finally(() => {
-        chapterRequestsRef.current.delete(chapterId);
+        if (chapterRequestsRef.current.get(chapterId) === request)
+          chapterRequestsRef.current.delete(chapterId);
         if (requestVersion === requestVersionRef.current)
           setLoadingChapterId((current) =>
             current === chapterId ? null : current,
@@ -186,9 +190,20 @@ export function GalleryPage({
     return () => {
       cancelled = true;
     };
-    // Pierwsza paczka jest pobierana po zmianie modułu, usługi lub sortowania.
+    // Pierwsza paczka jest pobierana po zmianie modułu, usługi, sortowania lub wyszukiwania.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gallerySort, moduleId, service]);
+  }, [gallerySort, chapterSearch, moduleId, service]);
+
+  useEffect(() => {
+    const timeout = setTimeout(() => {
+      const nextSearch = search.trim();
+      if (nextSearch === chapterSearch) return;
+      resetGallery();
+      setChapterSearch(nextSearch);
+    }, 300);
+    return () => clearTimeout(timeout);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [search, chapterSearch]);
 
   const loadObservedSections = useEffectEvent(() => {
     void loadSections();
@@ -217,8 +232,7 @@ export function GalleryPage({
     [],
   );
 
-  function changeSort(nextSort: SortMode) {
-    if (nextSort === gallerySort) return;
+  function resetGallery() {
     requestVersionRef.current += 1;
     chapterRequestsRef.current.clear();
     sectionsLoadingRef.current = false;
@@ -232,6 +246,11 @@ export function GalleryPage({
     setHasMoreChapters(Boolean(service));
     setLoadingChapterId(null);
     setError(null);
+  }
+
+  function changeSort(nextSort: SortMode) {
+    if (nextSort === gallerySort) return;
+    resetGallery();
     setGallerySort(nextSort);
   }
 
@@ -257,39 +276,6 @@ export function GalleryPage({
 
   return (
     <>
-      <AppHeaderActions>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <Button
-                size="sm"
-                variant="outline"
-                aria-label="Sortowanie galerii"
-              />
-            }
-          >
-            <ArrowUpDown />
-            <span className="hidden sm:inline">{SORT_LABELS[gallerySort]}</span>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="end" className="w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>Sortowanie galerii</DropdownMenuLabel>
-            </DropdownMenuGroup>
-            <DropdownMenuRadioGroup
-              value={gallerySort}
-              onValueChange={(value) => changeSort(value as SortMode)}
-            >
-              {(Object.entries(SORT_LABELS) as [SortMode, string][]).map(
-                ([value, label]) => (
-                  <DropdownMenuRadioItem key={value} value={value}>
-                    {label}
-                  </DropdownMenuRadioItem>
-                ),
-              )}
-            </DropdownMenuRadioGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </AppHeaderActions>
       <main className={workspacePageClass}>
         <div className={workspaceContentClass}>
           <div>
@@ -302,6 +288,48 @@ export function GalleryPage({
             <p className={workspaceDescriptionClass}>
               Zdjęcia uporządkowane według rozdziałów.
             </p>
+          </div>
+
+          <div className="mt-6 flex flex-col gap-3 sm:flex-row sm:items-center">
+            <Input
+              type="search"
+              aria-label="Szukaj rozdziału w galerii"
+              placeholder="Szukaj rozdziału…"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+              className="sm:max-w-sm"
+            />
+            <DropdownMenu>
+              <DropdownMenuTrigger
+                render={
+                  <Button
+                    size="sm"
+                    variant="outline"
+                    aria-label="Sortowanie galerii"
+                  />
+                }
+              >
+                <ArrowUpDown />
+                <span className="truncate">{SORT_LABELS[gallerySort]}</span>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="end" className="w-56">
+                <DropdownMenuGroup>
+                  <DropdownMenuLabel>Sortowanie galerii</DropdownMenuLabel>
+                </DropdownMenuGroup>
+                <DropdownMenuRadioGroup
+                  value={gallerySort}
+                  onValueChange={(value) => changeSort(value as SortMode)}
+                >
+                  {(Object.entries(SORT_LABELS) as [SortMode, string][]).map(
+                    ([value, label]) => (
+                      <DropdownMenuRadioItem key={value} value={value}>
+                        {label}
+                      </DropdownMenuRadioItem>
+                    ),
+                  )}
+                </DropdownMenuRadioGroup>
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
 
           {!service ? (
@@ -339,7 +367,7 @@ export function GalleryPage({
                             src={image.url}
                             alt={image.originalFilename}
                             loading="lazy"
-                            className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
+                            className="size-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
                           />
                         </button>
                         <Link
@@ -390,9 +418,15 @@ export function GalleryPage({
           ) : hasLoaded && !isLoading && !error ? (
             <div className="mt-8 rounded-xl border border-dashed py-14 text-center">
               <Images className="mx-auto size-8 text-muted-foreground" />
-              <p className="mt-3 font-medium">Nie masz jeszcze żadnych zdjęć</p>
+              <p className="mt-3 font-medium">
+                {chapterSearch
+                  ? "Nie znaleziono rozdziałów ze zdjęciami"
+                  : "Nie masz jeszcze żadnych zdjęć"}
+              </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                Dodaj zdjęcie w wybranym temacie, a pojawi się ono w galerii.
+                {chapterSearch
+                  ? "Spróbuj wpisać inną nazwę rozdziału."
+                  : "Dodaj zdjęcie w wybranym temacie, a pojawi się ono w galerii."}
               </p>
             </div>
           ) : null}

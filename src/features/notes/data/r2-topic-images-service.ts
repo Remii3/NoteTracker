@@ -78,6 +78,7 @@ export class R2TopicImagesService implements TopicImagesService {
     perChapterLimit: number,
     chapterOffset: number,
     chapterLimit: number,
+    chapterSearch = "",
   ) {
     const params = new URLSearchParams({
       moduleId,
@@ -85,6 +86,7 @@ export class R2TopicImagesService implements TopicImagesService {
       limit: String(perChapterLimit),
       chapterOffset: String(chapterOffset),
       chapterLimit: String(chapterLimit),
+      search: chapterSearch,
     });
     const response = await this.request(`/images?${params}`);
     const result = (await response.json()) as {

@@ -380,6 +380,7 @@ async function listGalleryImages(request: Request, env: Env, url: URL) {
               per_chapter_limit: requestedLimit,
               chapter_offset: chapterOffset,
               chapter_limit: chapterLimit + 1,
+              chapter_search: (url.searchParams.get("search") ?? "").trim(),
             },
       ),
     },

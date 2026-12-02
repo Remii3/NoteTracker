@@ -40,6 +40,7 @@ export interface TopicImagesService {
     perChapterLimit: number,
     chapterOffset: number,
     chapterLimit: number,
+    chapterSearch?: string,
   ): Promise<GallerySectionsPage>;
   listChapterGallery(
     moduleId: string,
