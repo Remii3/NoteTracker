@@ -25,6 +25,7 @@ import type { GalleryImage, TopicImage } from "../types/topic-image";
 import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
+import { pluralizePl } from "@/lib/pluralize-pl";
 import { Input } from "@/components/ui/input";
 import { ImagePreviewDialog } from "./image-preview-dialog";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -346,9 +347,13 @@ export function GalleryPage({
                         {section.chapterTitle}
                       </h2>
                       <p className="mt-1 text-sm text-muted-foreground">
-                        {section.total === 1
-                          ? "1 zdjęcie"
-                          : `${section.total} zdjęć`}
+                        {section.total}{" "}
+                        {pluralizePl(section.total, {
+                          one: "zdjęcie",
+                          few: "zdjęcia",
+                          many: "zdjęć",
+                          other: "zdjęcia",
+                        })}
                       </p>
                     </div>
                   </div>
