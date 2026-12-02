@@ -1,7 +1,7 @@
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm } from "react-hook-form";
-import { useNavigate, useBlocker } from "react-router";
-import { LoaderCircle, LogOut, UserRound } from "lucide-react";
+import { useNavigate, useBlocker, useSearchParams } from "react-router";
+import { LogOut, UserRound } from "lucide-react";
 import { zodResolver } from "@hookform/resolvers/zod";
 import type * as z from "zod";
 import { Button } from "@/components/ui/button";
@@ -33,7 +33,9 @@ export function AccountSettings() {
   const { isSigningOut, handleSignOut } = useSignOut();
   const navigate = useNavigate();
   const [isDeleting, setIsDeleting] = useState(false);
-  const [tab, setTab] = useState("account");
+  const [searchParams, setSearchParams] = useSearchParams();
+  const tab =
+    searchParams.get("tab") === "learning" ? "preferences" : "account";
   const [pendingTab, setPendingTab] = useState<string | null>(null);
   const [confirming, setConfirming] = useState(false);
   const [pendingSignOut, setPendingSignOut] = useState(false);
@@ -88,7 +90,10 @@ export function AccountSettings() {
     ({ currentLocation, nextLocation }) =>
       !leaving.current &&
       dirty &&
-      currentLocation.pathname !== nextLocation.pathname,
+      (currentLocation.pathname !== nextLocation.pathname ||
+        (new URLSearchParams(currentLocation.search).get("tab") ===
+          "learning") !==
+          (new URLSearchParams(nextLocation.search).get("tab") === "learning")),
   );
   useEffect(() => {
     if (!dirty) return;
@@ -99,6 +104,17 @@ export function AccountSettings() {
     window.addEventListener("beforeunload", warn);
     return () => window.removeEventListener("beforeunload", warn);
   }, [dirty]);
+  function setTab(value: string) {
+    const next = new URLSearchParams(searchParams);
+    next.set("tab", value === "preferences" ? "learning" : "account");
+    // Tab changes reach here only after the unsaved-changes decision.
+    leaving.current = true;
+    try {
+      setSearchParams(next);
+    } finally {
+      leaving.current = false;
+    }
+  }
   function cancelLeave() {
     setPendingTab(null);
     setPendingSignOut(false);
@@ -272,6 +288,8 @@ export function AccountSettings() {
                 Zakończ bieżącą sesję na tym urządzeniu.
               </p>
               <Button
+                loading={isSigningOut}
+                loadingText="Wylogowywanie…"
                 type="button"
                 variant="outline"
                 className="mt-5"
@@ -281,12 +299,7 @@ export function AccountSettings() {
                   else void signOutAndLeave();
                 }}
               >
-                {isSigningOut ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <LogOut />
-                )}{" "}
-                {isSigningOut ? "Wylogowywanie…" : "Wyloguj"}
+                <LogOut /> Wyloguj
               </Button>
             </section>
 
@@ -336,8 +349,13 @@ export function AccountSettings() {
             >
               Odrzuć zmiany
             </Button>
-            <Button disabled={isSubmitting} onClick={() => void saveAndLeave()}>
-              {confirming ? "Zapisywanie…" : "Zapisz i kontynuuj"}
+            <Button
+              disabled={isSubmitting}
+              loading={confirming}
+              loadingText="Zapisywanie…"
+              onClick={() => void saveAndLeave()}
+            >
+              Zapisz i kontynuuj
             </Button>
           </AlertDialogFooter>
         </AlertDialogContent>

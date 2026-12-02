@@ -77,11 +77,13 @@ export function DeleteModuleDialog({
         <AlertDialogFooter>
           <AlertDialogCancel disabled={isDeleting}>Anuluj</AlertDialogCancel>
           <Button
+            loading={isDeleting}
+            loadingText="Przenoszenie…"
             variant="destructive"
             disabled={!confirmed || isDeleting}
             onClick={() => void remove()}
           >
-            {isDeleting ? "Przenoszenie…" : "Przenieś do usuniętych"}
+            Przenieś do usuniętych
           </Button>
         </AlertDialogFooter>
       </AlertDialogContent>

@@ -1,5 +1,4 @@
 import { useState } from "react";
-import { LoaderCircle } from "lucide-react";
 import type { Module } from "../data/modules-repository";
 import type { OfflineModuleService } from "@/features/notes/offline/offline-module-service";
 import type { OfflineModuleSnapshot } from "@/features/notes/offline/offline-types";
@@ -120,11 +119,12 @@ export function OfflineModuleDialog({
             </Button>
           )}
           <Button
+            loading={isWorking}
+            loadingText={snapshot ? "Synchronizowanie…" : "Pobieranie…"}
             type="button"
             disabled={isWorking}
             onClick={() => void save()}
           >
-            {isWorking && <LoaderCircle className="animate-spin" />}
             {snapshot ? "Synchronizuj" : "Pobierz"}
           </Button>
         </DialogFooter>

@@ -411,14 +411,15 @@ export function ImagePreviewDialog({
         <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-t border-white/15 bg-black/80 px-3">
           <div className="min-w-0">
             {image && getDescription && onOpenDescription ? (
-              <button
+              <Button
                 type="button"
-                className="block max-w-full truncate text-left text-xs font-medium text-white/90 hover:underline"
+                variant="link"
+                className="block h-auto max-w-full truncate p-0 text-left text-xs font-medium text-white/90 hover:underline"
                 data-prefetch-to={descriptionHref?.(image)}
                 onClick={() => onOpenDescription(image)}
               >
                 {getDescription(image)}
-              </button>
+              </Button>
             ) : (
               <p className="truncate text-xs text-white/70">
                 {image?.originalFilename}

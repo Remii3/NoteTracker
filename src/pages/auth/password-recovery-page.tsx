@@ -120,6 +120,8 @@ export function PasswordRecoveryPage() {
             <FieldError errors={[form.formState.errors.root]} />
           )}
           <Button
+            loading={form.formState.isSubmitting}
+            loadingText="Zapisywanie…"
             type="submit"
             className="w-full"
             disabled={
@@ -129,7 +131,7 @@ export function PasswordRecoveryPage() {
               ) || form.formState.isSubmitting
             }
           >
-            {form.formState.isSubmitting ? "Zapisywanie…" : "Zapisz nowe hasło"}
+            Zapisz nowe hasło
           </Button>
           <Button
             type="button"

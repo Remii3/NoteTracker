@@ -1,3 +1,4 @@
+import { SelectControl } from "@/components/ui/select-control";
 import {
   workspaceDescriptionClass,
   workspacePageClass,
@@ -466,31 +467,23 @@ function ExamTimeline({ planId }: { planId: string }) {
                                   {assignment.workloadPoints} pkt
                                 </span>
                                 {canMove ? (
-                                  <select
+                                  <SelectControl
                                     aria-label={`Przenieś temat ${topic?.title ?? ""}`}
-                                    className="h-8 max-w-36 rounded-md border bg-background px-2 text-xs"
+                                    className="h-8 max-w-36 text-xs"
                                     value={day.date}
                                     disabled={
                                       movingTopicId === assignment.topicId
                                     }
-                                    onChange={(event) =>
-                                      void moveTopic(
-                                        assignment.topicId,
-                                        event.target.value,
-                                      )
+                                    onValueChange={(value) =>
+                                      void moveTopic(assignment.topicId, value)
                                     }
-                                  >
-                                    {details.days
+                                    options={details.days
                                       .filter((option) => !option.isBufferDay)
-                                      .map((option) => (
-                                        <option
-                                          key={option.date}
-                                          value={option.date}
-                                        >
-                                          {formatDate(option.date)}
-                                        </option>
-                                      ))}
-                                  </select>
+                                      .map((option) => ({
+                                        value: option.date,
+                                        label: formatDate(option.date),
+                                      }))}
+                                  />
                                 ) : null}
                               </DraggableTimelineTopic>
                             );
@@ -523,11 +516,13 @@ function ExamTimeline({ planId }: { planId: string }) {
           <AlertDialogFooter>
             <AlertDialogCancel disabled={removing}>Anuluj</AlertDialogCancel>
             <AlertDialogAction
+              loading={removing}
+              loadingText="Usuwanie…"
               variant="destructive"
               disabled={removing}
               onClick={() => void remove()}
             >
-              {removing ? "Usuwanie…" : "Usuń trwale"}
+              Usuń trwale
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>
@@ -610,15 +605,17 @@ function DraggableTimelineTopic({
       className={`flex items-center gap-2 rounded-md bg-muted/50 px-3 py-2 text-sm ${isDragging ? "relative z-10 opacity-70 shadow-lg" : ""}`}
     >
       {!disabled ? (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           className="touch-none cursor-grab rounded p-1 text-muted-foreground hover:bg-muted hover:text-foreground focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-ring active:cursor-grabbing"
           aria-label={`Przeciągnij temat ${label}`}
           {...attributes}
           {...listeners}
         >
           <GripVertical className="size-4" />
-        </button>
+        </Button>
       ) : null}
       {children}
     </div>

@@ -1,12 +1,6 @@
 import { statisticsKeys } from "@/lib/query-keys";
 import { useInfiniteQuery } from "@tanstack/react-query";
-import {
-  ArrowUpDown,
-  Award,
-  BookOpenCheck,
-  Brain,
-  LoaderCircle,
-} from "lucide-react";
+import { ArrowUpDown, Award, BookOpenCheck, Brain } from "lucide-react";
 import { useState } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -354,11 +348,12 @@ function TopicProgress({
       {cursor && !loading && (
         <div className="border-t p-4 text-center">
           <Button
+            loading={loadingMore}
+            loadingText="Ładowanie…"
             variant="outline"
             disabled={loadingMore}
             onClick={() => void loadMore()}
           >
-            {loadingMore && <LoaderCircle className="animate-spin" />}
             Pokaż więcej
           </Button>
         </div>

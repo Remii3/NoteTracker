@@ -121,7 +121,9 @@ it("separates opening a chapter from continuing learning on the module overview"
   expect(
     screen.getByRole("heading", { level: 1, name: "Biologia" }),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Wprowadzenie" }));
+  const chapterLink = screen.getByRole("link", { name: "Wprowadzenie" });
+  expect(chapterLink.getAttribute("href")).toBe("/c/chapter");
+  fireEvent.click(chapterLink);
   expect(open).toHaveBeenLastCalledWith("chapter", "");
   fireEvent.click(
     screen.getByRole("button", { name: "Kontynuuj: Wprowadzenie" }),

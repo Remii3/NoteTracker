@@ -291,6 +291,8 @@ function SyncIndicator({ status }: { status: NoteSyncStatus }) {
                   size="sm"
                   variant="outline"
                   disabled={!status.isOnline || status.isSyncing}
+                  loading={status.isSyncing}
+                  loadingText="Synchronizowanie…"
                   onClick={status.onRetry}
                 >
                   <RefreshCw />

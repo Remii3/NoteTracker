@@ -6,6 +6,7 @@ import {
 } from "@/features/notes/components/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import { topicPath } from "@/features/navigation/paths";
+import { Link } from "react-router";
 import { ArrowUpDown, ArrowUpRight, Images, LoaderCircle } from "lucide-react";
 import {
   DropdownMenu,
@@ -331,7 +332,7 @@ export function GalleryPage({
                       >
                         <button
                           type="button"
-                          className="block aspect-4/3 w-full cursor-zoom-in overflow-hidden bg-muted/20"
+                          className="block aspect-4/3 w-full cursor-zoom-in overflow-hidden bg-muted/20 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
                           onClick={() => setPreviewId(image.id)}
                         >
                           <img
@@ -341,10 +342,21 @@ export function GalleryPage({
                             className="size-full object-cover transition-transform duration-200 group-hover:scale-[1.02]"
                           />
                         </button>
-                        <button
-                          type="button"
-                          className="flex w-full items-start justify-between gap-3 p-3 text-left hover:bg-muted/30"
-                          onClick={() => openTopic(image)}
+                        <Link
+                          to={topicPath(image.topicId)}
+                          className="flex w-full items-start justify-between gap-3 p-3 text-left outline-none hover:bg-muted/30 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+                          onClick={(event) => {
+                            if (
+                              event.button !== 0 ||
+                              event.metaKey ||
+                              event.ctrlKey ||
+                              event.shiftKey ||
+                              event.altKey
+                            )
+                              return;
+                            event.preventDefault();
+                            openTopic(image);
+                          }}
                         >
                           <span className="min-w-0">
                             <span className="block truncate text-sm font-medium">
@@ -355,20 +367,19 @@ export function GalleryPage({
                             </span>
                           </span>
                           <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        </button>
+                        </Link>
                       </article>
                     ))}
                   </div>
                   {section.hasMore && (
                     <div className="mt-4">
                       <Button
+                        loading={loadingChapterId === section.chapterId}
+                        loadingText="Ładowanie…"
                         variant="outline"
                         disabled={loadingChapterId === section.chapterId}
                         onClick={() => void loadChapter(section.chapterId)}
                       >
-                        {loadingChapterId === section.chapterId && (
-                          <LoaderCircle className="animate-spin" />
-                        )}
                         Pokaż więcej w rozdziale
                       </Button>
                     </div>

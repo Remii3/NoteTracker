@@ -1,5 +1,4 @@
 import { useState, type FormEvent } from "react";
-import { LoaderCircle } from "lucide-react";
 import type { Module } from "../data/modules-repository";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -76,8 +75,12 @@ export function CreateModuleDialog({
             >
               Anuluj
             </Button>
-            <Button type="submit" disabled={!name.trim() || isSubmitting}>
-              {isSubmitting && <LoaderCircle className="animate-spin" />}
+            <Button
+              loading={isSubmitting}
+              loadingText="Tworzenie…"
+              type="submit"
+              disabled={!name.trim() || isSubmitting}
+            >
               Utwórz
             </Button>
           </DialogFooter>

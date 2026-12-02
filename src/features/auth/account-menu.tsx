@@ -1,4 +1,4 @@
-import { LoaderCircle, LogOut, Map } from "lucide-react";
+import { LogOut, Map } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import { useSignOut } from "./use-sign-out";
@@ -67,6 +67,8 @@ export function AccountMenu({
         <Map />
       </Button>
       <Button
+        loading={isSigningOut}
+        loadingText="Wylogowywanie…"
         type="button"
         variant="ghost"
         aria-label={isSigningOut ? "Wylogowywanie…" : "Wyloguj"}
@@ -75,7 +77,7 @@ export function AccountMenu({
         onClick={() => void handleSignOut()}
         className={"h-full aspect-square"}
       >
-        {isSigningOut ? <LoaderCircle className="animate-spin" /> : <LogOut />}
+        <LogOut />
       </Button>
     </div>
   );

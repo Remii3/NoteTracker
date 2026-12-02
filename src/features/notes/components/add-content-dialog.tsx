@@ -340,14 +340,17 @@ export function AddContentDialog({
             >
               Anuluj
             </Button>
-            <Button type="submit" disabled={!canSubmit || isSubmitting}>
-              {isSubmitting
-                ? "Dodawanie…"
-                : selectedChapterOption?.kind === "create"
-                  ? "Utwórz rozdział"
-                  : selectedChapterOption?.kind === "existing"
-                    ? "Dodaj tematy"
-                    : "Dodaj zawartość"}
+            <Button
+              loading={isSubmitting}
+              loadingText="Dodawanie…"
+              type="submit"
+              disabled={!canSubmit || isSubmitting}
+            >
+              {selectedChapterOption?.kind === "create"
+                ? "Utwórz rozdział"
+                : selectedChapterOption?.kind === "existing"
+                  ? "Dodaj tematy"
+                  : "Dodaj zawartość"}
             </Button>
           </DialogFooter>
         </form>

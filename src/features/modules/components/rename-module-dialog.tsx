@@ -75,8 +75,13 @@ export function RenameModuleDialog({
             >
               Anuluj
             </Button>
-            <Button type="submit" disabled={isSaving}>
-              {isSaving ? "Zapisywanie…" : "Zapisz"}
+            <Button
+              loading={isSaving}
+              loadingText="Zapisywanie…"
+              type="submit"
+              disabled={isSaving}
+            >
+              Zapisz
             </Button>
           </DialogFooter>
         </form>

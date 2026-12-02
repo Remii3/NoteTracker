@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import type {
   Chapter,
   NoteContent,
@@ -126,9 +127,14 @@ export function ChapterWorkspace({
           className="flex items-center justify-between gap-3 border-b p-4 text-sm"
         >
           <p>Odzyskano niezapisany szkic tej notatki.</p>
-          <button className="font-medium underline" onClick={onContinueEditing}>
+          <Button
+            type="button"
+            variant="link"
+            className="h-auto p-0 underline"
+            onClick={onContinueEditing}
+          >
             Kontynuuj edycję
-          </button>
+          </Button>
         </div>
       )}
       {storageError && (

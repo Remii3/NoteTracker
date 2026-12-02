@@ -16,7 +16,8 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ImagePlus, LoaderCircle, Trash2 } from "lucide-react";
+import { GripVertical, ImagePlus, Trash2 } from "lucide-react";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import { toast } from "@/components/ui/toast-manager";
 
 import {
@@ -79,7 +80,7 @@ function SortableImage({
     >
       <button
         type="button"
-        className="block aspect-4/3 w-full cursor-zoom-in"
+        className="block aspect-4/3 w-full cursor-zoom-in outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
         onClick={onOpen}
       >
         <img
@@ -91,8 +92,10 @@ function SortableImage({
       </button>
       {isEditing && (
         <>
-          <button
+          <Button
             type="button"
+            variant="outline"
+            size="icon-sm"
             className="absolute top-2 left-2 grid size-8 touch-none cursor-grab place-items-center rounded-md border bg-background/90 text-muted-foreground opacity-100 shadow-sm backdrop-blur sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 active:cursor-grabbing"
             disabled={disabled}
             aria-label={`Przeciągnij ${image.originalFilename}, aby zmienić kolejność`}
@@ -100,8 +103,10 @@ function SortableImage({
             {...listeners}
           >
             <GripVertical className="size-4" />
-          </button>
+          </Button>
           <Button
+            loading={isRemoving}
+            loadingText="Usuwanie…"
             type="button"
             variant="destructive"
             size="icon-sm"
@@ -110,11 +115,7 @@ function SortableImage({
             aria-label={`Usuń ${image.originalFilename}`}
             onClick={onRemove}
           >
-            {isRemoving ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <Trash2 />
-            )}
+            <Trash2 />
           </Button>
         </>
       )}
@@ -200,18 +201,16 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
         </div>
         {isEditing && (
           <Button
+            loading={isUploading}
+            loadingText="Dodawanie…"
             type="button"
             variant="outline"
             size="sm"
             disabled={isUploading || !service}
             onClick={() => inputRef.current?.click()}
           >
-            {isUploading ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <ImagePlus />
-            )}
-            {isUploading ? "Dodawanie…" : "Dodaj zdjęcia"}
+            <ImagePlus />
+            Dodaj zdjęcia
           </Button>
         )}
       </div>
@@ -277,35 +276,21 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
           )}
 
           {isEditing && (
-            <button
-              type="button"
+            <FileDropzone
+              loading={isUploading}
+              loadingText="Przygotowywanie zdjęć…"
               disabled={isUploading || !service}
-              className={`mt-4 flex h-44 w-full flex-col items-center justify-center rounded-lg border border-dashed bg-muted/20 text-sm outline-none transition-[color,background-color,border-color,box-shadow] hover:bg-muted/50 focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 disabled:cursor-not-allowed disabled:opacity-50 ${
-                isDragging ? "border-primary bg-primary/5" : ""
-              }`}
+              className="mt-4"
+              compact
+              icon={ImagePlus}
+              title="Przeciągnij zdjęcia tutaj"
+              description="lub kliknij, aby wybrać pliki"
+              hint="JPG, PNG lub WebP, maksymalnie 10 MB"
+              isDragging={isDragging}
+              onDragStateChange={setIsDragging}
               onClick={() => inputRef.current?.click()}
-              onDragEnter={(event) => {
-                event.preventDefault();
-                setIsDragging(true);
-              }}
-              onDragOver={(event) => event.preventDefault()}
-              onDragLeave={() => setIsDragging(false)}
               onDrop={handleDrop}
-            >
-              {isUploading ? (
-                <LoaderCircle className="mb-3 size-7 animate-spin text-muted-foreground" />
-              ) : (
-                <ImagePlus className="mb-3 size-7 text-muted-foreground" />
-              )}
-              <span>
-                {isUploading
-                  ? "Przygotowywanie zdjęć…"
-                  : "Przeciągnij zdjęcia tutaj"}
-              </span>
-              <span className="text-xs text-muted-foreground">
-                JPG, PNG lub WebP, maksymalnie 10 MB
-              </span>
-            </button>
+            />
           )}
 
           {!isEditing && images.length === 0 && (

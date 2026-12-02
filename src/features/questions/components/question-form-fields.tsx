@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 import { Plus, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { RadioGroup, RadioGroupItem } from "@/components/ui/radio-group";
 import { Textarea } from "@/components/ui/textarea";
 import {
   QUESTION_CONTENT_MAX_LENGTH,
@@ -142,73 +143,91 @@ export function QuestionFormFields({
             <Plus /> Dodaj odpowiedź
           </Button>
         </div>
-        {value.options.map((option, index) => (
-          <div key={index} className="flex items-start gap-2">
-            <input
-              className="mt-3"
-              type="radio"
-              name={`${prefix}-correct`}
-              required
-              checked={option.isCorrect}
-              disabled={disabled}
-              aria-label={`Odpowiedź ${index + 1} jest poprawna`}
-              onChange={() =>
-                onChange(
-                  setQuestionOptions(
-                    value,
-                    value.options.map((item, optionIndex) => ({
-                      ...item,
-                      isCorrect: optionIndex === index,
-                    })),
-                  ),
-                )
-              }
-            />
-            <div className="min-w-0 flex-1">
-              <label htmlFor={`${prefix}-option-${index}`} className="sr-only">
-                Odpowiedź {index + 1}
-              </label>
-              <Textarea
-                id={`${prefix}-option-${index}`}
-                required
-                aria-invalid={
-                  touched.has(`option-${index}`) && Boolean(optionError(index))
-                }
-                aria-describedby={
-                  touched.has(`option-${index}`) && optionError(index)
-                    ? `${prefix}-option-error-${index}`
-                    : undefined
-                }
-                onBlur={() => touch(`option-${index}`)}
-                className="min-h-20"
-                maxLength={QUESTION_OPTION_MAX_LENGTH}
-                value={option.content}
-                disabled={disabled}
-                onChange={(event) =>
-                  updateOption(index, { content: event.target.value })
-                }
+        <RadioGroup
+          aria-label="Poprawna odpowiedź"
+          aria-describedby={`${prefix}-option-help`}
+          name={`${prefix}-correct`}
+          required
+          disabled={disabled}
+          value={
+            value.options.findIndex((option) => option.isCorrect) >= 0
+              ? String(value.options.findIndex((option) => option.isCorrect))
+              : null
+          }
+          onValueChange={(selected) => {
+            if (selected === null) return;
+            onChange(
+              setQuestionOptions(
+                value,
+                value.options.map((item, index) => ({
+                  ...item,
+                  isCorrect: index === Number(selected),
+                })),
+              ),
+            );
+          }}
+        >
+          {value.options.map((option, index) => (
+            <div key={index} className="flex items-start gap-2">
+              <RadioGroupItem
+                className="mt-3"
+                value={String(index)}
+                aria-label={`Odpowiedź ${index + 1} jest poprawna`}
               />
-              {touched.has(`option-${index}`) && optionError(index) && (
-                <p
-                  id={`${prefix}-option-error-${index}`}
-                  className="mt-1 text-sm text-destructive"
+              <div className="min-w-0 flex-1">
+                <label
+                  htmlFor={`${prefix}-option-${index}`}
+                  className="sr-only"
                 >
-                  {optionError(index)}
-                </p>
-              )}
+                  Odpowiedź {index + 1}
+                </label>
+                <Textarea
+                  id={`${prefix}-option-${index}`}
+                  onKeyDown={(event) => {
+                    // RadioGroup arrow navigation must not move the caret out of an answer.
+                    if (event.key.startsWith("Arrow")) event.stopPropagation();
+                  }}
+                  required
+                  aria-invalid={
+                    touched.has(`option-${index}`) &&
+                    Boolean(optionError(index))
+                  }
+                  aria-describedby={
+                    touched.has(`option-${index}`) && optionError(index)
+                      ? `${prefix}-option-error-${index}`
+                      : undefined
+                  }
+                  onBlur={() => touch(`option-${index}`)}
+                  className="min-h-20"
+                  maxLength={QUESTION_OPTION_MAX_LENGTH}
+                  value={option.content}
+                  disabled={disabled}
+                  onChange={(event) =>
+                    updateOption(index, { content: event.target.value })
+                  }
+                />
+                {touched.has(`option-${index}`) && optionError(index) && (
+                  <p
+                    id={`${prefix}-option-error-${index}`}
+                    className="mt-1 text-sm text-destructive"
+                  >
+                    {optionError(index)}
+                  </p>
+                )}
+              </div>
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon-sm"
+                disabled={disabled || value.options.length <= 1}
+                aria-label={`Usuń odpowiedź ${index + 1}`}
+                onClick={() => removeOption(index)}
+              >
+                <Trash2 />
+              </Button>
             </div>
-            <Button
-              type="button"
-              variant="ghost"
-              size="icon-sm"
-              disabled={disabled || value.options.length <= 1}
-              aria-label={`Usuń odpowiedź ${index + 1}`}
-              onClick={() => removeOption(index)}
-            >
-              <Trash2 />
-            </Button>
-          </div>
-        ))}
+          ))}
+        </RadioGroup>
         <p
           id={`${prefix}-option-help`}
           className="text-sm text-muted-foreground"

@@ -308,17 +308,17 @@ export function AuthPage({
                 </p>
               )}
               <Button
+                loading={form.formState.isSubmitting}
+                loadingText="Proszę czekać…"
                 type="submit"
                 className="w-full"
                 disabled={!captchaToken || form.formState.isSubmitting}
               >
-                {form.formState.isSubmitting
-                  ? "Proszę czekać…"
-                  : mode === "sign-in"
-                    ? "Zaloguj się"
-                    : mode === "sign-up"
-                      ? "Utwórz konto"
-                      : "Wyślij link"}
+                {mode === "sign-in"
+                  ? "Zaloguj się"
+                  : mode === "sign-up"
+                    ? "Utwórz konto"
+                    : "Wyślij link"}
               </Button>
             </FieldGroup>
           </form>

@@ -149,6 +149,8 @@ export function UnfinishedSessions({
       </ul>
       {!expanded && total > 2 && (
         <Button
+          loading={loading}
+          loadingText="Ładowanie…"
           size="sm"
           variant="ghost"
           disabled={loading}
@@ -161,7 +163,7 @@ export function UnfinishedSessions({
             setLimit(total);
           }}
         >
-          {loading ? "Ładowanie…" : `Pokaż wszystkie (${total})`}
+          {`Pokaż wszystkie (${total})`}
         </Button>
       )}
       {expanded && (

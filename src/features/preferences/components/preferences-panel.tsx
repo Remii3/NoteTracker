@@ -308,11 +308,11 @@ function PreferencesEditor({
             type="button"
             variant="outline"
             disabled={busy || dirty || initial.fsrsReviewCount < 1000}
+            loading={optimizeMutation.isPending}
+            loadingText="Optymalizowanie…"
             onClick={() => void optimize()}
           >
-            {optimizeMutation.isPending
-              ? "Optymalizowanie…"
-              : "Spersonalizuj harmonogram"}
+            Spersonalizuj harmonogram
           </Button>
           {dirty && initial.fsrsReviewCount >= 1000 && (
             <p className="mt-2 text-sm text-muted-foreground">
@@ -324,9 +324,11 @@ function PreferencesEditor({
       <div className="flex flex-wrap gap-2">
         <Button
           type="submit"
+          loading={saveMutation.isPending}
+          loadingText="Zapisywanie…"
           disabled={busy || !dirty || (draft.weeklyGoalEnabled && !validGoal)}
         >
-          {saveMutation.isPending ? "Zapisywanie…" : "Zapisz preferencje"}
+          Zapisz preferencje
         </Button>
         <Button
           type="button"

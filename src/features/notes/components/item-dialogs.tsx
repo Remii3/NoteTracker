@@ -89,8 +89,13 @@ export function RenameItemDialog({ item, onClose, onRename }: RenameProps) {
             >
               Anuluj
             </Button>
-            <Button type="submit" disabled={isSubmitting}>
-              {isSubmitting ? "Zapisywanie…" : "Zapisz"}
+            <Button
+              loading={isSubmitting}
+              loadingText="Zapisywanie…"
+              type="submit"
+              disabled={isSubmitting}
+            >
+              Zapisz
             </Button>
           </DialogFooter>
         </form>
@@ -127,6 +132,8 @@ export function DeleteItemDialog({ item, onClose, onDelete }: DeleteProps) {
             Anuluj
           </AlertDialogCancel>
           <AlertDialogAction
+            loading={isSubmitting}
+            loadingText="Przenoszenie…"
             variant="destructive"
             disabled={isSubmitting}
             onClick={async () => {
@@ -136,7 +143,7 @@ export function DeleteItemDialog({ item, onClose, onDelete }: DeleteProps) {
               if (deleted) onClose();
             }}
           >
-            {isSubmitting ? "Przenoszenie…" : "Przenieś"}
+            Przenieś
           </AlertDialogAction>
         </AlertDialogFooter>
       </AlertDialogContent>
@@ -190,8 +197,13 @@ export function UnsavedChangesDialog({
             {discardLabel}
           </AlertDialogAction>
           {onSave && (
-            <Button disabled={isSaving} onClick={handleSave}>
-              {isSaving ? "Zapisywanie…" : "Zapisz i przejdź dalej"}
+            <Button
+              loading={isSaving}
+              loadingText="Zapisywanie…"
+              disabled={isSaving}
+              onClick={handleSave}
+            >
+              Zapisz i przejdź dalej
             </Button>
           )}
         </AlertDialogFooter>

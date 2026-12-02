@@ -45,12 +45,17 @@ it("uses one form for flashcards and test questions", () => {
     screen.getByRole("radio", { name: "Odpowiedź 2 jest poprawna" }),
   );
   expect(
-    (
-      screen.getByRole("radio", {
+    screen
+      .getByRole("radio", {
         name: "Odpowiedź 2 jest poprawna",
-      }) as HTMLInputElement
-    ).checked,
-  ).toBe(true);
+      })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
+  expect(
+    screen
+      .getByRole("radio", { name: "Odpowiedź 1 jest poprawna" })
+      .getAttribute("aria-checked"),
+  ).toBe("false");
 
   fireEvent.click(screen.getByRole("button", { name: "Usuń odpowiedź 1" }));
   expect(screen.queryByLabelText("Odpowiedź 2")).toBeNull();
@@ -82,10 +87,23 @@ it("keeps radio names and field IDs unique between editors", () => {
       <FormHarness />
     </>,
   );
-  const radios = screen.getAllByRole("radio");
-  expect((radios[0] as HTMLInputElement).name).not.toBe(
-    (radios[1] as HTMLInputElement).name,
+  const radios = document.querySelectorAll<HTMLInputElement>(
+    'input[type="radio"]',
   );
+  expect(radios).toHaveLength(2);
+  expect(radios[0].name).toBeTruthy();
+  expect(radios[0].name).not.toBe(radios[1].name);
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Dodaj odpowiedź" })[0],
+  );
+  fireEvent.click(
+    screen.getByRole("radio", { name: "Odpowiedź 2 jest poprawna" }),
+  );
+  expect(
+    screen
+      .getAllByRole("radio", { name: "Odpowiedź 1 jest poprawna" })[1]
+      .getAttribute("aria-checked"),
+  ).toBe("true");
   const ids = [...document.querySelectorAll("[id]")].map(
     (element) => element.id,
   );
@@ -108,4 +126,18 @@ it("focuses newly added answers and announces removals", async () => {
     ),
   );
   expect(screen.getByRole("status").textContent).toBe("Usunięto odpowiedź 2.");
+});
+
+it("keeps arrow keys inside answer text fields", () => {
+  render(<FormHarness />);
+  fireEvent.click(screen.getByRole("button", { name: "Dodaj odpowiedź" }));
+  const answer = screen.getByRole("textbox", { name: "Odpowiedź 2" });
+  answer.focus();
+  expect(fireEvent.keyDown(answer, { key: "ArrowLeft" })).toBe(true);
+  expect(document.activeElement).toBe(answer);
+  expect(
+    screen
+      .getByRole("radio", { name: "Odpowiedź 1 jest poprawna" })
+      .getAttribute("aria-checked"),
+  ).toBe("true");
 });

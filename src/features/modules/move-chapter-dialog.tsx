@@ -102,10 +102,12 @@ export function MoveChapterDialog({
             Anuluj
           </Button>
           <Button
+            loading={mutation.isPending}
+            loadingText="Przenoszenie…"
             disabled={!selectedId || isLoading}
             onClick={() => void move()}
           >
-            {isLoading && selectedId ? "Przenoszenie…" : "Przenieś"}
+            Przenieś
           </Button>
         </DialogFooter>
       </DialogContent>

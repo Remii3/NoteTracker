@@ -180,6 +180,8 @@ export function AccountDeleteSection({
           <AlertDialogFooter>
             <AlertDialogCancel disabled={isDeleting}>Anuluj</AlertDialogCancel>
             <AlertDialogAction
+              loading={isDeleting}
+              loadingText="Usuwanie…"
               variant="destructive"
               disabled={
                 deleteConfirmation !== "USUŃ" ||
@@ -189,7 +191,7 @@ export function AccountDeleteSection({
               }
               onClick={() => void handleDeleteAccount()}
             >
-              {isDeleting ? "Usuwanie…" : "Usuń konto na zawsze"}
+              Usuń konto na zawsze
             </AlertDialogAction>
           </AlertDialogFooter>
         </AlertDialogContent>

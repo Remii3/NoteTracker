@@ -1,14 +1,14 @@
 import { aiKeys } from "@/lib/query-keys";
+import { SelectControl } from "@/components/ui/select-control";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
-import {
-  ChevronDown,
-  Copy,
-  LoaderCircle,
-  RefreshCw,
-  Save,
-  Sparkles,
-} from "lucide-react";
+import { ChevronDown, Copy, RefreshCw, Save, Sparkles } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -270,19 +270,14 @@ export function AiSummaryDialog({
             <div className="mb-5 flex flex-wrap items-end gap-4 rounded-xl border p-4">
               <label className="space-y-2">
                 <span className="block font-medium">Długość</span>
-                <select
-                  className="h-9 rounded-md border bg-background px-3"
+                <SelectControl
+                  aria-label="Długość"
                   value={length}
-                  onChange={(event) =>
-                    setLength(event.target.value as SummaryLength)
-                  }
-                >
-                  {Object.entries(LENGTH_LABELS).map(([value, label]) => (
-                    <option key={value} value={value}>
-                      {label}
-                    </option>
-                  ))}
-                </select>
+                  onValueChange={(value) => setLength(value as SummaryLength)}
+                  options={Object.entries(LENGTH_LABELS).map(
+                    ([value, label]) => ({ value, label }),
+                  )}
+                />
               </label>
               <p className="text-sm text-muted-foreground">
                 Wybrano {selectedTopicIds.size} / {maxTopics} tematów
@@ -295,25 +290,28 @@ export function AiSummaryDialog({
                   selectedTopicIds.has(topic.id),
                 ).length;
                 return (
-                  <details
+                  <Collapsible
                     key={chapter.id}
                     className="group rounded-xl border px-4"
-                    onToggle={(event) => {
-                      if ((event.currentTarget as HTMLDetailsElement).open)
-                        void ensureTopics(chapter.id);
+                    onOpenChange={(open) => {
+                      if (open) void ensureTopics(chapter.id);
                     }}
                   >
-                    <summary className="flex cursor-pointer list-none items-center gap-3 py-4">
-                      <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-                      <span className="min-w-0 flex-1 font-medium">
-                        {chapter.title}
-                      </span>
-                      {selectedInChapter ? (
-                        <span className="text-xs text-muted-foreground">
-                          Wybrano: {selectedInChapter}
+                    <div className="flex items-center gap-3">
+                      <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 rounded-md py-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                        <ChevronDown className="size-4 shrink-0 transition-transform group-data-panel-open/trigger:rotate-180" />
+                        <span className="min-w-0 flex-1 font-medium">
+                          {chapter.title}
                         </span>
-                      ) : null}
+                        {selectedInChapter ? (
+                          <span className="text-xs text-muted-foreground">
+                            Wybrano: {selectedInChapter}
+                          </span>
+                        ) : null}
+                      </CollapsibleTrigger>
                       <Button
+                        loading={loadingChapterIds.has(chapter.id)}
+                        loadingText="Ładowanie…"
                         type="button"
                         size="sm"
                         variant="outline"
@@ -323,41 +321,39 @@ export function AiSummaryDialog({
                           void toggleChapter(chapter.id);
                         }}
                       >
-                        {loadingChapterIds.has(chapter.id) && (
-                          <LoaderCircle className="animate-spin" />
-                        )}
                         {topics?.length &&
                         topics.every((topic) => selectedTopicIds.has(topic.id))
                           ? "Odznacz cały"
                           : "Wybierz cały"}
                       </Button>
-                    </summary>
-                    <div className="space-y-2 pb-4 pl-7">
-                      {loadingChapterIds.has(chapter.id) && !topics ? (
-                        <p className="text-sm text-muted-foreground">
-                          Wczytywanie tematów…
-                        </p>
-                      ) : topics?.length ? (
-                        topics.map((topic) => (
-                          <label
-                            key={topic.id}
-                            className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted"
-                          >
-                            <input
-                              type="checkbox"
-                              checked={selectedTopicIds.has(topic.id)}
-                              onChange={() => toggleTopic(topic.id)}
-                            />
-                            <span>{topic.title}</span>
-                          </label>
-                        ))
-                      ) : (
-                        <p className="text-sm text-muted-foreground">
-                          Ten rozdział nie ma tematów.
-                        </p>
-                      )}
                     </div>
-                  </details>
+                    <CollapsibleContent>
+                      <div className="space-y-2 pb-4 pl-7">
+                        {loadingChapterIds.has(chapter.id) && !topics ? (
+                          <p className="text-sm text-muted-foreground">
+                            Wczytywanie tematów…
+                          </p>
+                        ) : topics?.length ? (
+                          topics.map((topic) => (
+                            <label
+                              key={topic.id}
+                              className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted"
+                            >
+                              <Checkbox
+                                checked={selectedTopicIds.has(topic.id)}
+                                onCheckedChange={() => toggleTopic(topic.id)}
+                              />
+                              <span>{topic.title}</span>
+                            </label>
+                          ))
+                        ) : (
+                          <p className="text-sm text-muted-foreground">
+                            Ten rozdział nie ma tematów.
+                          </p>
+                        )}
+                      </div>
+                    </CollapsibleContent>
+                  </Collapsible>
                 );
               })}
             </div>
@@ -438,15 +434,13 @@ export function AiSummaryDialog({
                 Anuluj
               </Button>
               <Button
+                loading={generating}
+                loadingText="Generowanie…"
                 disabled={busy || selectedTopicIds.size === 0}
                 onClick={() => void generate()}
               >
-                {generating ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <Sparkles />
-                )}
-                {generating ? "Generowanie…" : "Generuj streszczenie"}
+                <Sparkles />
+                Generuj streszczenie
               </Button>
             </>
           ) : (
@@ -466,23 +460,23 @@ export function AiSummaryDialog({
                 <Copy /> Kopiuj
               </Button>
               <Button
+                loading={generating}
+                loadingText="Generowanie…"
                 variant="outline"
                 disabled={busy || !result}
                 onClick={() => void generate(true)}
               >
-                {generating ? (
-                  <LoaderCircle className="animate-spin" />
-                ) : (
-                  <RefreshCw />
-                )}
+                <RefreshCw />
                 Generuj ponownie
               </Button>
               <Button
+                loading={saving}
+                loadingText="Zapisywanie…"
                 disabled={busy || !result || !title.trim()}
                 onClick={() => void saveSummary()}
               >
-                {saving ? <LoaderCircle className="animate-spin" /> : <Save />}
-                {saving ? "Zapisywanie…" : "Zapisz jako notatkę"}
+                <Save />
+                Zapisz jako notatkę
               </Button>
             </>
           )}

@@ -1,3 +1,4 @@
+import { SelectControl } from "@/components/ui/select-control";
 import {
   workspaceDescriptionClass,
   workspacePageClass,
@@ -1211,23 +1212,25 @@ export function ExamPlanBuilder({
                           <LoaderCircle className="absolute top-1/2 right-3 size-4 -translate-y-1/2 animate-spin text-muted-foreground" />
                         ) : null}
                       </div>
-                      <select
+                      <SelectControl
                         aria-label="Filtr zakresu"
                         value={scopeFilter}
-                        onChange={(event) =>
-                          setScopeFilter(event.target.value as ScopeFilter)
+                        onValueChange={(value) =>
+                          setScopeFilter(value as ScopeFilter)
                         }
-                        className="h-9 rounded-md border bg-background px-3 text-sm"
-                      >
-                        <option value="all">Wszystkie rozdziały</option>
-                        <option value="selected">Zaznaczone (wczytane)</option>
-                        <option value="unselected">
-                          Niezaznaczone (wczytane)
-                        </option>
-                        <option value="completed">
-                          Z ukończonymi tematami (wczytane)
-                        </option>
-                      </select>
+                        options={[
+                          { value: "all", label: "Wszystkie rozdziały" },
+                          { value: "selected", label: "Zaznaczone (wczytane)" },
+                          {
+                            value: "unselected",
+                            label: "Niezaznaczone (wczytane)",
+                          },
+                          {
+                            value: "completed",
+                            label: "Z ukończonymi tematami (wczytane)",
+                          },
+                        ]}
+                      />
                     </div>
 
                     <div className="flex flex-wrap items-center justify-between gap-2">
@@ -1392,36 +1395,39 @@ export function ExamPlanBuilder({
                                                   : ""}
                                               </span>
                                             </span>
-                                            <select
+                                            <SelectControl
                                               aria-label={`Ciężar tematu ${topic.title}`}
                                               disabled={!isTopicSelected(topic)}
-                                              className="h-8 rounded-md border bg-background px-2 text-xs disabled:opacity-50"
-                                              value={
+                                              className="h-8 text-xs"
+                                              value={String(
                                                 workloads[topic.id] ??
-                                                topic.workloadPoints
-                                              }
-                                              onChange={(event) =>
+                                                  topic.workloadPoints,
+                                              )}
+                                              onValueChange={(value) =>
                                                 setWorkloads((current) => ({
                                                   ...current,
-                                                  [topic.id]: Number(
-                                                    event.target.value,
-                                                  ),
+                                                  [topic.id]: Number(value),
                                                 }))
                                               }
-                                            >
-                                              <option value={1}>
-                                                krótki · 1
-                                              </option>
-                                              <option value={2}>
-                                                średni · 2
-                                              </option>
-                                              <option value={4}>
-                                                długi · 4
-                                              </option>
-                                              <option value={6}>
-                                                bardzo długi · 6
-                                              </option>
-                                            </select>
+                                              options={[
+                                                {
+                                                  value: 1,
+                                                  label: "krótki · 1",
+                                                },
+                                                {
+                                                  value: 2,
+                                                  label: "średni · 2",
+                                                },
+                                                {
+                                                  value: 4,
+                                                  label: "długi · 4",
+                                                },
+                                                {
+                                                  value: 6,
+                                                  label: "bardzo długi · 6",
+                                                },
+                                              ]}
+                                            />
                                           </label>
                                         ))}
                                       {filteredTopics.length > visibleLimit ? (
@@ -1458,14 +1464,13 @@ export function ExamPlanBuilder({
                       {hasMoreChapters ? (
                         <div className="border-t p-3 text-center">
                           <Button
+                            loading={loadingMoreChapters}
+                            loadingText="Ładowanie…"
                             type="button"
                             variant="outline"
                             disabled={loadingMoreChapters}
                             onClick={() => void loadMoreChapters()}
                           >
-                            {loadingMoreChapters ? (
-                              <LoaderCircle className="animate-spin" />
-                            ) : null}
                             Pokaż kolejne {CHAPTER_PAGE_SIZE}
                           </Button>
                         </div>
@@ -1522,10 +1527,11 @@ export function ExamPlanBuilder({
                   Anuluj
                 </Button>
                 <Button
+                  loading={preparing}
+                  loadingText="Generowanie…"
                   disabled={!canPrepare}
                   onClick={() => void preparePlan()}
                 >
-                  {preparing ? <LoaderCircle className="animate-spin" /> : null}
                   Generuj plan
                 </Button>
               </div>
@@ -1569,19 +1575,18 @@ export function ExamPlanBuilder({
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="limit-mode">Dzienny limit</Label>
-                    <select
+                    <SelectControl
                       id="limit-mode"
-                      className="h-9 w-full rounded-md border bg-background px-3 text-sm"
+                      className="w-full"
                       value={limitMode}
-                      onChange={(event) =>
-                        setLimitMode(
-                          event.target.value as "questions" | "minutes",
-                        )
+                      onValueChange={(value) =>
+                        setLimitMode(value as "questions" | "minutes")
                       }
-                    >
-                      <option value="questions">pytań</option>
-                      <option value="minutes">minut</option>
-                    </select>
+                      options={[
+                        { value: "questions", label: "pytań" },
+                        { value: "minutes", label: "minut" },
+                      ]}
+                    />
                   </div>
                   <div className="space-y-2">
                     <Label htmlFor="limit">Wartość limitu</Label>
@@ -1902,6 +1907,8 @@ export function ExamPlanBuilder({
                     Wróć do zakresu
                   </Button>
                   <Button
+                    loading={saving}
+                    loadingText="Zapisywanie…"
                     disabled={
                       saving ||
                       scopeLoading ||
@@ -1913,12 +1920,7 @@ export function ExamPlanBuilder({
                     }
                     onClick={() => void save()}
                   >
-                    {saving ? <LoaderCircle className="animate-spin" /> : null}
-                    {saving
-                      ? "Zapisywanie…"
-                      : initialDetails
-                        ? "Zapisz zmiany"
-                        : "Zapisz plan"}
+                    {initialDetails ? "Zapisz zmiany" : "Zapisz plan"}
                   </Button>
                 </div>
               </CardContent>

@@ -1,3 +1,4 @@
+import { Button } from "@/components/ui/button";
 import {
   sidebarRowClassName,
   sidebarDragHandleClassName,
@@ -50,8 +51,10 @@ export function SortableRow({
       )}
     >
       {!disabled && (
-        <button
+        <Button
           type="button"
+          variant="ghost"
+          size="icon-xs"
           aria-label="Przeciągnij, aby zmienić kolejność"
           className={cn(
             sidebarDragHandleClassName,
@@ -61,7 +64,7 @@ export function SortableRow({
           {...listeners}
         >
           <GripVertical className="size-4" />
-        </button>
+        </Button>
       )}
       {children}
     </div>

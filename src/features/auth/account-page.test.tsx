@@ -258,3 +258,46 @@ it("reveals invalid fields instead of leaving them behind the confirmation dialo
   );
   expect(auth.updateName).not.toHaveBeenCalled();
 });
+
+it("opens the tab from the URL and records tab changes in browser history", async () => {
+  const router = createMemoryRouter(
+    [{ path: "/settings", element: <AccountSettings /> }],
+    { initialEntries: ["/settings?tab=learning"] },
+  );
+  render(<RouterProvider router={router} />);
+  expect(
+    screen.getByRole("tab", { name: "Nauka" }).getAttribute("aria-selected"),
+  ).toBe("true");
+  fireEvent.click(screen.getByRole("tab", { name: "Konto" }));
+  await waitFor(() =>
+    expect(router.state.location.search).toBe("?tab=account"),
+  );
+  await act(async () => {
+    await router.navigate(-1);
+  });
+  expect(
+    screen.getByRole("tab", { name: "Nauka" }).getAttribute("aria-selected"),
+  ).toBe("true");
+});
+it("protects unsaved changes when browser navigation changes the tab URL", async () => {
+  const router = createMemoryRouter(
+    [{ path: "/settings", element: <AccountSettings /> }],
+    {
+      initialEntries: ["/settings?tab=learning", "/settings?tab=account"],
+      initialIndex: 1,
+    },
+  );
+  render(<RouterProvider router={router} />);
+  fireEvent.change(screen.getByLabelText("Imię"), {
+    target: { value: "Zmiana" },
+  });
+  await act(async () => {
+    await router.navigate(-1);
+  });
+  expect(screen.getByRole("alertdialog")).toBeTruthy();
+  expect(router.state.location.search).toBe("?tab=account");
+  fireEvent.click(screen.getByRole("button", { name: "Odrzuć zmiany" }));
+  await waitFor(() =>
+    expect(router.state.location.search).toBe("?tab=learning"),
+  );
+});

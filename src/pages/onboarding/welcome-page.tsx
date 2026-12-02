@@ -3,7 +3,6 @@ import {
   ArrowRight,
   FileUp,
   FlaskConical,
-  LoaderCircle,
   PenLine,
   Sparkles,
 } from "lucide-react";
@@ -182,10 +181,13 @@ export function WelcomePage() {
         <div className="mt-10 grid gap-4 md:grid-cols-3">
           {choices.map(
             ({ id, icon: Icon, title, description, recommended }) => (
-              <button
+              <Button
                 key={id}
+                loading={id === "sample" && creatingSample}
+                loadingText="Tworzenie przykładowego modułu…"
+                variant="outline"
                 type="button"
-                className="group relative rounded-2xl border bg-background p-6 text-left shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transform-none"
+                className="group relative block h-auto whitespace-normal rounded-2xl border bg-background p-6 text-left font-normal shadow-sm transition hover:-translate-y-0.5 hover:border-primary/50 hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none motion-reduce:transform-none"
                 disabled={creatingSample}
                 data-prefetch-to={
                   id !== "sample" ? `/modules?onboarding=${id}` : undefined
@@ -196,27 +198,31 @@ export function WelcomePage() {
                     : navigate(`/modules?onboarding=${id}`)
                 }
               >
-                {recommended && (
-                  <span className="absolute top-4 right-4 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
-                    Polecane
-                  </span>
-                )}
-                <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
-                  {id === "sample" && creatingSample ? (
-                    <LoaderCircle className="size-5 animate-spin" />
-                  ) : (
-                    <Icon className="size-5" />
+                <span className="block w-full">
+                  {recommended && (
+                    <span className="absolute top-4 right-4 rounded-full bg-primary/10 px-2.5 py-1 text-xs font-semibold text-primary">
+                      Polecane
+                    </span>
                   )}
+                  <span className="grid size-11 place-items-center rounded-xl bg-primary/10 text-primary">
+                    <Icon className="size-5" />
+                  </span>
+                  <span
+                    role="heading"
+                    aria-level={2}
+                    className="mt-5 block text-lg font-semibold"
+                  >
+                    {title}
+                  </span>
+                  <span className="mt-2 block text-sm text-muted-foreground">
+                    {description}
+                  </span>
+                  <span className="mt-6 flex items-center gap-1 text-sm font-semibold text-primary">
+                    Rozpocznij{" "}
+                    <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
+                  </span>
                 </span>
-                <h2 className="mt-5 text-lg font-semibold">{title}</h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {description}
-                </p>
-                <span className="mt-6 flex items-center gap-1 text-sm font-semibold text-primary">
-                  Rozpocznij{" "}
-                  <ArrowRight className="size-4 transition-transform group-hover:translate-x-1" />
-                </span>
-              </button>
+              </Button>
             ),
           )}
         </div>

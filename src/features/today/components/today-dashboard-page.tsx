@@ -1,3 +1,4 @@
+import { SelectControl } from "@/components/ui/select-control";
 import {
   modulePath,
   topicPath,
@@ -193,13 +194,15 @@ export function TodayDashboardPage(props: Props) {
             </p>
           </div>
           <Button
+            loading={starting}
+            loadingText="Przygotowuję sesję…"
             size="lg"
             className="h-12 px-5 shadow-sm"
             disabled={!data.sessionTarget || starting}
             onClick={() => void startSession()}
           >
             <Play className="fill-current" />
-            {starting ? "Przygotowuję sesję…" : "Rozpocznij 10-minutową sesję"}
+            Rozpocznij 10-minutową sesję
           </Button>
         </header>
 
@@ -616,18 +619,17 @@ function ExamDialog({
         <form className="space-y-4" onSubmit={submit}>
           <label className="block space-y-2 text-sm font-medium">
             <span>Moduł</span>
-            <select
-              className="h-9 w-full rounded-md border bg-background px-3 outline-none focus-visible:ring-3 focus-visible:ring-ring/50"
+            <SelectControl
+              aria-label="Moduł"
+              className="w-full"
               value={moduleId}
               disabled={saving}
-              onChange={(event) => selectModule(event.target.value)}
-            >
-              {data.modules.map((module) => (
-                <option key={module.id} value={module.id}>
-                  {module.name}
-                </option>
-              ))}
-            </select>
+              onValueChange={selectModule}
+              options={data.modules.map((module) => ({
+                value: module.id,
+                label: module.name,
+              }))}
+            />
           </label>
           <label className="block space-y-2 text-sm font-medium">
             <span>Data egzaminu</span>
@@ -648,8 +650,13 @@ function ExamDialog({
             >
               Anuluj
             </Button>
-            <Button type="submit" disabled={!moduleId || saving}>
-              {saving ? "Zapisywanie…" : "Zapisz"}
+            <Button
+              loading={saving}
+              loadingText="Zapisywanie…"
+              type="submit"
+              disabled={!moduleId || saving}
+            >
+              Zapisz
             </Button>
           </DialogFooter>
         </form>

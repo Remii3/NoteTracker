@@ -1,4 +1,6 @@
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
+import { SelectControl } from "@/components/ui/select-control";
+import { Checkbox } from "@/components/ui/checkbox";
 import { ModalStatus } from "@/components/modal-status";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { Alert, AlertDescription } from "@/components/ui/alert";
@@ -16,16 +18,15 @@ import {
   Check,
   ChevronDown,
   ChevronRight,
-  FileCheck2,
   FileText,
   FileUp,
   Layers3,
-  LoaderCircle,
   Pencil,
   Trash2,
 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
+import { FileDropzone } from "@/components/ui/file-dropzone";
 import {
   Dialog,
   DialogContent,
@@ -639,10 +640,11 @@ function SourceCard({
   onClick: () => void;
 }) {
   return (
-    <button
+    <Button
       type="button"
+      variant="outline"
       className={cn(
-        "flex items-center gap-3 rounded-xl border p-3 text-left outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50 sm:p-4",
+        "h-auto justify-start whitespace-normal gap-3 rounded-xl border p-3 text-left sm:p-4",
         active
           ? "border-primary bg-primary/5"
           : "bg-background hover:bg-muted/40",
@@ -665,7 +667,7 @@ function SourceCard({
           {description}
         </span>
       </span>
-    </button>
+    </Button>
   );
 }
 
@@ -708,55 +710,25 @@ function WordSourceForm({
           tabIndex={-1}
           onChange={onFileChange}
         />
-        <button
-          type="button"
-          className={cn(
-            "mt-4 flex min-h-36 min-w-0 flex-1 flex-col sm:min-h-52 items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-            isDragging && "border-primary bg-primary/5",
-            draftReady &&
-              !isDragging &&
-              "border-emerald-500/50 bg-emerald-500/5",
-            !draftReady &&
-              !isDragging &&
-              "border-border hover:border-primary/60 hover:bg-muted/30",
-          )}
-          disabled={isParsing}
-          aria-describedby="docx-format-help"
-          onClick={() => fileInputRef.current?.click()}
-          onDragEnter={(event) => {
-            event.preventDefault();
-            onDragStateChange(true);
-          }}
-          onDragOver={(event) => event.preventDefault()}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node))
-              onDragStateChange(false);
-          }}
-          onDrop={onDrop}
-        >
-          {isParsing ? (
-            <LoaderCircle className="size-9 animate-spin text-primary" />
-          ) : draftReady ? (
-            <FileCheck2 className="size-9 text-emerald-600" />
-          ) : (
-            <FileUp className="size-9 text-primary" />
-          )}
-          <span className="mt-4 max-w-full font-medium [overflow-wrap:anywhere]">
-            {isParsing
-              ? "Odczytywanie dokumentu…"
-              : draftReady
-                ? fileName
-                : "Przeciągnij tutaj plik DOCX"}
-          </span>
-          <span className="mt-1 max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {draftReady
+        <FileDropzone
+          loading={isParsing}
+          loadingText="Odczytywanie dokumentu…"
+          className="mt-4 flex-1"
+          icon={FileUp}
+          title={draftReady ? fileName : "Przeciągnij tutaj plik DOCX"}
+          description={
+            draftReady
               ? "Dokument jest gotowy. Kliknij, aby wybrać inny plik."
-              : "lub kliknij, aby wybrać plik"}
-          </span>
-        </button>
-        <p id="docx-format-help" className="mt-3 text-xs text-muted-foreground">
-          Obsługiwany format: Microsoft Word (.docx)
-        </p>
+              : "lub kliknij, aby wybrać plik"
+          }
+          hint="Obsługiwany format: Microsoft Word (.docx)"
+          ready={draftReady}
+          isDragging={isDragging}
+          onDragStateChange={onDragStateChange}
+          disabled={isParsing}
+          onClick={() => fileInputRef.current?.click()}
+          onDrop={onDrop}
+        />
       </section>
 
       <aside className="min-w-0 rounded-xl border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-6">
@@ -852,45 +824,45 @@ function QuizletSourceForm({
         <div className="mt-5 grid gap-4 sm:grid-cols-2">
           <label className="space-y-2 text-sm font-medium">
             <span>Termin i definicja</span>
-            <select
-              className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            <SelectControl
+              aria-label="Termin i definicja"
+              className="w-full"
               name="termSeparator"
               value={termSeparator}
-              onChange={(event) =>
-                onTermSeparatorChange(
-                  event.target.value as QuizletTermSeparator,
-                )
+              onValueChange={(value) =>
+                onTermSeparatorChange(value as QuizletTermSeparator)
               }
-            >
-              <option value="auto">Wykryj automatycznie</option>
-              <option value="tab">Tabulator</option>
-              <option value="comma">Przecinek</option>
-              <option value="dash">Myślnik</option>
-            </select>
+              options={[
+                { value: "auto", label: "Wykryj automatycznie" },
+                { value: "tab", label: "Tabulator" },
+                { value: "comma", label: "Przecinek" },
+                { value: "dash", label: "Myślnik" },
+              ]}
+            />
           </label>
           <label className="space-y-2 text-sm font-medium">
             <span>Kolejne fiszki</span>
-            <select
-              className="h-9 w-full rounded-md border border-input bg-background px-2.5 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
+            <SelectControl
+              aria-label="Kolejne fiszki"
+              className="w-full"
               name="rowSeparator"
               value={rowSeparator}
-              onChange={(event) =>
-                onRowSeparatorChange(event.target.value as QuizletRowSeparator)
+              onValueChange={(value) =>
+                onRowSeparatorChange(value as QuizletRowSeparator)
               }
-            >
-              <option value="newline">Nowa linia</option>
-              <option value="semicolon">Średnik</option>
-            </select>
+              options={[
+                { value: "newline", label: "Nowa linia" },
+                { value: "semicolon", label: "Średnik" },
+              ]}
+            />
           </label>
         </div>
 
         <label className="mt-5 flex cursor-pointer items-center gap-3 text-sm">
-          <input
-            type="checkbox"
-            className="size-4 accent-primary"
+          <Checkbox
             name="swapSides"
             checked={swapSides}
-            onChange={(event) => onSwapSidesChange(event.target.checked)}
+            onCheckedChange={onSwapSidesChange}
           />
           Zamień termin z definicją
         </label>
@@ -959,57 +931,25 @@ function AnkiSourceForm({
           tabIndex={-1}
           onChange={onFileChange}
         />
-        <button
-          type="button"
-          className={cn(
-            "mt-4 flex min-h-36 min-w-0 flex-1 flex-col sm:min-h-52 items-center justify-center rounded-xl border-2 border-dashed px-6 py-8 text-center outline-none transition-colors focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50",
-            isDragging && "border-primary bg-primary/5",
-            draftReady &&
-              !isDragging &&
-              "border-emerald-500/50 bg-emerald-500/5",
-            !draftReady &&
-              !isDragging &&
-              "border-border hover:border-primary/60 hover:bg-muted/30",
-          )}
-          disabled={isParsing}
-          aria-describedby="anki-format-help"
-          onClick={() => fileInputRef.current?.click()}
-          onDragEnter={(event) => {
-            event.preventDefault();
-            onDragStateChange(true);
-          }}
-          onDragOver={(event) => event.preventDefault()}
-          onDragLeave={(event) => {
-            if (!event.currentTarget.contains(event.relatedTarget as Node)) {
-              onDragStateChange(false);
-            }
-          }}
-          onDrop={onDrop}
-        >
-          {isParsing ? (
-            <LoaderCircle className="size-9 animate-spin text-primary" />
-          ) : draftReady ? (
-            <FileCheck2 className="size-9 text-emerald-600" />
-          ) : (
-            <FileUp className="size-9 text-primary" />
-          )}
-          <span className="mt-4 max-w-full font-medium [overflow-wrap:anywhere]">
-            {isParsing
-              ? "Odczytywanie eksportu…"
-              : draftReady
-                ? fileName
-                : "Przeciągnij eksport Anki"}
-          </span>
-          <span className="mt-1 max-w-full text-sm text-muted-foreground [overflow-wrap:anywhere]">
-            {draftReady
+        <FileDropzone
+          loading={isParsing}
+          loadingText="Odczytywanie eksportu…"
+          className="mt-4 flex-1"
+          icon={FileUp}
+          title={draftReady ? fileName : "Przeciągnij eksport Anki"}
+          description={
+            draftReady
               ? "Eksport jest gotowy. Kliknij, aby wybrać inny plik."
-              : "lub kliknij, aby wybrać plik"}
-          </span>
-        </button>
-        <p id="anki-format-help" className="mt-3 text-xs text-muted-foreground">
-          Obsługiwane formaty: paczka Anki (.apkg) oraz eksport tekstowy (.txt
-          lub .csv)
-        </p>
+              : "lub kliknij, aby wybrać plik"
+          }
+          hint="Obsługiwane formaty: paczka Anki (.apkg) oraz eksport tekstowy (.txt lub .csv)"
+          ready={draftReady}
+          isDragging={isDragging}
+          onDragStateChange={onDragStateChange}
+          disabled={isParsing}
+          onClick={() => fileInputRef.current?.click()}
+          onDrop={onDrop}
+        />
       </section>
 
       <aside className="min-w-0 rounded-xl border bg-muted/20 p-4 [overflow-wrap:anywhere] sm:p-6">

@@ -1,4 +1,11 @@
 import { aiKeys } from "@/lib/query-keys";
+import { SelectControl } from "@/components/ui/select-control";
+import { Checkbox } from "@/components/ui/checkbox";
+import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { useApproveQuestions } from "../hooks/use-question-mutations";
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
@@ -6,13 +13,7 @@ import { ModalStatus } from "@/components/modal-status";
 import { useUnsavedChanges } from "@/hooks/use-unsaved-changes";
 import { SectionError } from "./section-error";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
-import {
-  ChevronDown,
-  LoaderCircle,
-  RefreshCw,
-  Sparkles,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, RefreshCw, Sparkles, Trash2 } from "lucide-react";
 
 import { Button } from "@/components/ui/button";
 import {
@@ -400,21 +401,15 @@ export function AiQuestionGenerationDialog({
                 <div className="mb-5 flex flex-wrap items-end gap-4 rounded-xl border p-4">
                   <label className="space-y-2">
                     <span className="block font-medium">Pytania na temat</span>
-                    <select
-                      className="h-9 rounded-md border bg-background px-3"
-                      value={questionCount}
-                      onChange={(event) =>
-                        setQuestionCount(Number(event.target.value))
-                      }
-                    >
-                      {Array.from({ length: 10 }, (_, index) => index + 1).map(
-                        (count) => (
-                          <option key={count} value={count}>
-                            {count}
-                          </option>
-                        ),
-                      )}
-                    </select>
+                    <SelectControl
+                      aria-label="Pytania na temat"
+                      value={String(questionCount)}
+                      onValueChange={(value) => setQuestionCount(Number(value))}
+                      options={Array.from({ length: 10 }, (_, index) => ({
+                        value: index + 1,
+                        label: index + 1,
+                      }))}
+                    />
                   </label>
                   <p
                     role="status"
@@ -431,28 +426,31 @@ export function AiQuestionGenerationDialog({
                       selectedTopicIds.has(topic.id),
                     ).length;
                     return (
-                      <details
+                      <Collapsible
                         key={chapter.id}
                         className="group rounded-xl border px-4"
-                        onToggle={(event) => {
-                          if ((event.currentTarget as HTMLDetailsElement).open)
-                            void ensureTopics(chapter.id);
+                        onOpenChange={(open) => {
+                          if (open) void ensureTopics(chapter.id);
                         }}
                       >
-                        <summary className="flex cursor-pointer list-none items-center gap-3 py-4">
-                          <ChevronDown className="size-4 transition-transform group-open:rotate-180" />
-                          <span
-                            id={`${formId}-chapter-${chapter.id}`}
-                            className="min-w-0 flex-1 font-medium"
-                          >
-                            {chapter.title}
-                          </span>
-                          {selectedInChapter ? (
-                            <span className="text-xs text-muted-foreground">
-                              Wybrano: {selectedInChapter}
+                        <div className="flex items-center gap-3">
+                          <CollapsibleTrigger className="group/trigger flex min-w-0 flex-1 items-center gap-3 rounded-md py-4 text-left outline-none focus-visible:ring-3 focus-visible:ring-ring/50">
+                            <ChevronDown className="size-4 shrink-0 transition-transform group-data-panel-open/trigger:rotate-180" />
+                            <span
+                              id={`${formId}-chapter-${chapter.id}`}
+                              className="min-w-0 flex-1 font-medium"
+                            >
+                              {chapter.title}
                             </span>
-                          ) : null}
+                            {selectedInChapter ? (
+                              <span className="text-xs text-muted-foreground">
+                                Wybrano: {selectedInChapter}
+                              </span>
+                            ) : null}
+                          </CollapsibleTrigger>
                           <Button
+                            loading={loadingChapterIds.has(chapter.id)}
+                            loadingText="Ładowanie…"
                             type="button"
                             size="sm"
                             variant="outline"
@@ -465,9 +463,6 @@ export function AiQuestionGenerationDialog({
                               void toggleChapter(chapter.id);
                             }}
                           >
-                            {loadingChapterIds.has(chapter.id) ? (
-                              <LoaderCircle className="animate-spin" />
-                            ) : null}
                             {topics?.length &&
                             topics.every((topic) =>
                               selectedTopicIds.has(topic.id),
@@ -475,33 +470,36 @@ export function AiQuestionGenerationDialog({
                               ? "Odznacz cały"
                               : "Wybierz cały"}
                           </Button>
-                        </summary>
-                        <div className="space-y-2 pb-4 pl-7">
-                          {loadingChapterIds.has(chapter.id) && !topics ? (
-                            <p className="text-sm text-muted-foreground">
-                              Wczytywanie tematów…
-                            </p>
-                          ) : topics?.length ? (
-                            topics.map((topic) => (
-                              <label
-                                key={topic.id}
-                                className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted"
-                              >
-                                <input
-                                  type="checkbox"
-                                  checked={selectedTopicIds.has(topic.id)}
-                                  onChange={() => toggleTopic(topic.id)}
-                                />
-                                <span>{topic.title}</span>
-                              </label>
-                            ))
-                          ) : (
-                            <p className="text-sm text-muted-foreground">
-                              Ten rozdział nie ma tematów.
-                            </p>
-                          )}
                         </div>
-                      </details>
+                        <CollapsibleContent>
+                          <div className="space-y-2 pb-4 pl-7">
+                            {loadingChapterIds.has(chapter.id) && !topics ? (
+                              <p className="text-sm text-muted-foreground">
+                                Wczytywanie tematów…
+                              </p>
+                            ) : topics?.length ? (
+                              topics.map((topic) => (
+                                <label
+                                  key={topic.id}
+                                  className="flex cursor-pointer items-center gap-3 rounded-lg px-3 py-2 hover:bg-muted"
+                                >
+                                  <Checkbox
+                                    checked={selectedTopicIds.has(topic.id)}
+                                    onCheckedChange={() =>
+                                      toggleTopic(topic.id)
+                                    }
+                                  />
+                                  <span>{topic.title}</span>
+                                </label>
+                              ))
+                            ) : (
+                              <p className="text-sm text-muted-foreground">
+                                Ten rozdział nie ma tematów.
+                              </p>
+                            )}
+                          </div>
+                        </CollapsibleContent>
+                      </Collapsible>
                     );
                   })}
                 </div>

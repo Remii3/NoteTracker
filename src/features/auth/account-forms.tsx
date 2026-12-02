@@ -61,8 +61,13 @@ export function AccountProfileForm({
           {form.formState.errors.root && (
             <FieldError errors={[form.formState.errors.root]} />
           )}
-          <Button type="submit" disabled={!form.formState.isDirty || disabled}>
-            {form.formState.isSubmitting ? "Zapisywanie…" : "Zapisz imię"}
+          <Button
+            loading={form.formState.isSubmitting}
+            loadingText="Zapisywanie…"
+            type="submit"
+            disabled={!form.formState.isDirty || disabled}
+          >
+            Zapisz imię
           </Button>
         </form>
       </CardContent>
@@ -158,8 +163,13 @@ export function AccountPasswordForm({
           {form.formState.errors.root && (
             <FieldError errors={[form.formState.errors.root]} />
           )}
-          <Button type="submit" disabled={!form.formState.isDirty || disabled}>
-            {form.formState.isSubmitting ? "Zapisywanie…" : "Zmień hasło"}
+          <Button
+            loading={form.formState.isSubmitting}
+            loadingText="Zapisywanie…"
+            type="submit"
+            disabled={!form.formState.isDirty || disabled}
+          >
+            Zmień hasło
           </Button>
         </form>
       </CardContent>

@@ -159,13 +159,14 @@ export function BulkDeleteDialog({
                         toggleChapter(chapter, checked)
                       }
                     />
-                    <button
+                    <Button
                       type="button"
-                      className="min-w-0 flex-1 truncate text-left text-sm font-medium"
+                      variant="ghost"
+                      className="h-auto min-w-0 flex-1 justify-start truncate p-0 text-left text-sm font-medium"
                       onClick={() => toggleExpanded(chapter)}
                     >
                       {chapter.title}
-                    </button>
+                    </Button>
                     <span className="shrink-0 text-xs text-muted-foreground">
                       {chapter.topicsCount} tematów
                     </span>
@@ -227,6 +228,8 @@ export function BulkDeleteDialog({
             Anuluj
           </Button>
           <Button
+            loading={submitting}
+            loadingText="Przenoszenie…"
             variant="destructive"
             disabled={!selectedCount || submitting}
             onClick={async () => {
@@ -240,11 +243,9 @@ export function BulkDeleteDialog({
             }}
           >
             <Trash2 />
-            {submitting
-              ? "Przenoszenie…"
-              : selectedCount
-                ? `Przenieś wybrane (${selectedCount})`
-                : "Przenieś wybrane"}
+            {selectedCount
+              ? `Przenieś wybrane (${selectedCount})`
+              : "Przenieś wybrane"}
           </Button>
         </DialogFooter>
       </DialogContent>

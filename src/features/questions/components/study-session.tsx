@@ -407,8 +407,13 @@ function LoadedStudySession({
           <p className="text-sm text-muted-foreground">
             Czas sesji: {formatSessionTime(stopwatch.seconds)}
           </p>
-          <Button disabled={saving} onClick={() => void finish()}>
-            {saving ? "Zapisywanie…" : "Zakończ sesję"}
+          <Button
+            loading={saving}
+            loadingText="Zapisywanie…"
+            disabled={saving}
+            onClick={() => void finish()}
+          >
+            Zakończ sesję
           </Button>
           <Button
             variant="outline"
@@ -582,14 +587,16 @@ function LoadedStudySession({
                       ? "border-destructive bg-destructive/10"
                       : "";
                 return (
-                  <button
+                  <Button
                     key={option.id}
+                    type="button"
+                    variant="outline"
                     disabled={revealed || saving}
-                    className={`w-full rounded-xl border p-4 text-left ${state}`}
+                    className={`h-auto w-full justify-start whitespace-normal rounded-xl border p-4 text-left ${state}`}
                     onClick={() => void choose(option.id)}
                   >
                     {String.fromCharCode(65 + optionIndex)}. {option.content}
-                  </button>
+                  </Button>
                 );
               })}
             </div>

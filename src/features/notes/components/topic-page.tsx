@@ -103,12 +103,14 @@ export function TopicPage({
                         : "Zapisano."}
                   </p>
                   <Button
+                    loading={isSaving}
+                    loadingText="Zapisywanie…"
                     type="button"
                     size="sm"
                     disabled={!editorDirty || isSaving}
                     onClick={onSaveContent}
                   >
-                    {isSaving ? "Zapisywanie…" : "Zapisz zmiany"}
+                    Zapisz zmiany
                   </Button>
                 </div>
               </>

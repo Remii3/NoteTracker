@@ -19,13 +19,7 @@ import { SupabaseNotesRepository } from "@/features/notes/data/supabase-notes-re
 import { SupabaseModulesRepository } from "@/features/modules/data/supabase-modules-repository";
 import { R2TopicImagesService } from "@/features/notes/data/r2-topic-images-service";
 import { syncTrashOfflineData } from "@/features/trash/trash-offline";
-import {
-  ChevronLeft,
-  ChevronRight,
-  LoaderCircle,
-  RotateCcw,
-  Trash2,
-} from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, Trash2 } from "lucide-react";
 import { toast } from "@/components/ui/toast-manager";
 
 import { Button } from "@/components/ui/button";
@@ -350,11 +344,13 @@ export function TrashPage() {
                 Anuluj
               </AlertDialogCancel>
               <Button
+                loading={Boolean(pending)}
+                loadingText="Usuwanie…"
                 variant="destructive"
                 disabled={Boolean(pending)}
                 onClick={() => void purge(purgedItem)}
               >
-                {pending ? "Usuwanie…" : "Usuń trwale"}
+                Usuń trwale
               </Button>
             </AlertDialogFooter>
           </AlertDialogContent>
@@ -393,17 +389,15 @@ function TrashNode({
         )}
         {!root && node.is_deleted && (
           <Button
+            loading={pending === node.id}
+            loadingText="Przywracanie…"
             variant="ghost"
             size="xs"
             disabled={pending !== null}
             aria-label={`Przywróć ${labels[node.type].toLocaleLowerCase("pl")} ${node.title}`}
             onClick={() => void onRestore(item, node)}
           >
-            {pending === node.id ? (
-              <LoaderCircle className="animate-spin" />
-            ) : (
-              <RotateCcw />
-            )}
+            <RotateCcw />
             Przywróć
           </Button>
         )}

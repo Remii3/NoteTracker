@@ -269,11 +269,13 @@ export function ChaptersOverview({
                     <CheckCircle2 className="size-5" /> Moduł ukończony
                   </p>
                   <Button
+                    loading={reviewing}
+                    loadingText="Otwieranie…"
                     variant="outline"
                     disabled={reviewing}
                     onClick={onReview}
                   >
-                    {reviewing ? "Otwieranie…" : "Przejrzyj materiał"}
+                    Przejrzyj materiał
                   </Button>
                 </div>
               ) : null}
@@ -313,14 +315,25 @@ export function ChaptersOverview({
                     <div className="mb-5 flex items-start justify-between gap-4">
                       <div className="min-w-0">
                         <h3 className="font-semibold">
-                          <button
-                            type="button"
+                          <Link
+                            to={chapterPath(chapter.id)}
                             className="text-left after:absolute after:inset-0 after:rounded-xl focus-visible:outline-none focus-visible:after:ring-2 focus-visible:after:ring-ring"
                             data-prefetch-to={chapterPath(chapter.id)}
-                            onClick={() => onOpenChapter(chapter.id, "")}
+                            onClick={(event) => {
+                              if (
+                                event.button !== 0 ||
+                                event.metaKey ||
+                                event.ctrlKey ||
+                                event.shiftKey ||
+                                event.altKey
+                              )
+                                return;
+                              event.preventDefault();
+                              onOpenChapter(chapter.id, "");
+                            }}
                           >
                             {chapter.title}
-                          </button>
+                          </Link>
                         </h3>
                         <p className="mt-1 text-sm text-muted-foreground">
                           {chapter.completedTopicsCount} z {chapter.topicsCount}{" "}

@@ -3,7 +3,6 @@ import {
   BookOpen,
   Download,
   HardDriveDownload,
-  LoaderCircle,
   Pencil,
   Pin,
   Trash2,
@@ -92,6 +91,8 @@ export function ModuleCard({
       </button>
       <div className="mt-4 flex gap-1 border-t pt-3">
         <Button
+          loading={pinning}
+          loadingText="Zmienianie przypięcia…"
           size="icon-sm"
           variant={module.isPinned ? "secondary" : "ghost"}
           aria-label={module.isPinned ? "Odepnij moduł" : "Przypnij moduł"}
@@ -99,11 +100,7 @@ export function ModuleCard({
           disabled={pinDisabled}
           onClick={onTogglePin}
         >
-          {pinning ? (
-            <LoaderCircle className="animate-spin" />
-          ) : (
-            <Pin className={module.isPinned ? "fill-current" : ""} />
-          )}
+          <Pin className={module.isPinned ? "fill-current" : ""} />
         </Button>
         {onManageOffline && (
           <Button
@@ -128,13 +125,15 @@ export function ModuleCard({
           <Pencil />
         </Button>
         <Button
+          loading={exporting}
+          loadingText="Eksportowanie…"
           size="icon-sm"
           variant="ghost"
           aria-label={`Eksportuj moduł ${module.name} do Worda`}
           disabled={exportDisabled}
           onClick={onExport}
         >
-          {exporting ? <LoaderCircle className="animate-spin" /> : <Download />}
+          <Download />
         </Button>
         <Button
           size="icon-sm"
