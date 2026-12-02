@@ -130,13 +130,13 @@ export function BulkAssignQuestionsDialog({
         <ModalStatus message={saving ? "Przypisywanie pytań…" : undefined} />
         <form
           noValidate
-          className="flex min-h-0 flex-col gap-6"
+          className="flex min-h-0 flex-1 flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
             void assign();
           }}
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle ref={titleRef} tabIndex={-1}>
               Przypisz zaznaczone pytania
             </DialogTitle>
@@ -146,114 +146,116 @@ export function BulkAssignQuestionsDialog({
               rozdziału usunie wcześniejsze przypisanie do tematu.
             </DialogDescription>
           </DialogHeader>
-          <fieldset
-            aria-label="Przypisanie pytań"
-            aria-busy={saving}
-            disabled={saving || assignedCount !== null}
-            className="min-h-0 flex-1 space-y-4 overflow-y-auto"
-          >
-            <div className="grid gap-4 sm:grid-cols-2">
-              <div className="space-y-2">
-                <label htmlFor={`${formId}-chapter`} className="font-medium">
-                  Rozdział
-                </label>
-                <Combobox
-                  disabled={saving || assignedCount !== null}
-                  items={chapterOptions}
-                  value={selectedChapter}
-                  onValueChange={(option) => {
-                    const nextChapterId = option?.value ?? "";
-                    setChapterId(nextChapterId);
-                    setTopicId("");
-                  }}
-                  itemToStringLabel={(option) => option.label}
-                  itemToStringValue={(option) => option.value}
-                  isItemEqualToValue={(option, value) =>
-                    option.value === value.value
-                  }
-                >
-                  <ComboboxInput
-                    className="w-full"
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+            <fieldset
+              aria-label="Przypisanie pytań"
+              aria-busy={saving}
+              disabled={saving || assignedCount !== null}
+              className="min-w-0 space-y-4"
+            >
+              <div className="grid gap-4 sm:grid-cols-2">
+                <div className="space-y-2">
+                  <label htmlFor={`${formId}-chapter`} className="font-medium">
+                    Rozdział
+                  </label>
+                  <Combobox
                     disabled={saving || assignedCount !== null}
-                    placeholder="Wybierz rozdział…"
-                    showClear={Boolean(selectedChapter)}
-                    id={`${formId}-chapter`}
-                    aria-required="true"
-                    aria-label="Rozdział docelowy"
-                  />
-                  <ComboboxContent>
-                    <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
-                    <ComboboxList>
-                      <ComboboxCollection>
-                        {(option: SelectOption) => (
-                          <ComboboxItem key={option.value} value={option}>
-                            {option.label}
-                          </ComboboxItem>
-                        )}
-                      </ComboboxCollection>
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
-              </div>
-              <div className="space-y-2">
-                <label htmlFor={`${formId}-topic`} className="font-medium">
-                  Temat (opcjonalnie)
-                </label>
-                <Combobox
-                  disabled={saving || assignedCount !== null}
-                  items={topicOptions}
-                  value={selectedTopic}
-                  onValueChange={(option) => setTopicId(option?.value ?? "")}
-                  itemToStringLabel={(option) => option.label}
-                  itemToStringValue={(option) => option.value}
-                  isItemEqualToValue={(option, value) =>
-                    option.value === value.value
-                  }
-                >
-                  <ComboboxInput
-                    className="w-full"
-                    disabled={
-                      saving ||
-                      assignedCount !== null ||
-                      !chapterId ||
-                      topicsLoading ||
-                      topicsError
+                    items={chapterOptions}
+                    value={selectedChapter}
+                    onValueChange={(option) => {
+                      const nextChapterId = option?.value ?? "";
+                      setChapterId(nextChapterId);
+                      setTopicId("");
+                    }}
+                    itemToStringLabel={(option) => option.label}
+                    itemToStringValue={(option) => option.value}
+                    isItemEqualToValue={(option, value) =>
+                      option.value === value.value
                     }
-                    showClear={Boolean(selectedTopic)}
-                    id={`${formId}-topic`}
-                    aria-label="Temat docelowy"
-                    placeholder={
-                      !chapterId
-                        ? "Najpierw wybierz rozdział"
-                        : topicsLoading
-                          ? "Ładowanie tematów…"
-                          : topicsError
-                            ? "Nie udało się pobrać tematów"
-                            : "Wybierz temat…"
+                  >
+                    <ComboboxInput
+                      className="w-full"
+                      disabled={saving || assignedCount !== null}
+                      placeholder="Wybierz rozdział…"
+                      showClear={Boolean(selectedChapter)}
+                      id={`${formId}-chapter`}
+                      aria-required="true"
+                      aria-label="Rozdział docelowy"
+                    />
+                    <ComboboxContent>
+                      <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
+                      <ComboboxList>
+                        <ComboboxCollection>
+                          {(option: SelectOption) => (
+                            <ComboboxItem key={option.value} value={option}>
+                              {option.label}
+                            </ComboboxItem>
+                          )}
+                        </ComboboxCollection>
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                </div>
+                <div className="space-y-2">
+                  <label htmlFor={`${formId}-topic`} className="font-medium">
+                    Temat (opcjonalnie)
+                  </label>
+                  <Combobox
+                    disabled={saving || assignedCount !== null}
+                    items={topicOptions}
+                    value={selectedTopic}
+                    onValueChange={(option) => setTopicId(option?.value ?? "")}
+                    itemToStringLabel={(option) => option.label}
+                    itemToStringValue={(option) => option.value}
+                    isItemEqualToValue={(option, value) =>
+                      option.value === value.value
                     }
-                  />
-                  <ComboboxContent>
-                    <ComboboxEmpty>Nie znaleziono tematu.</ComboboxEmpty>
-                    <ComboboxList>
-                      <ComboboxCollection>
-                        {(option: SelectOption) => (
-                          <ComboboxItem key={option.value} value={option}>
-                            {option.label}
-                          </ComboboxItem>
-                        )}
-                      </ComboboxCollection>
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
+                  >
+                    <ComboboxInput
+                      className="w-full"
+                      disabled={
+                        saving ||
+                        assignedCount !== null ||
+                        !chapterId ||
+                        topicsLoading ||
+                        topicsError
+                      }
+                      showClear={Boolean(selectedTopic)}
+                      id={`${formId}-topic`}
+                      aria-label="Temat docelowy"
+                      placeholder={
+                        !chapterId
+                          ? "Najpierw wybierz rozdział"
+                          : topicsLoading
+                            ? "Ładowanie tematów…"
+                            : topicsError
+                              ? "Nie udało się pobrać tematów"
+                              : "Wybierz temat…"
+                      }
+                    />
+                    <ComboboxContent>
+                      <ComboboxEmpty>Nie znaleziono tematu.</ComboboxEmpty>
+                      <ComboboxList>
+                        <ComboboxCollection>
+                          {(option: SelectOption) => (
+                            <ComboboxItem key={option.value} value={option}>
+                              {option.label}
+                            </ComboboxItem>
+                          )}
+                        </ComboboxCollection>
+                      </ComboboxList>
+                    </ComboboxContent>
+                  </Combobox>
+                </div>
               </div>
-            </div>
-            {topicsError && (
-              <SectionError
-                message="Nie udało się pobrać tematów."
-                onRetry={retryTopics}
-              />
-            )}
-          </fieldset>
+              {topicsError && (
+                <SectionError
+                  message="Nie udało się pobrać tematów."
+                  onRetry={retryTopics}
+                />
+              )}
+            </fieldset>
+          </div>
           {error && <SectionError message={error} focusOnMount />}
           <DialogFooter className="shrink-0">
             <Button

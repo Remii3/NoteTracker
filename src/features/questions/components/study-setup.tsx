@@ -210,13 +210,13 @@ export function StudySetup({
         />
         <form
           noValidate
-          className="flex min-h-0 flex-col gap-6"
+          className="flex min-h-0 flex-1 flex-col gap-6"
           onSubmit={(event) => {
             event.preventDefault();
             void start();
           }}
         >
-          <DialogHeader>
+          <DialogHeader className="shrink-0">
             <DialogTitle ref={titleRef} tabIndex={-1}>
               {mode === "test" ? "Rozpocznij test" : "Rozpocznij fiszki"}
             </DialogTitle>
@@ -224,229 +224,233 @@ export function StudySetup({
               Wybierz zakres pytań do sesji.
             </DialogDescription>
           </DialogHeader>
-          <fieldset
-            aria-label="Konfiguracja sesji"
-            aria-busy={creating}
-            disabled={creating}
-            className="flex min-h-0 flex-1 flex-col gap-5 overflow-y-auto pr-1 pb-1 [&>*]:shrink-0"
-          >
-            {questionIds ? (
-              <p>Zaznaczone pytania: {questionIds.length}</p>
-            ) : (
+          <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain pr-1 pb-1">
+            <fieldset
+              aria-label="Konfiguracja sesji"
+              aria-busy={creating}
+              disabled={creating}
+              className="flex min-w-0 flex-col gap-5"
+            >
+              {questionIds ? (
+                <p>Zaznaczone pytania: {questionIds.length}</p>
+              ) : (
+                <div className="grid gap-2">
+                  <label htmlFor={`${formId}-scope`} className="font-medium">
+                    Zakres
+                  </label>
+                  <Select
+                    name="scope"
+                    value={scope}
+                    disabled={creating}
+                    onValueChange={(value) => {
+                      if (value) setScope(value as StudyScope);
+                    }}
+                  >
+                    <SelectTrigger id={`${formId}-scope`} className="w-full">
+                      <SelectValue>{SCOPE_LABELS[scope]}</SelectValue>
+                    </SelectTrigger>
+                    <SelectContent>
+                      {Object.entries(SCOPE_LABELS).map(([value, label]) => (
+                        <SelectItem key={value} value={value}>
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+              {mode === "flashcards" && !questionIds && (
+                <RatingFilter
+                  value={ratings}
+                  onChange={(value) => {
+                    setRatings(value);
+                  }}
+                />
+              )}
+              {(scope === "chapter" || scope === "topic") && (
+                <QuestionLocationSelect
+                  label="Rozdział"
+                  required
+                  value={chapterId}
+                  items={chapters}
+                  disabled={creating}
+                  onChange={(id) => {
+                    setChapterId(id);
+                    setTopicId("");
+                  }}
+                />
+              )}
+              {scope === "topic" && (
+                <QuestionLocationSelect
+                  label="Temat"
+                  required
+                  description={
+                    !chapterId
+                      ? "Najpierw wybierz rozdział."
+                      : topicResource.loading
+                        ? "Ładowanie tematów…"
+                        : topicResource.failed
+                          ? "Nie udało się pobrać tematów. Użyj przycisku Ponów."
+                          : undefined
+                  }
+                  value={topicId}
+                  items={topics}
+                  disabled={
+                    creating ||
+                    !chapterId ||
+                    topicResource.loading ||
+                    topicResource.failed
+                  }
+                  placeholder={
+                    topicResource.loading
+                      ? "Ładowanie tematów…"
+                      : "Wyszukaj temat…"
+                  }
+                  onChange={setTopicId}
+                />
+              )}
               <div className="grid gap-2">
-                <label htmlFor={`${formId}-scope`} className="font-medium">
-                  Zakres
+                <label htmlFor={`${formId}-count`} className="font-medium">
+                  Liczba pytań
                 </label>
                 <Select
-                  name="scope"
-                  value={scope}
+                  name="questionCount"
+                  value={count}
                   disabled={creating}
                   onValueChange={(value) => {
-                    if (value) setScope(value as StudyScope);
+                    if (value) setCount(value);
                   }}
                 >
-                  <SelectTrigger id={`${formId}-scope`} className="w-full">
-                    <SelectValue>{SCOPE_LABELS[scope]}</SelectValue>
+                  <SelectTrigger id={`${formId}-count`} className="w-full">
+                    <SelectValue>
+                      {count === "all" ? "Wszystkie" : count}
+                    </SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    {Object.entries(SCOPE_LABELS).map(([value, label]) => (
+                    {["10", "20", "50", "100", "all"].map((value) => (
                       <SelectItem key={value} value={value}>
-                        {label}
+                        {value === "all" ? "Wszystkie" : value}
                       </SelectItem>
                     ))}
                   </SelectContent>
                 </Select>
               </div>
-            )}
-            {mode === "flashcards" && !questionIds && (
-              <RatingFilter
-                value={ratings}
-                onChange={(value) => {
-                  setRatings(value);
-                }}
-              />
-            )}
-            {(scope === "chapter" || scope === "topic") && (
-              <QuestionLocationSelect
-                label="Rozdział"
-                required
-                value={chapterId}
-                items={chapters}
-                disabled={creating}
-                onChange={(id) => {
-                  setChapterId(id);
-                  setTopicId("");
-                }}
-              />
-            )}
-            {scope === "topic" && (
-              <QuestionLocationSelect
-                label="Temat"
-                required
-                description={
-                  !chapterId
-                    ? "Najpierw wybierz rozdział."
-                    : topicResource.loading
-                      ? "Ładowanie tematów…"
-                      : topicResource.failed
-                        ? "Nie udało się pobrać tematów. Użyj przycisku Ponów."
-                        : undefined
-                }
-                value={topicId}
-                items={topics}
-                disabled={
-                  creating ||
-                  !chapterId ||
-                  topicResource.loading ||
-                  topicResource.failed
-                }
-                placeholder={
-                  topicResource.loading
-                    ? "Ładowanie tematów…"
-                    : "Wyszukaj temat…"
-                }
-                onChange={setTopicId}
-              />
-            )}
-            <div className="grid gap-2">
-              <label htmlFor={`${formId}-count`} className="font-medium">
-                Liczba pytań
-              </label>
-              <Select
-                name="questionCount"
-                value={count}
-                disabled={creating}
-                onValueChange={(value) => {
-                  if (value) setCount(value);
-                }}
-              >
-                <SelectTrigger id={`${formId}-count`} className="w-full">
-                  <SelectValue>
-                    {count === "all" ? "Wszystkie" : count}
-                  </SelectValue>
-                </SelectTrigger>
-                <SelectContent>
-                  {["10", "20", "50", "100", "all"].map((value) => (
-                    <SelectItem key={value} value={value}>
-                      {value === "all" ? "Wszystkie" : value}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </div>
-            {mode === "flashcards" && (
-              <div className="flex items-center justify-between gap-4 rounded-xl border p-4">
-                <div>
-                  <p className="font-medium">Ukryj odpowiedzi</p>
-                  <p
-                    id={`${formId}-hide-help`}
-                    className="mt-1 text-sm text-muted-foreground"
-                  >
-                    Warianty A, B, C, D nie będą widoczne przed odwróceniem
-                    fiszki.
-                  </p>
-                </div>
-                <Switch
-                  aria-label="Ukryj odpowiedzi"
-                  aria-describedby={`${formId}-hide-help`}
-                  checked={hideFlashcardOptions}
-                  size="lg"
-                  onCheckedChange={setHideFlashcardOptions}
-                />
-              </div>
-            )}
-            <div className="space-y-4 rounded-xl border p-4">
-              <div className="flex items-center justify-between gap-4">
-                <div>
-                  <p className="font-medium">Timer na pytanie</p>
-                  <p
-                    id={`${formId}-timer-help`}
-                    className="mt-1 text-sm text-muted-foreground"
-                  >
-                    {mode === "test"
-                      ? "Po upływie czasu pytanie zostanie oznaczone jako błędne."
-                      : "Spokojne przypomnienie o upływie czasu. Uczysz się dalej we własnym tempie."}
-                  </p>
-                </div>
-                <Switch
-                  aria-label="Timer na pytanie"
-                  aria-describedby={`${formId}-timer-help`}
-                  checked={timerEnabled}
-                  size="lg"
-                  onCheckedChange={setTimerEnabled}
-                />
-              </div>
-              {timerEnabled && (
-                <label className="grid gap-2">
-                  <span className="font-medium">Czas na pytanie (sekundy)</span>
-                  <Input
-                    type="number"
-                    required
-                    min="0"
-                    max="86400"
-                    aria-describedby={
-                      validTimerSeconds === null
-                        ? `${formId}-timer-error`
-                        : undefined
-                    }
-                    step="any"
-                    value={timerSeconds}
-                    onChange={(event) => setTimerSeconds(event.target.value)}
-                    aria-invalid={
-                      validTimerSeconds === null || validTimerSeconds > 86400
-                    }
-                  />
-                  {(validTimerSeconds === null ||
-                    validTimerSeconds > 86400) && (
-                    <span
-                      id={`${formId}-timer-error`}
-                      className="block text-sm text-destructive"
+              {mode === "flashcards" && (
+                <div className="flex items-center justify-between gap-4 rounded-xl border p-4">
+                  <div>
+                    <p className="font-medium">Ukryj odpowiedzi</p>
+                    <p
+                      id={`${formId}-hide-help`}
+                      className="mt-1 text-sm text-muted-foreground"
                     >
-                      Podaj liczbę większą od 0 i nie większą niż 86400.
+                      Warianty A, B, C, D nie będą widoczne przed odwróceniem
+                      fiszki.
+                    </p>
+                  </div>
+                  <Switch
+                    aria-label="Ukryj odpowiedzi"
+                    aria-describedby={`${formId}-hide-help`}
+                    checked={hideFlashcardOptions}
+                    size="lg"
+                    onCheckedChange={setHideFlashcardOptions}
+                  />
+                </div>
+              )}
+              <div className="space-y-4 rounded-xl border p-4">
+                <div className="flex items-center justify-between gap-4">
+                  <div>
+                    <p className="font-medium">Timer na pytanie</p>
+                    <p
+                      id={`${formId}-timer-help`}
+                      className="mt-1 text-sm text-muted-foreground"
+                    >
+                      {mode === "test"
+                        ? "Po upływie czasu pytanie zostanie oznaczone jako błędne."
+                        : "Spokojne przypomnienie o upływie czasu. Uczysz się dalej we własnym tempie."}
+                    </p>
+                  </div>
+                  <Switch
+                    aria-label="Timer na pytanie"
+                    aria-describedby={`${formId}-timer-help`}
+                    checked={timerEnabled}
+                    size="lg"
+                    onCheckedChange={setTimerEnabled}
+                  />
+                </div>
+                {timerEnabled && (
+                  <label className="grid gap-2">
+                    <span className="font-medium">
+                      Czas na pytanie (sekundy)
                     </span>
-                  )}
-                </label>
+                    <Input
+                      type="number"
+                      required
+                      min="0"
+                      max="86400"
+                      aria-describedby={
+                        validTimerSeconds === null
+                          ? `${formId}-timer-error`
+                          : undefined
+                      }
+                      step="any"
+                      value={timerSeconds}
+                      onChange={(event) => setTimerSeconds(event.target.value)}
+                      aria-invalid={
+                        validTimerSeconds === null || validTimerSeconds > 86400
+                      }
+                    />
+                    {(validTimerSeconds === null ||
+                      validTimerSeconds > 86400) && (
+                      <span
+                        id={`${formId}-timer-error`}
+                        className="block text-sm text-destructive"
+                      >
+                        Podaj liczbę większą od 0 i nie większą niż 86400.
+                      </span>
+                    )}
+                  </label>
+                )}
+              </div>
+              {availability.isPending && (
+                <p className="text-sm text-muted-foreground">
+                  Sprawdzanie dostępnych pytań…
+                </p>
               )}
-            </div>
-            {availability.isPending && (
-              <p className="text-sm text-muted-foreground">
-                Sprawdzanie dostępnych pytań…
+              <p
+                role="status"
+                aria-atomic="true"
+                className="text-sm text-muted-foreground empty:hidden"
+              >
+                {scopeAvailability && (
+                  <>
+                    Dostępnych pytań: {availableCount ?? 0}.
+                    {scope !== "random_chapters" && (
+                      <>
+                        {" "}
+                        Sesja obejmie{" "}
+                        {count === "all"
+                          ? (availableCount ?? 0)
+                          : Math.min(Number(count), availableCount ?? 0)}{" "}
+                        pytań.
+                      </>
+                    )}
+                  </>
+                )}
               </p>
-            )}
-            <p
-              role="status"
-              aria-atomic="true"
-              className="text-sm text-muted-foreground empty:hidden"
-            >
-              {scopeAvailability && (
-                <>
-                  Dostępnych pytań: {availableCount ?? 0}.
-                  {scope !== "random_chapters" && (
-                    <>
-                      {" "}
-                      Sesja obejmie{" "}
-                      {count === "all"
-                        ? (availableCount ?? 0)
-                        : Math.min(Number(count), availableCount ?? 0)}{" "}
-                      pytań.
-                    </>
-                  )}
-                </>
+              {scope === "topic" && topicResource.failed && (
+                <SectionError
+                  message="Nie udało się pobrać tematów."
+                  onRetry={topicResource.retry}
+                />
               )}
-            </p>
-            {scope === "topic" && topicResource.failed && (
-              <SectionError
-                message="Nie udało się pobrać tematów."
-                onRetry={topicResource.retry}
-              />
-            )}
-            {availabilityError && (
-              <SectionError
-                message="Nie udało się sprawdzić dostępnych pytań."
-                onRetry={() => void availability.refetch()}
-              />
-            )}
-          </fieldset>
+              {availabilityError && (
+                <SectionError
+                  message="Nie udało się sprawdzić dostępnych pytań."
+                  onRetry={() => void availability.refetch()}
+                />
+              )}
+            </fieldset>
+          </div>
           {error && <SectionError message={error} focusOnMount />}
           <DialogFooter className="shrink-0 border-t pt-4">
             <Button
