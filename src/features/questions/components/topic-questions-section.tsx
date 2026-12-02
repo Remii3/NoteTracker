@@ -116,7 +116,7 @@ export function TopicQuestionsSection({
                       <Pencil />
                     </Button>
                     <Button
-                      variant="ghost"
+                      variant="ghost-destructive"
                       size="icon-sm"
                       aria-label={`Usuń pytanie: ${question.content}`}
                       disabled={removing !== null}

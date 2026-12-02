@@ -2,6 +2,7 @@ import { useRef, useState, type DragEvent as ReactDragEvent } from "react";
 import {
   closestCenter,
   DndContext,
+  DragOverlay,
   KeyboardSensor,
   PointerSensor,
   useSensor,
@@ -65,17 +66,25 @@ function SortableImage({
     attributes,
     listeners,
     setNodeRef,
+    setActivatorNodeRef,
     transform,
     transition,
     isDragging,
-  } = useSortable({ id: image.id, disabled: !isEditing || disabled });
+  } = useSortable({
+    id: image.id,
+    disabled: !isEditing || disabled,
+    transition: { duration: 120, easing: "ease-out" },
+  });
   return (
     <div
       ref={setNodeRef}
-      style={{ transform: CSS.Transform.toString(transform), transition }}
+      style={{
+        transform: CSS.Transform.toString(transform),
+        transition: isDragging ? undefined : transition,
+      }}
       className={cn(
-        "group relative overflow-hidden rounded-lg border bg-muted/20",
-        isDragging && "z-10 opacity-60 shadow-lg",
+        "group/image relative overflow-hidden rounded-lg border bg-muted/20",
+        isDragging && "opacity-0",
       )}
     >
       <button
@@ -87,16 +96,18 @@ function SortableImage({
           src={image.url}
           alt={image.originalFilename}
           loading="lazy"
+          draggable={false}
           className="size-full object-contain"
         />
       </button>
       {isEditing && (
         <>
           <Button
+            ref={setActivatorNodeRef}
             type="button"
             variant="outline"
             size="icon-sm"
-            className="absolute top-2 left-2 grid size-8 touch-none cursor-grab place-items-center rounded-md border bg-background/90 text-muted-foreground opacity-100 shadow-sm backdrop-blur sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100 active:cursor-grabbing"
+            className="absolute top-2 left-2 grid size-8 touch-none cursor-grab opacity-100 sm:opacity-0 sm:disabled:opacity-0 sm:group-hover/image:opacity-100 sm:group-hover/image:disabled:opacity-50 sm:focus-visible:opacity-100 active:cursor-grabbing"
             disabled={disabled}
             aria-label={`Przeciągnij ${image.originalFilename}, aby zmienić kolejność`}
             {...attributes}
@@ -110,7 +121,7 @@ function SortableImage({
             type="button"
             variant="destructive"
             size="icon-sm"
-            className="absolute top-2 right-2 opacity-100 shadow-sm sm:opacity-0 sm:group-hover:opacity-100 sm:focus-visible:opacity-100"
+            className="absolute top-2 right-2 opacity-100 sm:opacity-0 sm:disabled:opacity-0 sm:group-hover/image:opacity-100 sm:group-hover/image:disabled:opacity-50 sm:focus-visible:opacity-100"
             disabled={disabled}
             aria-label={`Usuń ${image.originalFilename}`}
             onClick={onRemove}
@@ -128,8 +139,9 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TopicImage | null>(null);
   const [isDragging, setIsDragging] = useState(false);
+  const [activeImage, setActiveImage] = useState<TopicImage | null>(null);
   const sensors = useSensors(
-    useSensor(PointerSensor, { activationConstraint: { distance: 6 } }),
+    useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
       coordinateGetter: sortableKeyboardCoordinates,
     }),
@@ -175,6 +187,7 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
   }
 
   function handleReorder(event: DragEndEvent) {
+    setActiveImage(null);
     const { active, over } = event;
     if (!over || active.id === over.id || isReordering) return;
     const from = images.findIndex((image) => image.id === active.id);
@@ -250,6 +263,12 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
             <DndContext
               sensors={sensors}
               collisionDetection={closestCenter}
+              onDragStart={({ active }) => {
+                setActiveImage(
+                  images.find((image) => image.id === active.id) ?? null,
+                );
+              }}
+              onDragCancel={() => setActiveImage(null)}
               onDragEnd={handleReorder}
             >
               <SortableContext
@@ -272,6 +291,18 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
                   ))}
                 </div>
               </SortableContext>
+              <DragOverlay adjustScale={false} dropAnimation={null}>
+                {activeImage && (
+                  <div className="pointer-events-none overflow-hidden rounded-lg border bg-background shadow-lg ring-2 ring-primary/40">
+                    <img
+                      src={activeImage.url}
+                      alt={activeImage.originalFilename}
+                      draggable={false}
+                      className="block aspect-4/3 w-full object-contain"
+                    />
+                  </div>
+                )}
+              </DragOverlay>
             </DndContext>
           )}
 
