@@ -6,14 +6,14 @@ import {
   workspaceDescriptionClass,
 } from "@/features/notes/components/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
-import { ArrowRight, CheckCircle2, Circle } from "lucide-react";
+import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Progress } from "@/components/ui/progress";
 import { Skeleton } from "@/components/ui/skeleton";
 import { topicPath } from "@/features/navigation/paths";
-import { Link } from "react-router";
+import { ChapterTopicsList } from "./chapter-topics-list";
 import type { Chapter } from "../types/model";
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { getProgress, selectNextLearningTopic } from "../lib/chapter-selectors";
 
 export function ChapterOverview({
@@ -33,6 +33,7 @@ export function ChapterOverview({
   onRetry: () => void;
   onAddContent: () => void;
 }) {
+  const [scrollElement, setScrollElement] = useState<HTMLElement | null>(null);
   if (!chapter) return <ChapterOverviewSkeleton />;
   const topics = [...chapter.topics].sort(
     (a, b) => a.position - b.position || a.id.localeCompare(b.id),
@@ -44,7 +45,7 @@ export function ChapterOverview({
     chapter.topicsCount,
   );
   return (
-    <main className={workspacePageClass}>
+    <main ref={setScrollElement} className={workspacePageClass}>
       <div className={workspaceContentClass}>
         <WorkspaceBreadcrumb
           moduleId={moduleId}
@@ -113,35 +114,11 @@ export function ChapterOverview({
         ) : !loaded ? (
           <ChapterTopicsSkeleton />
         ) : topics.length ? (
-          <ol className="mt-4 divide-y overflow-hidden rounded-xl border">
-            {topics.map((topic, index) => (
-              <li key={topic.id}>
-                <Link
-                  to={topicPath(topic.id)}
-                  className="flex min-w-0 items-center gap-3 p-4 transition-colors hover:bg-muted/40 focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-inset focus-visible:ring-ring"
-                >
-                  {topic.completed ? (
-                    <CheckCircle2
-                      className="size-5 shrink-0 text-primary"
-                      aria-label="Ukończony"
-                    />
-                  ) : (
-                    <Circle
-                      className="size-5 shrink-0 text-muted-foreground"
-                      aria-label="Nieukończony"
-                    />
-                  )}
-                  <span className="text-sm tabular-nums text-muted-foreground">
-                    {index + 1}.
-                  </span>
-                  <span className="min-w-0 flex-1 break-words font-medium">
-                    {topic.title}
-                  </span>
-                  <ArrowRight className="size-4 shrink-0 text-muted-foreground" />
-                </Link>
-              </li>
-            ))}
-          </ol>
+          <ChapterTopicsList
+            key={chapter.id}
+            topics={topics}
+            scrollElement={scrollElement}
+          />
         ) : (
           <div className="mt-4 rounded-xl border border-dashed p-8 text-center">
             <p className="text-sm text-muted-foreground">
