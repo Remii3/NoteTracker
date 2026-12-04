@@ -92,6 +92,8 @@ const SORT_LABELS: Record<QuestionSort, string> = {
 };
 
 type Props = {
+  initialChapterFilter?: string;
+  initialTopicFilter?: string;
   moduleId?: string;
   chapters: Chapter[];
   moduleName?: string;
@@ -108,6 +110,8 @@ type Props = {
 };
 
 export function QuestionsPage({
+  initialChapterFilter = "",
+  initialTopicFilter = "",
   moduleId,
   moduleName,
   chapters,
@@ -144,8 +148,8 @@ export function QuestionsPage({
     string[] | undefined
   >();
   const [sort, setSort] = useState<QuestionSort>("newest");
-  const [chapterFilter, setChapterFilter] = useState("");
-  const [topicFilter, setTopicFilter] = useState("");
+  const [chapterFilter, setChapterFilter] = useState(initialChapterFilter);
+  const [topicFilter, setTopicFilter] = useState(initialTopicFilter);
   const filterTopicResource = useChapterTopics(chapterFilter, loadTopics);
   const {
     topics: filterTopics,

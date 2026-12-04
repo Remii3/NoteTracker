@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { render } from "@/test/render";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import { cleanup, fireEvent, screen } from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import type { Chapter, Topic } from "@/features/notes/types/model";
 import type { QuestionsRepository } from "../data/questions-repository";
@@ -25,21 +25,38 @@ function show(list: ReturnType<typeof vi.fn>) {
     />,
   );
 }
-it("uses the total count and allows reading questions beyond the first hundred", async () => {
-  const list = vi.fn().mockResolvedValue({
-    questions: [{ id: "one", content: "Pytanie", options: [] }],
-    total: 150,
-  });
+it("loads eight questions and appends the next page without revealing answers", async () => {
+  const list = vi
+    .fn()
+    .mockResolvedValueOnce({
+      questions: Array.from({ length: 8 }, (_, index) => ({
+        id: String(index),
+        content: `Pytanie ${index}`,
+        options: [{ content: "Sekretna odpowiedź", isCorrect: true }],
+      })),
+      total: 9,
+    })
+    .mockResolvedValueOnce({
+      questions: [{ id: "last", content: "Ostatnie pytanie", options: [] }],
+      total: 9,
+    });
   show(list);
-  expect(await screen.findByText("150 pytań w tym temacie")).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Następna" }));
-  await waitFor(() =>
-    expect(list).toHaveBeenLastCalledWith({
-      topicId: "topic",
-      offset: 100,
-      limit: 100,
-    }),
+  expect(await screen.findByText("9 pytań w tym temacie")).toBeTruthy();
+  expect(list).toHaveBeenCalledWith({ topicId: "topic", offset: 0, limit: 8 });
+  expect(screen.queryByText("Sekretna odpowiedź")).toBeNull();
+  fireEvent.click(
+    screen.getAllByRole("button", { name: "Pokaż odpowiedź" })[0],
   );
+  expect(screen.getByText("Sekretna odpowiedź")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Zobacz więcej" }));
+  expect(await screen.findByText("Ostatnie pytanie")).toBeTruthy();
+  expect(screen.getByText("Pytanie 0")).toBeTruthy();
+  expect(list).toHaveBeenLastCalledWith({
+    topicId: "topic",
+    offset: 8,
+    limit: 8,
+  });
+  expect(screen.queryByRole("button", { name: "Zobacz więcej" })).toBeNull();
 });
 it("shows a retriable error instead of claiming there are no questions", async () => {
   const list = vi

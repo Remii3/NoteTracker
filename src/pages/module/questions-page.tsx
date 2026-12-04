@@ -25,6 +25,9 @@ export function QuestionsPage() {
 
   return (
     <Questions
+      key={`${moduleId}:${searchParams.get("chapter") ?? ""}:${searchParams.get("topic") ?? ""}`}
+      initialChapterFilter={searchParams.get("chapter") ?? ""}
+      initialTopicFilter={searchParams.get("topic") ?? ""}
       moduleId={moduleId}
       chapters={orderedChapters}
       moduleName={moduleName}

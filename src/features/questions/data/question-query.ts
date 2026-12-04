@@ -84,3 +84,26 @@ export function topicQuestionsQueryOptions(
     staleTime: 30_000,
   });
 }
+
+export function topicQuestionsInfiniteQueryOptions(
+  topicId: string,
+  repository?: QuestionsRepository,
+) {
+  return infiniteQueryOptions({
+    queryKey: [...questionKeys.topics(topicId), "infinite", 8],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      repository!.list({ topicId, offset: pageParam, limit: 8 }),
+    getNextPageParam: (lastPage, pages) => {
+      const loaded = pages.reduce(
+        (count, page) => count + page.questions.length,
+        0,
+      );
+      return lastPage.questions.length && loaded < lastPage.total
+        ? loaded
+        : undefined;
+    },
+    enabled: Boolean(repository),
+    staleTime: 30_000,
+  });
+}

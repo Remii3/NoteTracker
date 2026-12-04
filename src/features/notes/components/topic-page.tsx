@@ -141,6 +141,7 @@ export function TopicPage({
             galleryHref={`${modulePath(moduleId, "gallery")}?${new URLSearchParams({ topic: topic.id, q: topic.title })}`}
           />
           <TopicQuestionsSection
+            questionsHref={`${modulePath(moduleId, "questions")}?${new URLSearchParams({ chapter: chapter.id, topic: topic.id })}`}
             key={`questions-${topic.id}`}
             chapter={chapter}
             topic={topic}

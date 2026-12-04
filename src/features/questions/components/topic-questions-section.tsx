@@ -1,23 +1,29 @@
+import { Button, buttonVariants } from "@/components/ui/button";
 import type { Chapter, Topic } from "@/features/notes/types/model";
-import { Pencil, Plus, Trash2 } from "lucide-react";
+import { ChevronDown, Layers3, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   invalidateQuestionReads,
   questionKeys,
-  topicQuestionsQueryOptions,
+  topicQuestionsInfiniteQueryOptions,
 } from "../data/question-query";
-import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 
-import { Button } from "@/components/ui/button";
+import { Link } from "react-router";
 import type { Question } from "../model/types";
 import { QuestionDialog } from "./question-dialog";
 import type { QuestionsRepository } from "../data/questions-repository";
 import { SectionError } from "./section-error";
 import { Skeleton } from "@/components/ui/skeleton";
+import { pluralizePl } from "@/lib/pluralize-pl";
 import { toast } from "@/components/ui/toast-manager";
 import { useState } from "react";
-import { pluralizePl } from "@/lib/pluralize-pl";
 
 type Props = {
+  questionsHref?: string;
   chapter: Chapter;
   topic: Topic;
   isEditing: boolean;
@@ -28,34 +34,41 @@ type Props = {
 
 export function TopicQuestionsSection({
   chapter,
+  questionsHref,
   topic,
   isEditing,
   chapters,
   repository,
   loadTopics,
 }: Props) {
-  const [page, setPage] = useState(0);
+  const [revealed, setRevealed] = useState<Set<string>>(new Set());
   const [removing, setRemoving] = useState<string | null>(null);
   const [editing, setEditing] = useState<Question | null | undefined>();
   const queryClient = useQueryClient();
   const removeQuestion = useMutation({
     mutationFn: (id: string) => repository!.remove(id),
   });
-  const resource = useQuery(
-    topicQuestionsQueryOptions(topic.id, page, repository),
+  const resource = useInfiniteQuery(
+    topicQuestionsInfiniteQueryOptions(topic.id, repository),
   );
   const refreshQuestions = () => {
     invalidateQuestionReads(queryClient);
     void queryClient.invalidateQueries({ queryKey: questionKeys.all });
   };
-  const questions = resource.data?.questions ?? [];
-  const total = resource.data?.total ?? 0;
+  const questions = [
+    ...new Map(
+      (resource.data?.pages.flatMap((page) => page.questions) ?? []).map(
+        (question) => [question.id, question],
+      ),
+    ).values(),
+  ];
+  const total = resource.data?.pages[0]?.total ?? 0;
   if (!repository) return null;
   return (
-    <section>
-      <div className="mb-4 flex items-center justify-between">
+    <section aria-label="Pytania tematu">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <div>
-          <h3 className="font-semibold">Pytania</h3>
+          <h2 className="font-semibold">Pytania</h2>
           <p className="text-sm text-muted-foreground">
             {resource.isPending
               ? "Ładowanie pytań…"
@@ -69,16 +82,26 @@ export function TopicQuestionsSection({
                   })} w tym temacie`}
           </p>
         </div>
-        {isEditing && (
-          <Button
-            type="button"
-            variant="default"
-            size="sm"
-            onClick={() => setEditing(null)}
-          >
-            <Plus /> Dodaj pytanie
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {questionsHref && (
+            <Link
+              to={questionsHref}
+              className={buttonVariants({ variant: "link", size: "sm" })}
+            >
+              <Layers3 /> Zobacz w bazie pytań
+            </Link>
+          )}
+          {isEditing && (
+            <Button
+              type="button"
+              variant="default"
+              size="sm"
+              onClick={() => setEditing(null)}
+            >
+              <Plus /> Dodaj pytanie
+            </Button>
+          )}
+        </div>
       </div>
       {resource.isPending ? (
         <Skeleton className="h-28 rounded-xl" />
@@ -98,12 +121,33 @@ export function TopicQuestionsSection({
               <div className="flex gap-3">
                 <div className="min-w-0 flex-1">
                   <p className="font-medium">{question.content}</p>
-                  <p className="mt-2 text-sm text-muted-foreground">
-                    {
-                      question.options.find((option) => option.isCorrect)
-                        ?.content
-                    }
-                  </p>
+                  {!isEditing && (
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="sm"
+                      className="mt-2"
+                      aria-expanded={revealed.has(question.id)}
+                      onClick={() =>
+                        setRevealed((current) => {
+                          const next = new Set(current);
+                          if (next.has(question.id)) next.delete(question.id);
+                          else next.add(question.id);
+                          return next;
+                        })
+                      }
+                    >
+                      {revealed.has(question.id)
+                        ? "Ukryj odpowiedź"
+                        : "Pokaż odpowiedź"}
+                    </Button>
+                  )}
+                  {(isEditing || revealed.has(question.id)) && (
+                    <p className="mt-2 text-sm text-muted-foreground">
+                      {question.options.find((option) => option.isCorrect)
+                        ?.content ?? "Brak poprawnej odpowiedzi"}
+                    </p>
+                  )}
                   <span className="mt-3 inline-block rounded-full bg-muted px-2 py-1 text-xs">
                     {question.options.length >= 2
                       ? "Fiszki i test"
@@ -132,8 +176,10 @@ export function TopicQuestionsSection({
                           .mutateAsync(question.id)
                           .then(() => {
                             refreshQuestions();
-                            if (questions.length === 1 && page > 0)
-                              setPage(page - 1);
+                            toast.add({
+                              data: { type: "success" },
+                              description: "Pytanie przeniesiono do kosza.",
+                            });
                           })
                           .catch(() =>
                             toast.add({
@@ -153,26 +199,31 @@ export function TopicQuestionsSection({
           ))}
         </div>
       )}
-      {total > 100 && (
-        <div className="mt-4 flex items-center justify-center gap-3">
+      {resource.isError && resource.data && (
+        <SectionError
+          message="Nie udało się odświeżyć lub pobrać kolejnych pytań."
+          onRetry={() =>
+            void (resource.isFetchNextPageError
+              ? resource.fetchNextPage()
+              : resource.refetch())
+          }
+        />
+      )}
+      {resource.hasNextPage && (
+        <div className="mt-4 flex flex-col items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            Wyświetlono {questions.length} z {total} pytań
+          </p>
           <Button
+            type="button"
             variant="outline"
             size="sm"
-            disabled={resource.isPending || page === 0}
-            onClick={() => setPage(page - 1)}
+            loading={resource.isFetchingNextPage}
+            loadingText="Ładowanie pytań…"
+            disabled={resource.isFetching || removing !== null}
+            onClick={() => void resource.fetchNextPage()}
           >
-            Poprzednia
-          </Button>
-          <span className="text-sm">
-            {page + 1} / {Math.ceil(total / 100)}
-          </span>
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={resource.isPending || (page + 1) * 100 >= total}
-            onClick={() => setPage(page + 1)}
-          >
-            Następna
+            <ChevronDown /> Zobacz więcej
           </Button>
         </div>
       )}
