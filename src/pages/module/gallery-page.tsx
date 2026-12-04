@@ -17,8 +17,14 @@ import { Input } from "@/components/ui/input";
 
 export function GalleryPage() {
   const [params] = useSearchParams();
-  const { moduleId, sortMode, imagesService, openChapter, moduleName } =
-    useModuleContext();
+  const {
+    moduleId,
+    sortMode,
+    imagesService,
+    openChapter,
+    moduleName,
+    isEditing,
+  } = useModuleContext();
   const topicId = params.get("topic");
   const topicTitle = params.get("q") || "Wybrany temat";
 
@@ -57,9 +63,8 @@ export function GalleryPage() {
           <TopicImagesSection
             key={`${moduleId}:${topicId}`}
             topicId={topicId}
-            isEditing={false}
+            isEditing={isEditing}
             service={imagesService}
-            loadAll
           />
         </div>
       </main>
@@ -71,6 +76,7 @@ export function GalleryPage() {
       moduleId={moduleId}
       moduleName={moduleName}
       sortMode={sortMode}
+      isEditing={isEditing}
       service={imagesService}
       onOpenTopic={openChapter}
     />

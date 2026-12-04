@@ -45,4 +45,7 @@ run_sql supabase/tests/recent-modules.sql
 run_sql supabase/tests/trash-cleanup.sql
 run_sql supabase/tests/preferences.sql
 run_sql supabase/tests/overview-descriptions.sql
+run_sql supabase/tests/progress-chapter-pages.sql
+run_sql supabase/tests/paginated-resources.sql
+run_sql supabase/tests/relative-image-order.sql
 printf 'Database bootstrap and RLS tests passed.\n'

@@ -1,6 +1,10 @@
-import { resourceRouteKey } from "@/features/navigation/resource-route";
+import { useChapterPages } from "../hooks/use-chapter-pages";
+import {
+  ResourceRouteContext,
+  resourceRouteKey,
+} from "@/features/navigation/resource-route";
 import { useExpandedChapterTopics } from "../hooks/use-expanded-chapter-topics";
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useContext, useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { notesKeys } from "@/lib/query-keys";
 import { Outlet, useNavigate, useLocation } from "react-router";
@@ -95,7 +99,6 @@ export function ModuleWorkspace({
     [queryClient, user.id, moduleId],
   );
   const { isOnline } = usePwa();
-  const [isSearchPending, setIsSearchPending] = useState(false);
   const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
   const [dismissedSyncConflictId, setDismissedSyncConflictId] = useState<
     string | null
@@ -119,18 +122,54 @@ export function ModuleWorkspace({
     clearError: clearNotesError,
     error: notesError,
   } = notesStore;
+  const ensureChapter = notesStore.ensureChapter;
+  const mergeChapters = notesStore.mergeChapters;
+  const resourceRoute = useContext(ResourceRouteContext);
+  const requiredChapterId = resourceRoute?.chapterId;
+  const missingRouteChapter = Boolean(
+    requiredChapterId && !chapters.some((c) => c.id === requiredChapterId),
+  );
+  const [routeFailure, setRouteFailure] = useState<{
+    id: string;
+    message: string;
+  } | null>(null);
+  const routeChapterError =
+    routeFailure && routeFailure.id === requiredChapterId
+      ? routeFailure.message
+      : null;
+  useEffect(() => {
+    if (!requiredChapterId || !missingRouteChapter || notesStore.isLoading)
+      return;
+    let cancelled = false;
+    void ensureChapter(requiredChapterId).catch((error) => {
+      if (!cancelled)
+        setRouteFailure({
+          id: requiredChapterId,
+          message:
+            error instanceof Error
+              ? error.message
+              : "Nie udało się pobrać rozdziału.",
+        });
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [
+    requiredChapterId,
+    missingRouteChapter,
+    notesStore.isLoading,
+    ensureChapter,
+  ]);
   const moduleProgress = useMemo(
     () => ({
-      completedTopicsCount: chapters.reduce(
-        (sum, chapter) => sum + chapter.completedTopicsCount,
-        0,
-      ),
-      topicsCount: chapters.reduce(
-        (sum, chapter) => sum + chapter.topicsCount,
-        0,
-      ),
+      completedTopicsCount:
+        notesStore.learningSummary?.completedTopics ??
+        chapters.reduce((sum, c) => sum + c.completedTopicsCount, 0),
+      topicsCount:
+        notesStore.learningSummary?.totalTopics ??
+        chapters.reduce((sum, c) => sum + c.topicsCount, 0),
     }),
-    [chapters],
+    [chapters, notesStore.learningSummary],
   );
   useEffect(() => {
     if (!notesStore.isLoading && !notesStore.loadFailed)
@@ -146,8 +185,6 @@ export function ModuleWorkspace({
     importDocx,
     loadTopicContent,
     loadTopicNavigation,
-    searchChapters,
-    searchResults,
   } = notesStore;
   const {
     acknowledgeSave,
@@ -187,8 +224,8 @@ export function ModuleWorkspace({
   } = useWorkspaceRoute({
     chapters,
     isTopicDirty,
-    isLoading: notesStore.isLoading,
-    loadFailed: notesStore.loadFailed,
+    isLoading: notesStore.isLoading || missingRouteChapter,
+    loadFailed: notesStore.loadFailed || Boolean(routeChapterError),
     resolveChapterTopics: loadChapterTopics,
     blockDirtyNavigation: isOnline,
     additionalNavigationBlocked: descriptionNavigationBlocked,
@@ -285,6 +322,7 @@ export function ModuleWorkspace({
     toggleTopic,
   } = useWorkspaceActions({
     chapters,
+    learningSummary: notesStore.learningSummary,
     chapterId,
     topicId,
     topic,
@@ -330,34 +368,36 @@ export function ModuleWorkspace({
 
   function changeSearch(value: string) {
     setSearch(value);
-    setIsSearchPending(Boolean(value.trim()));
   }
 
-  useEffect(() => {
-    if (!search.trim()) {
-      void searchChapters("");
-      return;
-    }
-    let cancelled = false;
-    const timeout = window.setTimeout(() => {
-      void searchChapters(search).finally(() => {
-        if (!cancelled) setIsSearchPending(false);
-      });
-    }, 250);
-    return () => {
-      cancelled = true;
-      window.clearTimeout(timeout);
-    };
-  }, [search, searchChapters]);
-  const visibleChapters = useMemo(
-    () =>
-      selectVisibleChapters(
-        search.trim() ? (searchResults ?? []) : chapters,
-        search,
-        sortMode,
-      ),
-    [chapters, search, searchResults, sortMode],
+  const sidebarPages = useChapterPages(
+    repository,
+    `${user.id}:${moduleId}`,
+    search,
+    sortMode,
+    true,
   );
+  useEffect(() => {
+    if (sidebarPages.data)
+      mergeChapters(sidebarPages.data.pages.flatMap((page) => page.items));
+  }, [sidebarPages.data, mergeChapters]);
+  let visibleChapters = (
+    repository
+      ? sidebarPages.items
+      : selectVisibleChapters(chapters, search, sortMode)
+  ).map((c) => {
+    const stored = chapters.find((item) => item.id === c.id);
+    return !search.trim() && stored ? stored : c;
+  });
+  if (!search.trim())
+    visibleChapters = selectVisibleChapters(visibleChapters, "", sortMode);
+  const pinnedChapterId =
+    !search.trim() &&
+    chapter &&
+    !visibleChapters.some((c) => c.id === chapter.id)
+      ? chapter.id
+      : undefined;
+  if (pinnedChapterId && chapter) visibleChapters.unshift(chapter);
   const orderedChapters = useMemo(
     () => selectVisibleChapters(chapters, "", sortMode),
     [chapters, sortMode],
@@ -368,9 +408,13 @@ export function ModuleWorkspace({
     expandChapter(item.id);
   }
 
-  function requestTopicSelection(nextChapterId: string, nextTopicId: string) {
+  async function requestTopicSelection(
+    nextChapterId: string,
+    nextTopicId: string,
+  ) {
     if (nextChapterId === chapterId && nextTopicId === topicId) return;
-    navigateToChapter(nextChapterId, nextTopicId);
+    await notesStore.ensureChapter(nextChapterId);
+    appNavigate(nextTopicId ? `/t/${nextTopicId}` : `/c/${nextChapterId}`);
   }
 
   function discardDraftAndContinueNavigation() {
@@ -417,7 +461,8 @@ export function ModuleWorkspace({
   }
 
   async function openChapter(nextChapterId: string, nextTopicId: string) {
-    navigateToChapter(nextChapterId, nextTopicId);
+    await notesStore.ensureChapter(nextChapterId);
+    appNavigate(nextTopicId ? `/t/${nextTopicId}` : `/c/${nextChapterId}`);
     expandChapter(nextChapterId);
   }
 
@@ -432,6 +477,8 @@ export function ModuleWorkspace({
   }
 
   const contextValue: ModuleContextValue = {
+    notesRepository: repository,
+    ensureChapter: notesStore.ensureChapter,
     isEditing,
     onChangeEditingMode: changeEditingMode,
     descriptionNavigationBlocker: navigationBlocker,
@@ -492,6 +539,7 @@ export function ModuleWorkspace({
   };
 
   const sidebar = {
+    pinnedChapterId,
     chapters,
     visibleChapters,
     expandedChapters,
@@ -505,7 +553,7 @@ export function ModuleWorkspace({
     isEditing: true,
     search,
     sortMode,
-    error: sidebarError,
+    error: sidebarError ?? routeChapterError,
     sensors,
     onSearchChange: changeSearch,
     onSortModeChange: setSortMode,
@@ -532,7 +580,16 @@ export function ModuleWorkspace({
     onDragCancel: handleSidebarDragCancel,
     onDragEnd: handleSidebarDragEnd,
     isLoading: notesStore.isLoading,
-    isSearching: isSearchPending || notesStore.isSearching,
+    isSearching: Boolean(
+      repository && (sidebarPages.isPending || sidebarPages.isDebouncing),
+    ),
+    hasMoreChapters: sidebarPages.hasNextPage,
+    isLoadingMore: sidebarPages.isFetchingNextPage,
+    loadMoreError: sidebarPages.isError,
+    onLoadMore: () =>
+      void (sidebarPages.isError && !sidebarPages.isFetchNextPageError
+        ? sidebarPages.refetch()
+        : sidebarPages.fetchNextPage({ cancelRefetch: false })),
   };
 
   const header = !showHeader
@@ -547,12 +604,14 @@ export function ModuleWorkspace({
         studyMode,
         chapterTitle: chapter?.title,
         topicTitle: topic?.title,
-        showEditingMode: showsRichTextEditor,
+        showEditingMode: showsRichTextEditor || activeView === "gallery",
         isEditing,
         isSaving: notesStore.isSaving,
         hasUnsavedChanges: editorDirty,
         onChangeEditingMode: changeEditingMode,
-        onPreloadEditor: preloadRichTextEditor,
+        onPreloadEditor: () => {
+          if (activeView !== "gallery") preloadRichTextEditor();
+        },
         syncStatus: {
           isOnline,
           pendingCount: pendingDraftCount,
@@ -664,10 +723,24 @@ export function ModuleWorkspace({
             pathname={pathname}
             moduleName={moduleName}
           />
-        ) : notesStore.loadFailed ? (
+        ) : notesStore.loadFailed || routeChapterError ? (
           <LoadError
-            message="Nie udało się pobrać notatek."
-            onRetry={() => void notesStore.load()}
+            message={routeChapterError ?? "Nie udało się pobrać notatek."}
+            onRetry={() => {
+              if (routeChapterError && requiredChapterId)
+                void ensureChapter(requiredChapterId)
+                  .then(() => setRouteFailure(null))
+                  .catch((error) =>
+                    setRouteFailure({
+                      id: requiredChapterId,
+                      message:
+                        error instanceof Error
+                          ? error.message
+                          : "Nie udało się pobrać rozdziału.",
+                    }),
+                  );
+              else void notesStore.load();
+            }}
             onBack={onOpenModules ?? navigateHome}
           />
         ) : (

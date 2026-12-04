@@ -28,7 +28,7 @@ const TOPIC_SORT_LABELS: Record<ProgressTopicSort, string> = {
   incomplete: "Nieukończone najpierw",
 };
 
-const PROGRESS_PAGE_SIZE = 6;
+const PROGRESS_PAGE_SIZE = 8;
 
 export function MaterialProgressDashboard({
   data,
@@ -44,11 +44,11 @@ export function MaterialProgressDashboard({
       <CompletionOverview data={data} moduleId={moduleId} />
       {moduleId ? (
         <>
-          <ChapterProgress data={data} />
+          <ChapterProgress moduleId={moduleId} repository={repository} />
           <TopicProgress moduleId={moduleId} repository={repository} />
         </>
       ) : (
-        <ModuleProgress data={data} />
+        <ModuleProgress repository={repository} />
       )}
     </div>
   );
@@ -111,12 +111,16 @@ function CompletionOverview({
   );
 }
 
-function ModuleProgress({ data }: { data: StudyStatistics }) {
-  const modules = [...data.progress.modules].sort(
-    (a, b) =>
-      getPercent(b.completedTopics, b.topics) -
-      getPercent(a.completedTopics, a.topics),
-  );
+function ModuleProgress({ repository }: { repository: StatisticsRepository }) {
+  const resource = useInfiniteQuery({
+    queryKey: statisticsKeys.modules,
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      repository.getModulesPage({ offset: pageParam, pageSize: 20 }),
+    getNextPageParam: (page) => page.nextOffset ?? undefined,
+    staleTime: 0,
+  });
+  const modules = resource.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <ProgressSection
       icon={<Award className="size-5 text-primary" />}
@@ -136,19 +140,62 @@ function ModuleProgress({ data }: { data: StudyStatistics }) {
             />
           );
         })}
-        {!modules.length && <EmptyProgress />}
+        {resource.isPending && <Skeleton className="h-28 md:col-span-2" />}
+        {!resource.isPending && !resource.isError && !modules.length && (
+          <EmptyProgress />
+        )}
       </div>
+      {resource.isError && (
+        <p role="alert" className="mt-4 text-sm text-destructive">
+          Nie udało się pobrać modułów.{" "}
+          <Button
+            variant="outline"
+            disabled={resource.isFetching}
+            onClick={() =>
+              void (resource.isFetchNextPageError
+                ? resource.fetchNextPage({ cancelRefetch: false })
+                : resource.refetch())
+            }
+          >
+            Spróbuj ponownie
+          </Button>
+        </p>
+      )}
+      {resource.hasNextPage && !resource.isError && (
+        <div className="mt-4 text-center">
+          <Button
+            variant="outline"
+            loading={resource.isFetchingNextPage}
+            loadingText="Ładowanie modułów…"
+            disabled={resource.isFetching}
+            onClick={() =>
+              void resource.fetchNextPage({ cancelRefetch: false })
+            }
+          >
+            Pokaż więcej
+          </Button>
+        </div>
+      )}
     </ProgressSection>
   );
 }
 
-function ChapterProgress({ data }: { data: StudyStatistics }) {
-  const [visibleCount, setVisibleCount] = useState(PROGRESS_PAGE_SIZE);
-  const chapters = [...data.progress.chapters].sort(
-    (a, b) =>
-      getPercent(b.completedTopics, b.topics) -
-      getPercent(a.completedTopics, a.topics),
-  );
+function ChapterProgress({
+  moduleId,
+  repository,
+}: {
+  moduleId: string;
+  repository: StatisticsRepository;
+}) {
+  const resource = useInfiniteQuery({
+    queryKey: statisticsKeys.chapters(moduleId),
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      repository.getChaptersPage({ moduleId, offset: pageParam, pageSize: 20 }),
+    getNextPageParam: (page) => page.nextOffset ?? undefined,
+    staleTime: 0,
+  });
+  const chapters = resource.data?.pages.flatMap((page) => page.items) ?? [];
   return (
     <ProgressSection
       icon={<BookOpenCheck className="size-5 text-primary" />}
@@ -156,7 +203,7 @@ function ChapterProgress({ data }: { data: StudyStatistics }) {
       description="Każdy ukończony temat przybliża rozdział do zaliczenia."
     >
       <div className="grid gap-3 md:grid-cols-2">
-        {chapters.slice(0, visibleCount).map((chapter) => {
+        {chapters.map((chapter) => {
           const progress = getPercent(chapter.completedTopics, chapter.topics);
           return (
             <ProgressCard
@@ -168,14 +215,36 @@ function ChapterProgress({ data }: { data: StudyStatistics }) {
             />
           );
         })}
-        {!chapters.length && <EmptyProgress />}
+        {resource.isPending && <Skeleton className="h-28 md:col-span-2" />}
+        {!resource.isPending && !resource.isError && !chapters.length && (
+          <EmptyProgress />
+        )}
       </div>
-      {visibleCount < chapters.length && (
+      {resource.isError && (
+        <div role="alert" className="mt-4 text-sm text-destructive">
+          Nie udało się pobrać rozdziałów.
+          <Button
+            variant="outline"
+            disabled={resource.isFetching}
+            onClick={() =>
+              void (resource.isFetchNextPageError
+                ? resource.fetchNextPage({ cancelRefetch: false })
+                : resource.refetch())
+            }
+          >
+            Spróbuj ponownie
+          </Button>
+        </div>
+      )}
+      {resource.hasNextPage && !resource.isError && (
         <div className="mt-4 text-center">
           <Button
             variant="outline"
+            loading={resource.isFetchingNextPage}
+            loadingText="Ładowanie rozdziałów…"
+            disabled={resource.isFetching}
             onClick={() =>
-              setVisibleCount((current) => current + PROGRESS_PAGE_SIZE)
+              void resource.fetchNextPage({ cancelRefetch: false })
             }
           >
             Pokaż więcej
@@ -214,7 +283,7 @@ function TopicProgress({
   const loading = resource.isPending;
   const loadingMore = resource.isFetchingNextPage;
   const error = resource.isError;
-  const loadMore = () => resource.fetchNextPage();
+  const loadMore = () => resource.fetchNextPage({ cancelRefetch: false });
   return (
     <section className="overflow-hidden rounded-2xl border">
       <div className="flex flex-col justify-between gap-4 p-5 sm:flex-row sm:items-end sm:p-6">
@@ -318,7 +387,7 @@ function TopicProgress({
               </span>
             </div>
           ))
-        ) : (
+        ) : !error ? (
           <p className="py-8 text-center text-sm text-muted-foreground">
             {filter === "completed"
               ? "Brak ukończonych tematów."
@@ -326,7 +395,7 @@ function TopicProgress({
                 ? "Brak nieukończonych tematów."
                 : "Dodaj tematy, aby zacząć budować postęp."}
           </p>
-        )}
+        ) : null}
       </div>
       {error && (
         <div
@@ -337,21 +406,26 @@ function TopicProgress({
           <Button
             size="sm"
             variant="outline"
+            loading={resource.isFetching}
+            loadingText="Ładowanie tematów…"
+            disabled={resource.isFetching}
             onClick={() => {
-              void resource.refetch();
+              void (resource.isFetchNextPageError
+                ? resource.fetchNextPage({ cancelRefetch: false })
+                : resource.refetch());
             }}
           >
             Spróbuj ponownie
           </Button>
         </div>
       )}
-      {cursor && !loading && (
+      {cursor && !loading && !error && (
         <div className="border-t p-4 text-center">
           <Button
             loading={loadingMore}
             loadingText="Ładowanie…"
             variant="outline"
-            disabled={loadingMore}
+            disabled={resource.isFetching}
             onClick={() => void loadMore()}
           >
             Pokaż więcej

@@ -25,6 +25,13 @@ export function invalidateNotesQueries(
   const topicIds = new Set(
     chapters.flatMap((chapter) => chapter.topics.map((topic) => topic.id)),
   );
+  void client.invalidateQueries({
+    queryKey: ["chapter-page", `${userId}:${moduleId}`],
+    refetchType: "none",
+  });
+  void client.invalidateQueries({
+    queryKey: ["chapter-pages", `${userId}:${moduleId}`],
+  });
   return client.invalidateQueries({
     refetchType: "none",
     predicate: ({ queryKey: key, state }) => {
@@ -36,6 +43,8 @@ export function invalidateNotesQueries(
       )
         return true;
       if (
+        matches(["chapter-pages", `${userId}:${moduleId}`]) ||
+        matches(["gallery-view", moduleId]) ||
         matches(todayKeys.all(userId)) ||
         matches(statisticsKeys.module(userId, null)) ||
         matches(statisticsKeys.module(userId, moduleId)) ||
@@ -44,6 +53,8 @@ export function invalidateNotesQueries(
         matches(studyKeys.all(userId, moduleId)) ||
         matches(moduleKeys.choices) ||
         matches(statisticsKeys.topics(moduleId)) ||
+        matches(statisticsKeys.chapters(moduleId)) ||
+        matches(statisticsKeys.modules) ||
         matches(examKeys.calendars) ||
         matches(examKeys.list(moduleId)) ||
         matches(examKeys.scope(moduleId)) ||

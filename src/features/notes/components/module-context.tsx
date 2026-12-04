@@ -12,6 +12,8 @@ import type { QuestionGenerationService } from "@/features/questions/data/questi
 import type { SummaryGenerationService } from "@/features/summaries/data/summary-generation-service";
 
 export type ModuleContextValue = {
+  notesRepository?: import("../data/notes-repository").NotesRepository;
+  ensureChapter?: (id: string) => Promise<void>;
   isEditing: boolean;
   onChangeEditingMode: (isEditing: boolean) => void;
   descriptionNavigationBlocker?: Blocker;

@@ -1,3 +1,4 @@
+import { chapterPageOptions } from "./chapter-page";
 // @vitest-environment jsdom
 import { expect, it, vi } from "vitest";
 import { createQueryClient } from "@/lib/query-client";
@@ -43,6 +44,50 @@ it("shares prefetched reads with navigation and refreshes them after a write", a
     expect(repository.listChapterTopics).toHaveBeenCalledTimes(2);
     expect(repository.getTopicContent).toHaveBeenCalledTimes(2);
     expect(client.getQueryData(key)).toBeTruthy();
+  } finally {
+    client.clear();
+  }
+});
+
+it("shares the first chapter page between snapshot, sidebar and overview", async () => {
+  const client = createQueryClient();
+  const repository = Object.create(memoryNotesRepository);
+  repository.listChaptersPage = vi
+    .fn()
+    .mockResolvedValue({ items: [], total: 0, hasMore: false });
+  repository.getLearningSummary = vi.fn().mockResolvedValue(null);
+  try {
+    await Promise.all([
+      client.fetchQuery(
+        notesSnapshotOptions(notesKeys.snapshot("user", "module"), repository),
+      ),
+      client.fetchQuery(
+        chapterPageOptions(repository, "user:module", {
+          offset: 0,
+          limit: 20,
+          query: "",
+          sort: "manual",
+          searchTopics: true,
+        }),
+      ),
+      client.fetchQuery(
+        chapterPageOptions(repository, "user:module", {
+          offset: 0,
+          limit: 20,
+          query: "",
+          sort: "manual",
+          searchTopics: false,
+        }),
+      ),
+    ]);
+    expect(repository.listChaptersPage).toHaveBeenCalledTimes(1);
+    await invalidateNotesQueries(client, {
+      userId: "user",
+      moduleId: "module",
+      chapters: [],
+    });
+    await client.fetchQuery(chapterPageOptions(repository, "user:module", {}));
+    expect(repository.listChaptersPage).toHaveBeenCalledTimes(2);
   } finally {
     client.clear();
   }

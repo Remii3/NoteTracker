@@ -41,9 +41,45 @@ export class TrashRepository {
     this.imagesApiUrl = imagesApiUrl;
   }
 
+  async listNumberedPage(pageNumber = 0, pageSize = 20): Promise<TrashPage> {
+    if (
+      !Number.isSafeInteger(pageNumber) ||
+      pageNumber < 0 ||
+      !Number.isInteger(pageSize) ||
+      pageSize < 1 ||
+      pageSize > 50
+    )
+      throw new Error("Nieprawidłowa strona kosza.");
+    const { data, error } = await this.client.rpc(
+      "list_trash_items_numbered_page",
+      { requested_page_number: pageNumber, requested_page_size: pageSize },
+    );
+    throwIfPostgrestError(error);
+    const rows = data ?? [];
+    const visible = rows.slice(0, pageSize);
+    const last = visible.at(-1);
+    return {
+      items: visible.map((row) => ({
+        id: row.id,
+        item_type: row.item_type,
+        item_id: row.item_id,
+        title: row.title,
+        deleted_at: row.deleted_at,
+        purge_after: row.purge_after,
+        source_path: row.source_path,
+        tree: row.tree as unknown as TrashTreeNode,
+      })),
+      totalCount: Number(rows[0]?.total_count ?? 0),
+      nextCursor:
+        rows.length > pageSize && last
+          ? { id: last.id, deletedAt: last.deleted_at }
+          : null,
+    };
+  }
+
   async listPage(
     cursor: TrashCursor | null = null,
-    pageSize = 10,
+    pageSize = 20,
   ): Promise<TrashPage> {
     if (!Number.isInteger(pageSize) || pageSize < 1 || pageSize > 50)
       throw new Error("Rozmiar strony musi mieścić się w zakresie 1–50.");

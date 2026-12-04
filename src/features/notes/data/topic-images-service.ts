@@ -52,14 +52,22 @@ export interface TopicImagesService {
     chapterOffset: number,
     chapterLimit: number,
     chapterSearch?: string,
+    deferImages?: boolean,
   ): Promise<GallerySectionsPage>;
   listChapterGallery(
     moduleId: string,
     chapterId: string,
     offset: number,
     limit: number,
+    deferImages?: boolean,
   ): Promise<GalleryImagesPage>;
   upload(topicId: string, files: File[]): Promise<TopicImagesUploadResult>;
+  moveRelative?(
+    topicId: string,
+    imageId: string,
+    anchorId: string,
+    before: boolean,
+  ): Promise<void>;
   reorder(topicId: string, imageIds: string[]): Promise<void>;
   remove(imageId: string): Promise<void>;
 }

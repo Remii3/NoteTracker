@@ -178,7 +178,7 @@ export async function prefetchPage(
         break;
       case "trash":
         data = client.prefetchQuery(
-          trashPageOptions(null, new TrashRepository(supabase)),
+          trashPageOptions(0, new TrashRepository(supabase)),
         );
         break;
     }
@@ -248,7 +248,7 @@ export async function prefetchPage(
         );
     } else if (view === "statistics") await statistics(moduleId);
     else if (view === "exams") {
-      await client.prefetchQuery(examListOptions(moduleId, exams));
+      await client.prefetchInfiniteQuery(examListOptions(moduleId, exams));
       if (chapterSlug)
         await client.prefetchQuery({
           queryKey: examKeys.detail(chapterSlug),

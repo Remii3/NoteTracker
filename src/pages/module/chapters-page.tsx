@@ -1,3 +1,4 @@
+import { readChapterPage } from "@/features/notes/data/chapter-page";
 import { modulePath } from "@/features/navigation/paths";
 import {
   ChaptersOverview,
@@ -28,6 +29,8 @@ export function ChaptersPage() {
   const [importOpen, setImportOpen] = useState(false);
   const [summaryOpen, setSummaryOpen] = useState(false);
   const {
+    notesRepository,
+    ensureChapter,
     chapters,
     learningSummary,
     loadChapterTopics,
@@ -60,6 +63,8 @@ export function ChaptersPage() {
     <>
       <ChaptersOverview
         key={moduleId}
+        repository={notesRepository}
+        cacheScope={`${user.id}:${moduleId}`}
         initialViewState={queryClient.getQueryData<ChaptersOverviewState>(
           overviewKeys.chapterView(user.id, moduleId),
         )}
@@ -75,10 +80,30 @@ export function ChaptersPage() {
           if (reviewing) return;
           setReviewing(true);
           try {
-            const first = [...chapters]
+            if (learningSummary?.nextTopic) {
+              await openChapter(
+                learningSummary.nextTopic.chapterId,
+                learningSummary.nextTopic.id,
+              );
+              return;
+            }
+            let first = [...chapters]
               .sort((a, b) => a.position - b.position)
               .find((chapter) => chapter.topicsCount > 0);
+            if (!first && notesRepository) {
+              let offset = 0;
+              while (!first) {
+                const page = await readChapterPage(notesRepository, {
+                  offset,
+                  limit: 20,
+                });
+                first = page.items.find((c) => c.topicsCount > 0);
+                if (!page.hasMore) break;
+                offset += 20;
+              }
+            }
             if (!first) return;
+            await ensureChapter?.(first.id);
             const topics =
               first.topicsStatus === "loaded"
                 ? first.topics

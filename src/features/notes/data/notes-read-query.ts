@@ -1,3 +1,4 @@
+import { chapterPageOptions } from "./chapter-page";
 import { queryOptions } from "@tanstack/react-query";
 import type { NotesRepository } from "./notes-repository";
 import type { Chapter, LearningSummary } from "../types/model";
@@ -12,9 +13,11 @@ export function notesSnapshotOptions(
 ) {
   return queryOptions({
     queryKey: key,
-    queryFn: async (): Promise<NotesCacheSnapshot> => {
+    queryFn: async ({ client }): Promise<NotesCacheSnapshot> => {
       const [chapters, learningSummary] = await Promise.all([
-        repository.listChapters(),
+        client
+          .fetchQuery(chapterPageOptions(repository, `${key[1]}:${key[2]}`, {}))
+          .then((page) => page.items),
         repository.getLearningSummary(),
       ]);
       return { chapters, learningSummary };

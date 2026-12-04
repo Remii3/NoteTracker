@@ -61,7 +61,7 @@ it("loads the Today dashboard in the user's timezone", async () => {
     timezone_name: "Europe/Warsaw",
   });
   expect(new URL(fetch.mock.calls[2][0]).pathname).toContain(
-    "/exam_plan_assignments",
+    "/rpc/get_today_scheduled_topics",
   );
   expect(fetch).toHaveBeenCalledTimes(3);
 });

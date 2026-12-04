@@ -85,14 +85,12 @@ export function useWorkspaceRoute({
 
   const navigateToChapter = useCallback(
     (nextChapterId: string, nextTopicId = "", replace = false) => {
-      const nextChapter = chapters.find((item) => item.id === nextChapterId);
-      if (!nextChapter) return;
       const path = nextTopicId
         ? topicPath(nextTopicId)
-        : chapterPath(nextChapter.id);
+        : chapterPath(nextChapterId);
       navigate(path, { replace });
     },
-    [chapters, navigate],
+    [navigate],
   );
   const navigateHome = useCallback(
     () => navigate(basePath),

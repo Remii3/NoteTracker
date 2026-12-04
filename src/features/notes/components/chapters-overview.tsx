@@ -1,3 +1,6 @@
+import { useChapterPages } from "../hooks/use-chapter-pages";
+import type { NotesRepository } from "../data/notes-repository";
+import { Skeleton } from "@/components/ui/skeleton";
 import {
   workspacePageClass,
   workspaceContentClass,
@@ -60,6 +63,8 @@ export type ChaptersOverviewState = {
 };
 
 type Props = {
+  repository?: NotesRepository;
+  cacheScope?: string;
   initialViewState?: ChaptersOverviewState;
   onViewStateChange?: (state: ChaptersOverviewState) => void;
   description?: ReactNode;
@@ -76,6 +81,8 @@ type Props = {
 };
 
 export function ChaptersOverview({
+  repository,
+  cacheScope,
   initialViewState,
   onViewStateChange,
   description,
@@ -98,13 +105,25 @@ export function ChaptersOverview({
     initialViewState?.sortMode ?? "manual",
   );
   const mainRef = useRef<HTMLElement>(null);
-  const loadMoreRef = useRef<HTMLDivElement>(null);
+  const pages = useChapterPages(
+    repository,
+    cacheScope ?? moduleId,
+    query,
+    sortMode,
+  );
   const scrollTop = useRef(initialViewState?.scrollTop ?? 0);
   const initialScrollTop = useRef(initialViewState?.scrollTop ?? 0);
 
+  const scrollRestored = useRef(false);
   useLayoutEffect(() => {
+    if (
+      scrollRestored.current ||
+      (repository && (pages.isPending || pages.isDebouncing))
+    )
+      return;
     if (mainRef.current) mainRef.current.scrollTop = initialScrollTop.current;
-  }, []);
+    scrollRestored.current = true;
+  }, [repository, pages.isPending, pages.isDebouncing, pages.data]);
 
   useEffect(() => {
     onViewStateChange?.({
@@ -118,7 +137,7 @@ export function ChaptersOverview({
   const completedTopics =
     summary?.completedTopics ?? localSummary.completedTopics;
   const totalTopics = summary?.totalTopics ?? localSummary.totalTopics;
-  const nextTopic = selectNextLearningTopic(chapters);
+  const nextTopic = summary?.nextTopic ?? selectNextLearningTopic(chapters);
   const moduleProgress = getProgress(completedTopics, totalTopics);
   const filteredChapters = useMemo(() => {
     const phrase = query.trim().toLocaleLowerCase("pl");
@@ -149,27 +168,12 @@ export function ChaptersOverview({
       return progressOrder || first.position - second.position;
     });
   }, [chapters, query, sortMode]);
-  const visibleChapters = filteredChapters.slice(0, visibleLimit);
-  const hasMore = visibleLimit < filteredChapters.length;
-
-  useEffect(() => {
-    const sentinel = loadMoreRef.current;
-    if (!sentinel || !hasMore || typeof IntersectionObserver === "undefined")
-      return;
-    let revealed = false;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (!entry.isIntersecting || revealed) return;
-        revealed = true;
-        setVisibleLimit((limit) =>
-          Math.min(filteredChapters.length, limit + CHAPTER_BATCH_SIZE),
-        );
-      },
-      { root: mainRef.current, rootMargin: "300px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [hasMore, visibleLimit, filteredChapters.length, query, sortMode]);
+  const visibleChapters = repository
+    ? pages.items
+    : filteredChapters.slice(0, visibleLimit);
+  const hasMore = repository
+    ? pages.hasNextPage
+    : visibleLimit < filteredChapters.length;
 
   const searchInput = (className?: string) => (
     <div className={`relative ${className ?? ""}`}>
@@ -230,9 +234,11 @@ export function ChaptersOverview({
           <div>
             <h1 className={workspaceTitleClass}>{moduleName ?? "Moduł"}</h1>
             <p className={workspaceDescriptionClass}>
-              {chapters.length}{" "}
-              {chapters.length === 1 ? "rozdział" : "rozdziałów"} w ustalonej
-              kolejności.
+              {summary?.totalChapters ?? chapters.length}{" "}
+              {(summary?.totalChapters ?? chapters.length) === 1
+                ? "rozdział"
+                : "rozdziałów"}{" "}
+              w ustalonej kolejności.
             </p>
           </div>
 
@@ -342,10 +348,15 @@ export function ChaptersOverview({
               aria-live="polite"
               className="mt-3 text-xs text-muted-foreground"
             >
-              Pokazano {visibleChapters.length} z {filteredChapters.length}{" "}
-              rozdziałów
+              Pokazano {visibleChapters.length} z{" "}
+              {repository ? pages.total : filteredChapters.length} rozdziałów
             </p>
-            {visibleChapters.length ? (
+            {repository && (pages.isPending || pages.isDebouncing) ? (
+              <div className="mt-4 grid gap-4 md:grid-cols-2">
+                <Skeleton className="h-44" />
+                <Skeleton className="h-44" />
+              </div>
+            ) : visibleChapters.length ? (
               <div className="mt-4 grid gap-4 md:grid-cols-2">
                 {visibleChapters.map((chapter) => {
                   const next = selectNextLearningTopic([chapter]);
@@ -418,7 +429,7 @@ export function ChaptersOverview({
                   );
                 })}
               </div>
-            ) : (
+            ) : repository && pages.isError ? null : (
               <div className="mt-8 rounded-xl border border-dashed px-5 py-12 text-center text-sm text-muted-foreground">
                 <p>
                   {chapters.length
@@ -450,18 +461,39 @@ export function ChaptersOverview({
               </div>
             )}
 
-            {hasMore && (
-              <div ref={loadMoreRef} className="mt-6 flex justify-center">
+            {repository && pages.isError && (
+              <div role="alert" className="mt-4 text-sm text-destructive">
+                Nie udało się pobrać rozdziałów.{" "}
+                <Button
+                  variant="outline"
+                  disabled={pages.isFetching}
+                  onClick={() =>
+                    void (pages.isFetchNextPageError
+                      ? pages.fetchNextPage({ cancelRefetch: false })
+                      : pages.refetch())
+                  }
+                >
+                  Spróbuj ponownie
+                </Button>
+              </div>
+            )}
+            {hasMore && !pages.isError && (
+              <div className="mt-6 flex justify-center">
                 <Button
                   type="button"
                   variant="outline"
+                  loading={repository ? pages.isFetchingNextPage : false}
+                  loadingText="Ładowanie rozdziałów…"
+                  disabled={Boolean(repository && pages.isFetching)}
                   onClick={() =>
-                    setVisibleLimit((limit) =>
-                      Math.min(
-                        filteredChapters.length,
-                        limit + CHAPTER_BATCH_SIZE,
-                      ),
-                    )
+                    repository
+                      ? void pages.fetchNextPage({ cancelRefetch: false })
+                      : setVisibleLimit((limit) =>
+                          Math.min(
+                            filteredChapters.length,
+                            limit + CHAPTER_BATCH_SIZE,
+                          ),
+                        )
                   }
                 >
                   Pokaż więcej

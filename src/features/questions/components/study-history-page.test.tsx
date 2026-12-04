@@ -1,12 +1,13 @@
 // @vitest-environment jsdom
 
-import { MemoryRouter } from "react-router";
+import { MemoryRouter, useLocation, useNavigate } from "react-router";
 import type { ReactNode } from "react";
 import {
   cleanup,
   fireEvent,
   render as testingRender,
   screen,
+  waitFor,
 } from "@testing-library/react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { afterEach, expect, it, vi } from "vitest";
@@ -15,16 +16,55 @@ import type { QuestionsRepository } from "../data/questions-repository";
 import { StudyHistoryPage } from "./study-history-page";
 
 afterEach(cleanup);
-function render(ui: ReactNode) {
+function render(ui: ReactNode, entry = "/") {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
   return testingRender(
     <QueryClientProvider client={client}>
-      <MemoryRouter>{ui}</MemoryRouter>
+      <MemoryRouter initialEntries={[entry]}>{ui}</MemoryRouter>
     </QueryClientProvider>,
   );
 }
+
+function LocationProbe() {
+  const location = useLocation();
+  const navigate = useNavigate();
+  return (
+    <>
+      <output aria-label="URL">{location.search}</output>
+      <button onClick={() => navigate(-1)}>Wstecz</button>
+    </>
+  );
+}
+
+it("reads the history page from the URL and supports browser back without dropping other parameters", async () => {
+  const listSessions = vi.fn().mockResolvedValue({ sessions: [], total: 60 });
+  render(
+    <>
+      <StudyHistoryPage
+        userId="user"
+        moduleId="module"
+        repository={{ listSessions } as unknown as QuestionsRepository}
+        onOpenSession={vi.fn()}
+      />
+      <LocationProbe />
+    </>,
+    "/?page=2&keep=yes",
+  );
+  await waitFor(() =>
+    expect(listSessions).toHaveBeenCalledWith({ offset: 20, limit: 20 }),
+  );
+  fireEvent.click(await screen.findByRole("button", { name: "Następna" }));
+  await waitFor(() =>
+    expect(listSessions).toHaveBeenCalledWith({ offset: 40, limit: 20 }),
+  );
+  expect(screen.getByLabelText("URL").textContent).toBe("?page=3&keep=yes");
+  fireEvent.click(screen.getByRole("button", { name: "Wstecz" }));
+  await waitFor(() =>
+    expect(screen.getByLabelText("URL").textContent).toBe("?page=2&keep=yes"),
+  );
+});
 
 it("calculates a completed test result from answered questions", async () => {
   const repository = {

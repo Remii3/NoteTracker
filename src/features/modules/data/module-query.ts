@@ -9,7 +9,7 @@ import type { OfflineModuleService } from "@/features/notes/offline/offline-modu
 import { moduleKeys } from "@/lib/query-keys";
 export { moduleKeys } from "@/lib/query-keys";
 
-const PAGE_SIZE = 12;
+const PAGE_SIZE = 20;
 
 export function moduleListQueryOptions({
   userId,
@@ -19,7 +19,7 @@ export function moduleListQueryOptions({
 }: {
   userId: string;
   query: string;
-  repository: Pick<ModulesRepository, "listPinned" | "listPage">;
+  repository: Pick<ModulesRepository, "listPage">;
   offlineService?: Pick<OfflineModuleService, "list">;
 }) {
   return infiniteQueryOptions({
@@ -31,33 +31,38 @@ export function moduleListQueryOptions({
       const readOffline = async () => {
         const snapshots = await offlineService?.list();
         if (!snapshots?.length) return null;
-        const modules = snapshots.map((item) => item.module);
-        const normalizedQuery = query.toLocaleLowerCase("pl");
+        const phrase = query.trim().toLocaleLowerCase("pl");
+        const modules = snapshots
+          .map((item) => item.module)
+          .filter((m) => m.name.toLocaleLowerCase("pl").includes(phrase))
+          .sort(
+            (a, b) =>
+              Number(b.isPinned) - Number(a.isPinned) ||
+              a.name.localeCompare(b.name, "pl") ||
+              a.id.localeCompare(b.id),
+          );
+        const visible = modules.slice(pageParam, pageParam + PAGE_SIZE);
         return {
-          pinned: modules.filter((module) => module.isPinned),
-          modules: modules.filter(
-            (module) =>
-              !module.isPinned &&
-              module.name.toLocaleLowerCase("pl").includes(normalizedQuery),
-          ),
-          hasMore: false,
+          pinned: visible.filter((m) => m.isPinned),
+          modules: visible.filter((m) => !m.isPinned),
+          hasMore: pageParam + PAGE_SIZE < modules.length,
           fromOffline: true,
         };
       };
-      if (!navigator.onLine && pageParam === 0) {
+      if (!navigator.onLine) {
         const offline = await readOffline();
         if (offline) return offline;
       }
       try {
-        const [pinned, page] = await Promise.all([
-          pageParam === 0
-            ? repository.listPinned()
-            : Promise.resolve([] as Module[]),
-          repository.listPage(query, pageParam, PAGE_SIZE),
-        ]);
-        return { ...page, pinned, fromOffline: false };
+        const page = await repository.listPage(query, pageParam, PAGE_SIZE);
+        return {
+          ...page,
+          pinned: page.modules.filter((m) => m.isPinned),
+          modules: page.modules.filter((m) => !m.isPinned),
+          fromOffline: false,
+        };
       } catch (error) {
-        if (pageParam === 0) {
+        {
           const offline = await readOffline();
           if (offline) return offline;
         }
@@ -66,7 +71,10 @@ export function moduleListQueryOptions({
     },
     getNextPageParam: (lastPage, pages) =>
       lastPage.hasMore
-        ? pages.reduce((total, page) => total + page.modules.length, 0)
+        ? pages.reduce(
+            (total, page) => total + page.modules.length + page.pinned.length,
+            0,
+          )
         : undefined,
   });
 }

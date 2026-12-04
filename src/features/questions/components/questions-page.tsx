@@ -1,3 +1,4 @@
+import { useListView } from "@/hooks/use-list-view";
 import {
   workspacePageClass,
   workspaceContentClass,
@@ -130,7 +131,22 @@ export function QuestionsPage({
   const importQuestions = useImportQuestions(repository);
   const queryClient = useQueryClient();
   const scrollRoot = useRef<HTMLElement | null>(null);
-  const listScrollTop = useRef(0);
+  const viewState = useListView(
+    `questions:${moduleId}:${initialChapterFilter}:${initialTopicFilter}`,
+    {
+      query: "",
+      ratings: [] as number[],
+      sort: "newest" as QuestionSort,
+      chapterFilter: initialChapterFilter,
+      topicFilter: initialTopicFilter,
+    },
+    scrollRoot,
+  );
+  const { query, ratings, sort, chapterFilter, topicFilter } =
+    viewState.filters;
+  const patchFilters = (patch: Partial<typeof viewState.filters>) =>
+    viewState.setFilters((previous) => ({ ...previous, ...patch }));
+  const listScrollTop = useRef(viewState.initialScrollTop);
   const listHeading = useRef<HTMLHeadingElement>(null);
   const previousView = useRef(view);
   useLayoutEffect(() => {
@@ -142,14 +158,15 @@ export function QuestionsPage({
     previousView.current = view;
   }, [view]);
   const loadMoreTarget = useRef<HTMLDivElement | null>(null);
-  const [query, setQuery] = useState("");
-  const [ratings, setRatings] = useState<number[]>([]);
+  const setQuery = (query: string) => patchFilters({ query });
+  const setRatings = (ratings: number[]) => patchFilters({ ratings });
   const [selectedFlashcardIds, setSelectedFlashcardIds] = useState<
     string[] | undefined
   >();
-  const [sort, setSort] = useState<QuestionSort>("newest");
-  const [chapterFilter, setChapterFilter] = useState(initialChapterFilter);
-  const [topicFilter, setTopicFilter] = useState(initialTopicFilter);
+  const setSort = (sort: QuestionSort) => patchFilters({ sort });
+  const setChapterFilter = (chapterFilter: string) =>
+    patchFilters({ chapterFilter });
+  const setTopicFilter = (topicFilter: string) => patchFilters({ topicFilter });
   const filterTopicResource = useChapterTopics(chapterFilter, loadTopics);
   const {
     topics: filterTopics,
@@ -238,10 +255,16 @@ export function QuestionsPage({
   const loadFailed = list.isError;
   const hasMore = list.hasNextPage;
   const initialLoading = list.isPending;
+  useLayoutEffect(() => {
+    if (!initialLoading && view === "questions") viewState.restoreScroll();
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [initialLoading, view]);
   const { fetchNextPage, refetch, isFetching } = list;
   const { refetch: refetchAvailability } = availabilityQuery;
   async function load(append = false) {
-    const result = append ? await fetchNextPage() : await refetch();
+    const result = append
+      ? await fetchNextPage({ cancelRefetch: false })
+      : await refetch();
     return !result.isError;
   }
   async function refreshAfterMutation() {
@@ -250,11 +273,21 @@ export function QuestionsPage({
     if (!(await load()))
       throw new Error("Nie udało się odświeżyć listy pytań.");
   }
+  const filterSignature = JSON.stringify([
+    debouncedQuery,
+    ratings,
+    sort,
+    chapterFilter,
+    topicFilter,
+  ]);
+  const previousFilters = useRef(filterSignature);
   useEffect(() => {
+    if (previousFilters.current === filterSignature) return;
+    previousFilters.current = filterSignature;
     listScrollTop.current = 0;
     scrollRoot.current?.scrollTo({ top: 0 });
     queueMicrotask(() => setSelectedIds(new Set()));
-  }, [debouncedQuery, ratings, sort, chapterFilter, topicFilter]);
+  }, [filterSignature]);
   useEffect(() => {
     const target = loadMoreTarget.current;
     if (
@@ -263,7 +296,8 @@ export function QuestionsPage({
       isFetching ||
       loadFailed ||
       !hasMore ||
-      !target
+      !target ||
+      typeof IntersectionObserver === "undefined"
     )
       return;
     const observer = new IntersectionObserver(
@@ -362,8 +396,10 @@ export function QuestionsPage({
         ref={scrollRoot}
         hidden={view === "history"}
         onScroll={(event) => {
-          if (view === "questions")
+          if (view === "questions") {
             listScrollTop.current = event.currentTarget.scrollTop;
+            viewState.onScroll(event);
+          }
         }}
         className={workspacePageClass}
       >
@@ -717,6 +753,18 @@ export function QuestionsPage({
                   />
                 )}
 
+                {hasMore && !loadFailed && (
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={list.isFetchingNextPage}
+                    loadingText="Ładowanie pytań…"
+                    disabled={isFetching}
+                    onClick={() => void load(true)}
+                  >
+                    Pokaż więcej
+                  </Button>
+                )}
                 {questions.length > 0 && (
                   <p>
                     Wyświetlono {questions.length} z {total} pytań

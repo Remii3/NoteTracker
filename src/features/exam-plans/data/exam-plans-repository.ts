@@ -43,6 +43,12 @@ export type ExamPlanningChapterPage = {
 };
 
 export interface ExamPlansRepository {
+  listPage(
+    moduleId: string | undefined,
+    offset?: number,
+    limit?: number,
+    status?: import("../model/types").ExamPlanStatus,
+  ): Promise<{ items: ExamPlan[]; hasMore: boolean }>;
   list(moduleId?: string): Promise<ExamPlan[]>;
   getCalendar(
     fromDate: string,

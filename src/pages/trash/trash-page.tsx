@@ -1,3 +1,4 @@
+import { useSearchParams } from "react-router";
 import { TrashItemsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { trashPageOptions } from "@/features/navigation/page-query";
 import {
@@ -12,7 +13,7 @@ import {
 } from "@/lib/query-keys";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { SectionError } from "@/features/questions/components/section-error";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useUser } from "@/features/auth";
 import { OfflineModuleService } from "@/features/notes/offline/offline-module-service";
 import { SupabaseNotesRepository } from "@/features/notes/data/supabase-notes-repository";
@@ -35,7 +36,6 @@ import {
 import { supabase } from "@/lib/supabase/client";
 import {
   TrashRepository,
-  type TrashCursor,
   type TrashItem,
   type TrashItemType,
   type TrashTreeNode,
@@ -77,25 +77,50 @@ export function TrashPage() {
         : undefined,
     );
   }, [user.id]);
-  const [pageIndex, setPageIndex] = useState(0);
-  const [pageCursors, setPageCursors] = useState<Array<TrashCursor | null>>([
-    null,
-  ]);
+  const [params, setParams] = useSearchParams();
+  const pageValue = Number(params.get("page") ?? 1);
+  const pageIndex =
+    Number.isSafeInteger(pageValue) && pageValue >= 1 && pageValue <= 2147483647
+      ? pageValue - 1
+      : 0;
+  const setPageIndex = useCallback(
+    (update: number | ((value: number) => number), replace = false) => {
+      const index = typeof update === "function" ? update(pageIndex) : update;
+      setParams(
+        (current) => {
+          const next = new URLSearchParams(current);
+          if (index <= 0) next.delete("page");
+          else next.set("page", String(index + 1));
+          return next;
+        },
+        { replace },
+      );
+    },
+    [pageIndex, setParams],
+  );
   const [pending, setPending] = useState<string | null>(null);
   const [purgedItem, setPurgedItem] = useState<TrashItem | null>(null);
-  const cursor = pageCursors[pageIndex] ?? null;
 
   const client = useQueryClient();
-  const resource = useQuery(trashPageOptions(cursor, repository));
+  const resource = useQuery(trashPageOptions(pageIndex, repository));
   const items = resource.data?.items ?? [];
   const totalCount = resource.data?.totalCount ?? 0;
   const nextCursor = resource.data?.nextCursor ?? null;
   const loading = resource.isPending;
   useEffect(() => {
-    if (resource.data?.items.length === 0 && pageIndex > 0) {
-      queueMicrotask(() => setPageIndex((current) => current - 1));
-    }
-  }, [resource.data, pageIndex]);
+    if (resource.data?.items.length !== 0 || pageIndex === 0) return;
+    let cancelled = false;
+    void client
+      .fetchQuery(trashPageOptions(0, repository))
+      .then((first) => {
+        if (!cancelled)
+          setPageIndex(Math.max(0, Math.ceil(first.totalCount / 20) - 1), true);
+      })
+      .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
+  }, [resource.data, pageIndex, setPageIndex, client]);
   const invalidate = async (item: TrashItem) => {
     client.removeQueries({ queryKey: notesKeys.user(user.id) });
     void client.invalidateQueries({
@@ -109,6 +134,12 @@ export function TrashPage() {
           statisticsKeys.all(user.id),
           ["chapters"],
           ["statistics-topics"],
+          ["statistics-chapters"],
+          statisticsKeys.modules,
+          ["chapter-page"],
+          ["chapter-pages"],
+          ["gallery-view"],
+          ["image-blob"],
           ["users", user.id, "recent-modules"],
         ].some((prefix) => hasQueryKeyPrefix(queryKey, prefix)),
       refetchType: "active",
@@ -190,10 +221,6 @@ export function TrashPage() {
 
   function openNextPage() {
     if (!nextCursor) return;
-    setPageCursors((current) => [
-      ...current.slice(0, pageIndex + 1),
-      nextCursor,
-    ]);
     setPageIndex((current) => current + 1);
   }
 

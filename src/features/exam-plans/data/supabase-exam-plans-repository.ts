@@ -284,16 +284,40 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
     }
   }
 
-  async list(moduleId?: string) {
+  async list(
+    moduleId?: string,
+    status?: import("../model/types").ExamPlanStatus,
+  ) {
+    const items: ExamPlan[] = [];
+    for (let offset = 0; ; offset += 500) {
+      const page = await this.listPage(moduleId, offset, 500, status);
+      items.push(...page.items);
+      if (!page.hasMore) return items;
+    }
+  }
+
+  async listPage(
+    moduleId: string | undefined,
+    offset = 0,
+    limit = 20,
+    status?: import("../model/types").ExamPlanStatus,
+  ) {
     let query = this.client
       .from("exam_plans")
       .select("*")
       .eq("user_id", this.userId)
-      .order("exam_date");
+      .order("exam_date")
+      .order("id")
+      .range(offset, offset + limit);
     if (moduleId) query = query.eq("module_id", moduleId);
+    if (status) query = query.eq("status", status);
     const { data, error } = await query;
     throwIfPostgrestError(error);
-    return (data ?? []).map(mapPlan);
+    const rows = data ?? [];
+    return {
+      items: rows.slice(0, limit).map(mapPlan),
+      hasMore: rows.length > limit,
+    };
   }
 
   async getCalendar(
@@ -301,9 +325,7 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
     options: { rebuild?: boolean } = {},
   ): Promise<ExamCalendar> {
     if (options.rebuild !== false) await this.rebuildAdaptivePlans(fromDate);
-    const plans = (await this.list()).filter(
-      (plan) => plan.status === "active",
-    );
+    const plans = await this.list(undefined, "active");
     if (!plans.length) return { plans: [], days: [] };
     const planIds = plans.map((plan) => plan.id);
     const moduleIds = [...new Set(plans.map((plan) => plan.moduleId))];
@@ -391,13 +413,32 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
     throwIfPostgrestError(planResult.error);
     if (!planResult.data) throw new Error("Nie znaleziono planu egzaminu.");
 
-    const [topicResult, assignmentResult, dayResult, material] =
-      await Promise.all([
+    const [topicResult, assignmentResult, dayResult, scope] = await Promise.all(
+      [
         this.listPlanTopics(planId),
         this.listPlanAssignments(planId),
         this.listPlanDays(planId),
-        this.getPlanningMaterial(planResult.data.module_id),
-      ]);
+        this.getPlanningScope(planResult.data.module_id),
+      ],
+    );
+
+    const requiredIds = [
+      ...new Set([
+        ...topicResult.map((row) => row.topic_id),
+        ...assignmentResult.map((row) => row.topic_id),
+      ]),
+    ];
+    const material = {
+      ...scope,
+      topics: requiredIds.length
+        ? await this.getPlanningTopics(
+            planResult.data.module_id,
+            undefined,
+            undefined,
+            requiredIds,
+          )
+        : [],
+    };
 
     const assignmentsByDate = new Map<string, ExamPlanDay["assignments"]>();
     for (const row of assignmentResult) {
@@ -506,7 +547,7 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
         search_query: options.query?.trim() || null,
         after_position: options.cursor?.position ?? null,
         after_id: options.cursor?.id ?? null,
-        result_limit: options.limit ?? 50,
+        result_limit: options.limit ?? 40,
       },
     );
     throwIfPostgrestError(error);
@@ -518,6 +559,7 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
     moduleId: string,
     chapterIds?: string[],
     searchQuery?: string,
+    topicIds?: string[],
   ) {
     const topics: ExamPlanTopic[] = [];
     let cursor:
@@ -525,8 +567,11 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
       | undefined;
     do {
       const { data, error } = await this.client.rpc(
-        "get_exam_planning_topics_page",
+        topicIds
+          ? "get_exam_plan_topics_page"
+          : "get_exam_planning_topics_page",
         {
+          ...(topicIds ? { selected_topic_ids: topicIds } : {}),
           target_module_id: moduleId,
           target_chapter_ids: chapterIds ?? null,
           timezone_name: planningTimeZone(),
@@ -699,8 +744,8 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
   }
 
   private async runAdaptiveRebuild(today: string, force: boolean) {
-    const plans = (await this.list()).filter(
-      (plan) => plan.status === "active" && plan.examDate >= today,
+    const plans = (await this.list(undefined, "active")).filter(
+      (plan) => plan.examDate >= today,
     );
     if (!plans.length) return;
     const planIds = plans.map((plan) => plan.id);

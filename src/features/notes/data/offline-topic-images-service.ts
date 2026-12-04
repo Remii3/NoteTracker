@@ -93,6 +93,17 @@ export class OfflineTopicImagesService implements TopicImagesService {
       return result;
     });
   }
+  async moveRelative(
+    topicId: string,
+    imageId: string,
+    anchorId: string,
+    before: boolean,
+  ) {
+    if (!this.online.moveRelative)
+      throw new Error("Zmiana kolejności wymaga nowszej wersji usługi zdjęć.");
+    await this.online.moveRelative(topicId, imageId, anchorId, before);
+    void this.offline.syncStored(this.moduleId).catch(() => undefined);
+  }
   reorder(...args: Parameters<TopicImagesService["reorder"]>) {
     return this.online.reorder(...args).then(() => {
       void this.offline.syncStored(this.moduleId).catch(() => undefined);

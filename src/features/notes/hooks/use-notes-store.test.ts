@@ -298,3 +298,72 @@ it("clears old arrow destinations during reordering and reloads them after savin
   expect(result.current.topicNavigation?.next).toBeNull();
   expect(result.current.topicNavigation?.previous?.topicId).toBe(last.id);
 });
+
+it("loads only the first chapter page and resolves an unloaded active chapter separately", async () => {
+  const first = initialChapters[0];
+  const extra = {
+    ...first,
+    id: "unloaded-chapter",
+    slug: "unloaded",
+    position: 999000,
+  };
+  const repository = Object.create(memoryNotesRepository);
+  repository.listChapters = vi
+    .fn()
+    .mockRejectedValue(new Error("Full list must not be fetched"));
+  repository.listChaptersPage = vi
+    .fn()
+    .mockImplementation(async (options: { chapterId?: string }) => ({
+      items: options.chapterId ? [extra] : [first],
+      total: 50,
+      hasMore: !options.chapterId,
+    }));
+  const { result } = renderHook(() =>
+    useNotesStore({ repository, initialChapters: [], loadOnMount: true }),
+  );
+  await waitFor(() => expect(result.current.isLoading).toBe(false));
+  expect(result.current.chapters.map((c) => c.id)).toEqual([first.id]);
+  await act(async () => {
+    await result.current.ensureChapter(extra.id);
+  });
+  expect(result.current.chapters.map((c) => c.id)).toEqual([
+    first.id,
+    extra.id,
+  ]);
+  expect(repository.listChaptersPage).toHaveBeenLastCalledWith({
+    chapterId: extra.id,
+  });
+  expect(repository.listChapters).not.toHaveBeenCalled();
+});
+
+it("persists a relative chapter move without sending the partial list as a full order", async () => {
+  const first = { ...initialChapters[0], id: "first", position: 1000 };
+  const last = { ...initialChapters[0], id: "last", position: 20000 };
+  const repository = Object.create(memoryNotesRepository);
+  repository.moveChapterRelative = vi.fn().mockResolvedValue(undefined);
+  repository.reorderChapters = vi.fn();
+  repository.listChaptersPage = vi
+    .fn()
+    .mockResolvedValue({ items: [last, first], total: 2, hasMore: false });
+  const { result } = renderHook(() =>
+    useNotesStore({ repository, initialChapters: [first, last] }),
+  );
+  await act(async () => {
+    await result.current.commitDrag(
+      [first, last],
+      [last, first],
+      "chapter",
+      first.id,
+    );
+  });
+  expect(repository.moveChapterRelative).toHaveBeenCalledWith(
+    first.id,
+    last.id,
+    false,
+  );
+  expect(repository.reorderChapters).not.toHaveBeenCalled();
+  expect(repository.listChaptersPage).toHaveBeenCalledWith({
+    chapterIds: ["first", "last"],
+    limit: 100,
+  });
+});

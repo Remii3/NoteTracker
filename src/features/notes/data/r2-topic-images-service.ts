@@ -116,6 +116,7 @@ export class R2TopicImagesService implements TopicImagesService {
     chapterOffset: number,
     chapterLimit: number,
     chapterSearch = "",
+    deferImages = false,
   ) {
     const params = new URLSearchParams({
       moduleId,
@@ -141,7 +142,9 @@ export class R2TopicImagesService implements TopicImagesService {
       sections: await Promise.all(
         result.sections.map(async (section) => ({
           ...section,
-          images: await this.attachUrls(section.images),
+          images: deferImages
+            ? section.images.map((image) => ({ ...image, url: "" }))
+            : await this.attachUrls(section.images),
         })),
       ),
       hasMore: result.hasMore,
@@ -153,6 +156,7 @@ export class R2TopicImagesService implements TopicImagesService {
     chapterId: string,
     offset: number,
     limit: number,
+    deferImages = false,
   ) {
     const params = new URLSearchParams({
       moduleId,
@@ -167,7 +171,9 @@ export class R2TopicImagesService implements TopicImagesService {
       total: number;
     };
     return {
-      images: await this.attachUrls(result.images),
+      images: deferImages
+        ? result.images.map((image) => ({ ...image, url: "" }))
+        : await this.attachUrls(result.images),
       hasMore: result.hasMore,
       total: result.total,
     };
@@ -206,6 +212,23 @@ export class R2TopicImagesService implements TopicImagesService {
     await this.request(`/images/${imageId}`, { method: "DELETE" });
   }
 
+  async moveRelative(
+    topicId: string,
+    imageId: string,
+    anchorId: string,
+    before: boolean,
+  ) {
+    const { error } = await this.client.rpc("move_topic_image_relative", {
+      target_topic_id: topicId,
+      moved_image_id: imageId,
+      anchor_image_id: anchorId,
+      insert_before: before,
+    });
+    if (error)
+      throw new Error("Nie udało się zapisać kolejności zdjęć.", {
+        cause: error,
+      });
+  }
   async reorder(topicId: string, imageIds: string[]) {
     const { error } = await this.client.rpc("reorder_topic_images", {
       target_topic_id: topicId,

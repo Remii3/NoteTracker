@@ -1,4 +1,5 @@
 // @vitest-environment jsdom
+import { MemoryRouter, createMemoryRouter, RouterProvider } from "react-router";
 import {
   act,
   cleanup,
@@ -28,6 +29,7 @@ vi.mock("@/features/trash/trash-offline", () => ({
 vi.mock("@/features/trash/trash-repository", () => ({
   TrashRepository: class {
     listPage = mocks.listPage;
+    listNumberedPage = mocks.listPage;
     restoreNode = mocks.restoreNode;
     purge = mocks.purge;
   },
@@ -67,7 +69,12 @@ it("keeps cached items visible during a background refresh", async () => {
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false, gcTime: 0 } },
   });
-  render(<TrashPage />, client);
+  render(
+    <MemoryRouter>
+      <TrashPage />
+    </MemoryRouter>,
+    client,
+  );
   await screen.findByRole("heading", { name: "Deleted topic" });
   let complete!: (value: typeof pageData) => void;
   mocks.listPage.mockReturnValueOnce(
@@ -85,7 +92,11 @@ it("keeps cached items visible during a background refresh", async () => {
 });
 it("does not present a failed first load as an empty trash", async () => {
   mocks.listPage.mockRejectedValue(new Error("Offline"));
-  render(<TrashPage />);
+  render(
+    <MemoryRouter>
+      <TrashPage />
+    </MemoryRouter>,
+  );
   await screen.findByText("Nie udało się pobrać usuniętych elementów.");
   expect(
     screen.queryByText("Nie masz żadnych usuniętych elementów."),
@@ -95,10 +106,12 @@ it("shows the actual restore error instead of suggesting a name collision", asyn
   mocks.restoreNode.mockRejectedValueOnce(
     new Error("Nie masz uprawnień do wykonania tej operacji."),
   );
-  render(<TrashPage />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Przywróć" }),
+  render(
+    <MemoryRouter>
+      <TrashPage />
+    </MemoryRouter>,
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Przywróć" }));
   await waitFor(() =>
     expect(toast.add).toHaveBeenCalledWith(
       expect.objectContaining({
@@ -109,10 +122,12 @@ it("shows the actual restore error instead of suggesting a name collision", asyn
 });
 it("reports an offline refresh failure separately from successful restoration", async () => {
   mocks.sync.mockRejectedValueOnce(new Error("Storage unavailable"));
-  render(<TrashPage />);
-  fireEvent.click(
-    await screen.findByRole("button", { name: "Przywróć" }),
+  render(
+    <MemoryRouter>
+      <TrashPage />
+    </MemoryRouter>,
   );
+  fireEvent.click(await screen.findByRole("button", { name: "Przywróć" }));
   await waitFor(() =>
     expect(toast.add).toHaveBeenCalledWith(
       expect.objectContaining({ data: { type: "success" } }),
@@ -123,4 +138,34 @@ it("reports an offline refresh failure separately from successful restoration", 
       description: expect.stringContaining("Operacja w koszu została wykonana"),
     }),
   );
+});
+
+it("restores a numbered page from the URL and follows browser back", async () => {
+  mocks.listPage.mockImplementation(async (page: number) => ({
+    ...pageData,
+    items: [
+      {
+        ...pageData.items[0],
+        id: `trash-${page}`,
+        title: `Deleted page ${page + 1}`,
+      },
+    ],
+    nextCursor: { id: "next", deletedAt: "2026-12-01T10:00:00Z" },
+    totalCount: 60,
+  }));
+  const router = createMemoryRouter(
+    [{ path: "/trash", element: <TrashPage /> }],
+    { initialEntries: ["/trash?page=2&keep=yes"] },
+  );
+  render(<RouterProvider router={router} />);
+  await screen.findByRole("heading", { name: "Deleted page 2" });
+  expect(mocks.listPage).toHaveBeenCalledWith(1, 20);
+  fireEvent.click(screen.getByRole("button", { name: /Następna/ }));
+  await screen.findByRole("heading", { name: "Deleted page 3" });
+  expect(router.state.location.search).toContain("page=3");
+  expect(router.state.location.search).toContain("keep=yes");
+  await act(async () => {
+    await router.navigate(-1);
+  });
+  await screen.findByRole("heading", { name: "Deleted page 2" });
 });

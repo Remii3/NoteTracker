@@ -335,7 +335,7 @@ async function listGalleryImages(request: Request, env: Env, url: URL) {
   const requestedOffset = Number(url.searchParams.get("offset") ?? 0);
   const requestedLimit = Number(url.searchParams.get("limit") ?? 12);
   const chapterOffset = Number(url.searchParams.get("chapterOffset") ?? 0);
-  const chapterLimit = Number(url.searchParams.get("chapterLimit") ?? 6);
+  const chapterLimit = Number(url.searchParams.get("chapterLimit") ?? 8);
   const moduleId = url.searchParams.get("moduleId") ?? "";
   const chapterId = url.searchParams.get("chapterId");
   const sortMode = url.searchParams.get("sort") ?? "manual";

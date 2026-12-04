@@ -58,6 +58,7 @@ import { SidebarChapter } from "./sidebar-chapter";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = {
+  pinnedChapterId?: string;
   chapters: Chapter[];
   visibleChapters: Chapter[];
   expandedChapters: Set<string>;
@@ -100,9 +101,14 @@ type Props = {
   onDragEnd: (event: DragEndEvent) => void;
   isLoading?: boolean;
   isSearching?: boolean;
+  hasMoreChapters?: boolean;
+  isLoadingMore?: boolean;
+  loadMoreError?: boolean;
+  onLoadMore?: () => void;
 };
 
 export function WorkspaceSidebar({
+  pinnedChapterId,
   chapters,
   visibleChapters,
   expandedChapters,
@@ -141,7 +147,33 @@ export function WorkspaceSidebar({
   onDragEnd,
   isLoading,
   isSearching,
+  hasMoreChapters,
+  isLoadingMore,
+  loadMoreError,
+  onLoadMore,
 }: Props) {
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (
+      !hasMoreChapters ||
+      isLoadingMore ||
+      isSearching ||
+      loadMoreError ||
+      !onLoadMore ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
+    const node = sentinelRef.current;
+    if (!node) return;
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (entry.isIntersecting) onLoadMore();
+      },
+      { root: chapterListRef.current, rootMargin: "200px 0px" },
+    );
+    observer.observe(node);
+    return () => observer.disconnect();
+  }, [hasMoreChapters, isLoadingMore, isSearching, loadMoreError, onLoadMore]);
   const moduleSlug = useWorkspaceModuleId();
   const { isMobile, setOpen, setOpenMobile } = useSidebar();
   const searchInputRef = useRef<HTMLInputElement>(null);
@@ -484,7 +516,8 @@ export function WorkspaceSidebar({
                     <SidebarMenu>
                       {!visibleChapters.length &&
                         !isSearching &&
-                        !isLoading && (
+                        !isLoading &&
+                        !loadMoreError && (
                           <li className="px-3 py-8 text-center">
                             {isEmpty ? (
                               <>
@@ -534,6 +567,7 @@ export function WorkspaceSidebar({
                         visibleChapters.map((chapter) => (
                           <SidebarChapter
                             key={chapter.id}
+                            pinned={chapter.id === pinnedChapterId}
                             chapter={chapter}
                             completeChapter={chapters.find(
                               (item) => item.id === chapter.id,
@@ -589,6 +623,24 @@ export function WorkspaceSidebar({
               </SidebarGroupContent>
             </SidebarGroup>
           </nav>
+          {(hasMoreChapters || loadMoreError) && (
+            <div ref={sentinelRef} className="p-3 text-center">
+              {loadMoreError && (
+                <p role="alert" className="mb-2 text-sm text-destructive">
+                  Nie udało się pobrać rozdziałów.
+                </p>
+              )}
+              <Button
+                variant="ghost"
+                loading={isLoadingMore}
+                loadingText="Ładowanie rozdziałów…"
+                disabled={isLoadingMore || isSearching}
+                onClick={onLoadMore}
+              >
+                {loadMoreError ? "Spróbuj ponownie" : "Pokaż więcej"}
+              </Button>
+            </div>
+          )}
         </SidebarContent>
         <div
           aria-hidden="true"

@@ -49,6 +49,47 @@ export class SupabaseNotesRepository implements NotesRepository {
     return data as unknown as OfflineModuleChanges;
   }
 
+  async listChaptersPage(
+    options: import("./notes-repository").ChapterPageOptions,
+  ) {
+    const { data, error } = await this.client.rpc("get_chapters_page", {
+      target_module_id: this.moduleId,
+      page_offset: options.offset ?? 0,
+      page_size: options.limit ?? 20,
+      search_query: options.query ?? "",
+      sort_mode: options.sort ?? "manual",
+      search_topics: options.searchTopics ?? false,
+      target_chapter_id: options.chapterId,
+      selected_chapter_ids: options.chapterIds,
+    });
+    throwIfPostgrestError(error);
+    const page = data as unknown as import("./notes-repository").ChaptersPage;
+    return {
+      ...page,
+      items: page.items.map((c) => ({
+        ...c,
+        topics: (c.topics ?? []).map((t) => ({
+          ...t,
+          content: EMPTY_RICH_TEXT,
+          contentLoaded: false,
+        })),
+        topicsStatus: "idle" as const,
+      })),
+    };
+  }
+  async moveChapterRelative(
+    chapterId: string,
+    anchorId: string,
+    before: boolean,
+  ) {
+    const { error } = await this.client.rpc("move_chapter_relative", {
+      target_module_id: this.moduleId,
+      moved_chapter_id: chapterId,
+      anchor_chapter_id: anchorId,
+      insert_before: before,
+    });
+    throwIfPostgrestError(error);
+  }
   async listChapters() {
     const { data, error } = await this.client.rpc("get_chapter_summaries", {
       target_module_id: this.moduleId,
@@ -62,16 +103,28 @@ export class SupabaseNotesRepository implements NotesRepository {
   }
 
   async listChapterTopics(chapterId: string) {
-    const { data, error } = await this.client
-      .from("topics")
-      .select("id,slug,title,completed,position")
-      .eq("chapter_id", chapterId)
-      .eq("user_id", this.userId)
-      .is("trash_id", null)
-      .order("position")
-      .order("id");
-    throwIfPostgrestError(error);
-    return (data ?? []).map((topic) => ({
+    const rows: {
+      id: string;
+      slug: string;
+      title: string;
+      completed: boolean;
+      position: number;
+    }[] = [];
+    for (let offset = 0; ; offset += 1000) {
+      const { data, error } = await this.client
+        .from("topics")
+        .select("id,slug,title,completed,position")
+        .eq("chapter_id", chapterId)
+        .eq("user_id", this.userId)
+        .is("trash_id", null)
+        .order("position")
+        .order("id")
+        .range(offset, offset + 999);
+      throwIfPostgrestError(error);
+      rows.push(...(data ?? []));
+      if (!data || data.length < 1000) break;
+    }
+    return rows.map((topic) => ({
       ...topic,
       content: EMPTY_RICH_TEXT,
       contentLoaded: false,

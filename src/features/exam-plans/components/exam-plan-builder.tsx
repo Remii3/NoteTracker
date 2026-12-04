@@ -76,7 +76,7 @@ const WEEKDAYS = [
   { value: 0, short: "Nd" },
 ] as const;
 
-const CHAPTER_PAGE_SIZE = 50;
+const CHAPTER_PAGE_SIZE = 40;
 
 type BuilderStep = "scope" | "plan";
 type ScopeFilter = "all" | "selected" | "unselected" | "completed";

@@ -69,22 +69,6 @@ export function questionAvailabilityQueryOptions(
   });
 }
 
-export function topicQuestionsQueryOptions(
-  topicId: string,
-  page: number,
-  repository?: QuestionsRepository,
-) {
-  return queryOptions({
-    queryKey: questionKeys.topic(topicId, page),
-    queryFn: () =>
-      repository
-        ? repository.list({ topicId, offset: page * 100, limit: 100 })
-        : Promise.resolve({ questions: [], total: 0 }),
-    enabled: Boolean(repository),
-    staleTime: 30_000,
-  });
-}
-
 export function topicQuestionsInfiniteQueryOptions(
   topicId: string,
   repository?: QuestionsRepository,

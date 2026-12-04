@@ -30,13 +30,7 @@ export class SupabaseTodayRepository implements TodayRepository {
       this.client.rpc("get_today_dashboard", {
         timezone_name: timezone,
       }),
-      this.client
-        .from("exam_plan_assignments")
-        .select("topic_id,position")
-        .eq("user_id", this.userId)
-        .eq("scheduled_for", today)
-        .is("completed_at", null)
-        .order("position"),
+      this.client.rpc("get_today_scheduled_topics", { scheduled_on: today }),
     ]);
     throwIfPostgrestError(dashboard.error);
     throwIfPostgrestError(assignments.error);
@@ -56,55 +50,9 @@ export class SupabaseTodayRepository implements TodayRepository {
           : null,
       };
     }
-    const topicIds = [
-      ...new Set((assignments.data ?? []).map((item) => item.topic_id)),
-    ];
-    if (!topicIds.length) return result;
-
-    const [topics, deferrals] = await Promise.all([
-      this.client
-        .from("topics")
-        .select(
-          "id,title,slug,chapter_id,chapters!inner(title,slug,module_id,modules!inner(name,slug))",
-        )
-        .eq("user_id", this.userId)
-        .in("id", topicIds)
-        .eq("completed", false)
-        .is("trash_id", null)
-        .is("chapters.trash_id", null)
-        .is("chapters.modules.trash_id", null),
-      this.client
-        .from("study_task_deferrals")
-        .select("task_id")
-        .eq("user_id", this.userId)
-        .eq("task_type", "topic")
-        .gt("deferred_until", today)
-        .in("task_id", topicIds),
-    ]);
-    throwIfPostgrestError(topics.error);
-    throwIfPostgrestError(deferrals.error);
-    const deferredIds = new Set(
-      (deferrals.data ?? []).map((deferral) => deferral.task_id),
-    );
-    const byId = new Map(
-      (topics.data ?? []).map((topic) => [
-        topic.id,
-        {
-          id: topic.id,
-          title: topic.title,
-          topicSlug: topic.slug,
-          chapterTitle: topic.chapters.title,
-          chapterSlug: topic.chapters.slug,
-          moduleId: topic.chapters.module_id,
-          moduleName: topic.chapters.modules.name,
-          moduleSlug: topic.chapters.modules.slug,
-        },
-      ]),
-    );
-    const scheduled = topicIds.flatMap((id) => {
-      const topic = byId.get(id);
-      return topic && !deferredIds.has(id) ? [topic] : [];
-    });
+    const scheduled = (assignments.data ??
+      []) as unknown as TodayDashboard["recommendedTopics"];
+    if (!scheduled.length) return result;
     const scheduledIds = new Set(scheduled.map((topic) => topic.id));
     return {
       ...result,

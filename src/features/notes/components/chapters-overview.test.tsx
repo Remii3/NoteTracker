@@ -1,11 +1,11 @@
 // @vitest-environment jsdom
+import { render } from "@/test/render";
 import {
-  act,
   cleanup,
   fireEvent,
-  render,
   screen,
   within,
+  waitFor,
 } from "@testing-library/react";
 import { MemoryRouter } from "react-router";
 import { afterEach, expect, it, vi } from "vitest";
@@ -87,40 +87,12 @@ it("searches the entire dataset and resets the revealed range", () => {
   expect(screen.getAllByRole("article")).toHaveLength(20);
 });
 
-it("observes the end of the list within the module scroll area", () => {
-  const observers: {
-    callback: IntersectionObserverCallback;
-    options?: IntersectionObserverInit;
-    disconnect: ReturnType<typeof vi.fn>;
-  }[] = [];
-  vi.stubGlobal(
-    "IntersectionObserver",
-    vi.fn(function (
-      callback: IntersectionObserverCallback,
-      options?: IntersectionObserverInit,
-    ) {
-      const observer = {
-        callback,
-        options,
-        observe: vi.fn(),
-        disconnect: vi.fn(),
-      };
-      observers.push(observer);
-      return observer;
-    }),
-  );
-  const { unmount } = mount();
-  expect(observers[0].options?.root).toBe(screen.getByRole("main"));
-  act(() =>
-    observers[0].callback(
-      [{ isIntersecting: true } as IntersectionObserverEntry],
-      {} as IntersectionObserver,
-    ),
-  );
-  expect(screen.getAllByRole("article")).toHaveLength(40);
-  expect(observers[0].disconnect).toHaveBeenCalled();
-  unmount();
-  expect(observers.at(-1)?.disconnect).toHaveBeenCalled();
+it("does not automatically load more chapters on the module page", () => {
+  const observer = vi.fn();
+  vi.stubGlobal("IntersectionObserver", observer);
+  mount();
+  expect(observer).not.toHaveBeenCalled();
+  expect(screen.getAllByRole("article")).toHaveLength(20);
 });
 
 it("restores filters, sort order, revealed chapters and scroll after remounting", () => {
@@ -167,4 +139,57 @@ it("sorts the entire list before taking the visible batch", async () => {
   expect(screen.getAllByRole("heading", { level: 3 })[0].textContent).toBe(
     "Rozdział 45",
   );
+});
+
+it("requests server pages of 20 only after clicking and searches across unloaded chapters", async () => {
+  const listChaptersPage = vi
+    .fn()
+    .mockResolvedValueOnce({
+      items: chapters.slice(0, 20),
+      total: 45,
+      hasMore: true,
+    })
+    .mockResolvedValueOnce({
+      items: chapters.slice(20, 40),
+      total: 45,
+      hasMore: true,
+    })
+    .mockResolvedValue({ items: [chapters[44]], total: 1, hasMore: false });
+  const repository = Object.assign(Object.create(null), { listChaptersPage });
+  render(
+    <MemoryRouter>
+      <ChaptersOverview
+        repository={repository}
+        cacheScope="test:module"
+        chapters={[]}
+        moduleId="module"
+        onReview={vi.fn()}
+        onOpenChapter={vi.fn()}
+        onImport={vi.fn()}
+      />
+    </MemoryRouter>,
+  );
+  await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(20));
+  expect(listChaptersPage).toHaveBeenCalledTimes(1);
+  fireEvent.click(screen.getByRole("button", { name: "Pokaż więcej" }));
+  await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(40));
+  expect(listChaptersPage).toHaveBeenLastCalledWith({
+    offset: 20,
+    limit: 20,
+    query: "",
+    sort: "manual",
+    searchTopics: false,
+  });
+  fireEvent.change(screen.getByRole("textbox", { name: "Szukaj rozdziału" }), {
+    target: { value: "45" },
+  });
+  await waitFor(() => expect(screen.getAllByRole("article")).toHaveLength(1));
+  expect(screen.getByRole("heading", { name: "Rozdział 45" })).toBeTruthy();
+  expect(listChaptersPage).toHaveBeenLastCalledWith({
+    offset: 0,
+    limit: 20,
+    query: "45",
+    sort: "manual",
+    searchTopics: false,
+  });
 });

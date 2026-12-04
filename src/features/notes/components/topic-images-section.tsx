@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { SortableImage } from "./sortable-image";
+import { useRef, useState } from "react";
 import { Link } from "react-router";
 import {
   closestCenter,
@@ -15,16 +16,8 @@ import {
   rectSortingStrategy,
   SortableContext,
   sortableKeyboardCoordinates,
-  useSortable,
 } from "@dnd-kit/sortable";
-import { CSS } from "@dnd-kit/utilities";
-import {
-  ChevronDown,
-  GripVertical,
-  ImagePlus,
-  Images,
-  Trash2,
-} from "lucide-react";
+import { ChevronDown, ImagePlus, Images } from "lucide-react";
 import { toast } from "@/components/ui/toast-manager";
 import { pluralizePl } from "@/lib/pluralize-pl";
 
@@ -40,7 +33,6 @@ import {
 } from "@/components/ui/alert-dialog";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
-import { cn } from "cn";
 import type { TopicImagesService } from "../data/topic-images-service";
 import { useTopicImages } from "../hooks/use-topic-images";
 import type { TopicImage } from "../types/topic-image";
@@ -51,111 +43,13 @@ type Props = {
   isEditing: boolean;
   service?: TopicImagesService;
   galleryHref?: string;
-  loadAll?: boolean;
 };
-
-type SortableImageProps = {
-  image: TopicImage;
-  isEditing: boolean;
-  disabled: boolean;
-  canReorder: boolean;
-  isRemoving: boolean;
-  onOpen: () => void;
-  onRemove: () => void;
-};
-
-function SortableImage({
-  image,
-  isEditing,
-  disabled,
-  canReorder,
-  isRemoving,
-  onOpen,
-  onRemove,
-}: SortableImageProps) {
-  const {
-    attributes,
-    listeners,
-    setNodeRef,
-    setActivatorNodeRef,
-    transform,
-    transition,
-    isDragging,
-  } = useSortable({
-    id: image.id,
-    disabled: !isEditing || disabled || !canReorder,
-    transition: { duration: 120, easing: "ease-out" },
-  });
-  return (
-    <div
-      ref={setNodeRef}
-      style={{
-        transform: CSS.Transform.toString(transform),
-        transition: isDragging ? undefined : transition,
-      }}
-      className={cn(
-        "group/image relative overflow-hidden rounded-xl border bg-muted/20",
-        isDragging && "opacity-0",
-      )}
-    >
-      <button
-        type="button"
-        className="block aspect-4/3 w-full cursor-zoom-in overflow-hidden outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
-        onClick={onOpen}
-      >
-        <img
-          src={image.url}
-          alt={image.originalFilename}
-          loading="lazy"
-          draggable={false}
-          className="size-full object-contain transition-transform duration-200 group-hover/image:scale-[1.02]"
-        />
-      </button>
-      {isEditing && (
-        <>
-          <Button
-            ref={setActivatorNodeRef}
-            type="button"
-            variant="outline"
-            size="icon-sm"
-            className="absolute top-2 left-2 grid size-8 touch-none cursor-grab opacity-100 sm:opacity-0 sm:disabled:opacity-0 sm:group-hover/image:opacity-100 sm:group-hover/image:disabled:opacity-50 sm:focus-visible:opacity-100 active:cursor-grabbing"
-            disabled={disabled || !canReorder}
-            title={
-              !canReorder
-                ? "Rozwiń wszystkie zdjęcia, aby zmienić kolejność"
-                : undefined
-            }
-            aria-label={`Przeciągnij ${image.originalFilename}, aby zmienić kolejność`}
-            {...attributes}
-            {...listeners}
-          >
-            <GripVertical className="size-4" />
-          </Button>
-          <Button
-            loading={isRemoving}
-            loadingText="Usuwanie…"
-            type="button"
-            variant="destructive"
-            size="icon-sm"
-            className="absolute top-2 right-2 opacity-100 sm:opacity-0 sm:disabled:opacity-0 sm:group-hover/image:opacity-100 sm:group-hover/image:disabled:opacity-50 sm:focus-visible:opacity-100"
-            disabled={disabled}
-            aria-label={`Usuń ${image.originalFilename}`}
-            onClick={onRemove}
-          >
-            <Trash2 />
-          </Button>
-        </>
-      )}
-    </div>
-  );
-}
 
 export function TopicImagesSection({
   topicId,
   isEditing,
   service,
   galleryHref,
-  loadAll = false,
 }: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
@@ -187,10 +81,6 @@ export function TopicImagesSection({
     upload,
   } = useTopicImages(service, topicId);
 
-  useEffect(() => {
-    if (loadAll && hasMore && !isBusy && !error) void loadMore();
-  }, [loadAll, hasMore, isBusy, error, loadMore]);
-
   async function uploadFiles(files: File[]) {
     const result = await upload(files);
     if (!result) return;
@@ -220,7 +110,10 @@ export function TopicImagesSection({
     const to = images.findIndex((image) => image.id === over.id);
     if (from < 0 || to < 0) return;
     const next = arrayMove(images, from, to);
-    void reorder(next.map((image) => image.id)).then((saved) => {
+    void reorder(
+      next.map((image) => image.id),
+      String(active.id),
+    ).then((saved) => {
       if (!saved)
         toast.add({
           data: { type: "error" },
@@ -348,7 +241,7 @@ export function TopicImagesSection({
                         image={image}
                         isEditing={isEditing}
                         disabled={isBusy}
-                        canReorder={!hasMore}
+                        canReorder={!hasMore || Boolean(service?.moveRelative)}
                         isRemoving={removingId === image.id}
                         onOpen={() => setPreviewId(image.id)}
                         onRemove={() => setPendingDelete(image)}
@@ -380,7 +273,7 @@ export function TopicImagesSection({
         )}
       </div>
 
-      {hasMore && (
+      {hasMore && !canRetry && (
         <div className="mt-4 flex flex-col items-center gap-2">
           <p className="text-xs text-muted-foreground">
             Wyświetlono {images.length} z {total} zdjęć

@@ -1,4 +1,4 @@
-import { queryOptions } from "@tanstack/react-query";
+import { queryOptions, infiniteQueryOptions } from "@tanstack/react-query";
 import {
   moduleKeys,
   examKeys,
@@ -44,10 +44,15 @@ export function calendarOptions(
 export function examListOptions(
   moduleId: string | null,
   repository: ExamPlansRepository,
+  status?: import("@/features/exam-plans/model/types").ExamPlanStatus,
 ) {
-  return queryOptions({
-    queryKey: examKeys.list(moduleId),
-    queryFn: () => repository.list(moduleId ?? undefined),
+  return infiniteQueryOptions({
+    queryKey: [...examKeys.list(moduleId), status ?? "all"],
+    initialPageParam: 0,
+    queryFn: ({ pageParam }) =>
+      repository.listPage(moduleId ?? undefined, pageParam, 20, status),
+    getNextPageParam: (page, _pages, offset) =>
+      page.hasMore ? offset + 20 : undefined,
     staleTime: navigationStaleTime,
   });
 }
@@ -69,12 +74,15 @@ export function statisticsOptions(
   });
 }
 export function trashPageOptions(
-  cursor: TrashCursor | null,
+  cursor: TrashCursor | null | number,
   repository: TrashRepository,
 ) {
   return queryOptions({
     queryKey: trashKeys.page(cursor),
-    queryFn: () => repository.listPage(cursor, 10),
+    queryFn: () =>
+      typeof cursor === "number"
+        ? repository.listNumberedPage(cursor, 20)
+        : repository.listPage(cursor, 20),
     staleTime: navigationStaleTime,
   });
 }

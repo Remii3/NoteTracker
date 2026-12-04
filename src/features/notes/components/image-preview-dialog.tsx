@@ -1,3 +1,4 @@
+import { ProtectedImage } from "./protected-image";
 import {
   BookOpen,
   ChevronLeft,
@@ -46,6 +47,7 @@ type PanMode = "viewport" | "image";
 type ViewMode = "contain" | "width";
 
 type Props = {
+  imageService?: import("../data/topic-images-service").TopicImagesService;
   images: TopicImage[];
   previewId: string | null;
   onPreviewChange: (id: string | null) => void;
@@ -96,6 +98,7 @@ function getInitialPanMode(): PanMode {
 }
 
 export function ImagePreviewDialog({
+  imageService,
   images,
   previewId,
   onPreviewChange,
@@ -351,31 +354,50 @@ export function ImagePreviewDialog({
         >
           {viewMode === "contain" ? (
             <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-              {image && (
-                <img
-                  src={image.url}
-                  alt={image.originalFilename}
-                  draggable={false}
-                  className="block max-h-full max-w-full object-contain select-none"
-                  style={{
-                    transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
-                  }}
-                />
-              )}
+              {image &&
+                (imageService && !image.url ? (
+                  <ProtectedImage
+                    image={image}
+                    service={imageService}
+                    draggable={false}
+                    className="block max-h-full max-w-full object-contain select-none"
+                    style={{
+                      transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+                    }}
+                  />
+                ) : (
+                  <img
+                    src={image.url}
+                    alt={image.originalFilename}
+                    draggable={false}
+                    className="block max-h-full max-w-full object-contain select-none"
+                    style={{
+                      transform: `translate(${offset.x}px, ${offset.y}px) scale(${scale})`,
+                    }}
+                  />
+                ))}
             </div>
           ) : (
             <div
               ref={readerScrollRef}
               className="absolute inset-0 overflow-y-auto overscroll-contain"
             >
-              {image && (
-                <img
-                  src={image.url}
-                  alt={image.originalFilename}
-                  draggable={false}
-                  className="block h-auto w-full max-w-none select-none"
-                />
-              )}
+              {image &&
+                (imageService && !image.url ? (
+                  <ProtectedImage
+                    image={image}
+                    service={imageService}
+                    draggable={false}
+                    className="block h-auto w-full max-w-none select-none"
+                  />
+                ) : (
+                  <img
+                    src={image.url}
+                    alt={image.originalFilename}
+                    draggable={false}
+                    className="block h-auto w-full max-w-none select-none"
+                  />
+                ))}
             </div>
           )}
 

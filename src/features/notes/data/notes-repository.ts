@@ -20,11 +20,32 @@ export class NoteContentConflictError extends Error {
   }
 }
 
+export type ChapterPageOptions = {
+  offset?: number;
+  limit?: number;
+  query?: string;
+  sort?: string;
+  searchTopics?: boolean;
+  chapterId?: string;
+  chapterIds?: string[];
+};
+export type ChaptersPage = {
+  items: import("../types/model").Chapter[];
+  total: number;
+  hasMore: boolean;
+};
+
 export interface NotesRepository {
   getOfflineChanges(
     changedSince?: string,
     includeImages?: boolean,
   ): Promise<OfflineModuleChanges>;
+  listChaptersPage?(options: ChapterPageOptions): Promise<ChaptersPage>;
+  moveChapterRelative?(
+    chapterId: string,
+    anchorId: string,
+    before: boolean,
+  ): Promise<void>;
   listChapters(): Promise<import("../types/model").Chapter[]>;
   listChapterTopics(chapterId: string): Promise<Topic[]>;
   getTopicContent(chapterId: string, topicId: string): Promise<NoteContent>;

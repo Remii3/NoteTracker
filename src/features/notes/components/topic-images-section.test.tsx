@@ -27,7 +27,7 @@ vi.mock("../hooks/use-topic-images", () => ({
   useTopicImages: () => ({
     total: state.images.length,
     isLoadingMore: false,
-    canRetry: true,
+    canRetry: Boolean(state.error),
     isReordering: false,
     removingId: null,
     remove: vi.fn(),
@@ -63,17 +63,14 @@ beforeEach(() => {
 });
 afterEach(cleanup);
 
-it("automatically requests the remaining pages in the topic gallery", async () => {
+it("requests remaining topic gallery pages only after clicking", async () => {
   state.images = [image];
   state.hasMore = true;
   render(
-    <TopicImagesSection
-      topicId="topic"
-      isEditing={false}
-      service={service}
-      loadAll
-    />,
+    <TopicImagesSection topicId="topic" isEditing={false} service={service} />,
   );
+  expect(state.loadMore).not.toHaveBeenCalled();
+  fireEvent.click(screen.getByRole("button", { name: /więcej/i }));
   await waitFor(() => expect(state.loadMore).toHaveBeenCalledOnce());
 });
 

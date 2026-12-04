@@ -48,6 +48,7 @@ import type { ManagedItem, SortMode } from "../types/workspace-types";
 import { SortableRow } from "./sortable-row";
 
 type Props = {
+  pinned?: boolean;
   chapter: Chapter;
   completeChapter?: Chapter;
   expanded: boolean;
@@ -74,6 +75,7 @@ type Props = {
 export function SidebarChapter(props: Props) {
   const {
     chapter,
+    pinned,
     completeChapter,
     expanded,
     chapterId,
@@ -108,7 +110,8 @@ export function SidebarChapter(props: Props) {
   const completed = total > 0 && count === total;
   const partial = count > 0 && !completed;
   const isChapterActive = chapter.id === chapterId && !topicId;
-  const canDragChapter = isEditing && sortMode === "manual" && !isSearch;
+  const canDragChapter =
+    isEditing && sortMode === "manual" && !isSearch && !pinned;
 
   return (
     <Collapsible
@@ -116,6 +119,11 @@ export function SidebarChapter(props: Props) {
       onOpenChange={(open) => onToggleExpanded(chapter.id, open)}
     >
       <SidebarMenuItem>
+        {pinned && (
+          <p className="px-2 pt-2 pb-1 text-xs text-muted-foreground">
+            Aktualny rozdział · poza wczytaną listą
+          </p>
+        )}
         <SortableRow
           id={chapter.id}
           active={isChapterActive}

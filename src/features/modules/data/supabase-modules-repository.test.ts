@@ -48,8 +48,8 @@ it("searches module names by substring and requests one extra pagination row", a
   const url = new URL(fetch.mock.calls[0][0]);
   expect(url.pathname).toContain("/rpc/get_module_summaries");
   expect(url.searchParams.get("name")).toBe("ilike.%asd%");
-  expect(url.searchParams.get("is_pinned")).toBe("eq.false");
-  expect(url.searchParams.get("order")).toBe("name.asc,id.asc");
+  expect(url.searchParams.has("is_pinned")).toBe(false);
+  expect(url.searchParams.get("order")).toBe("is_pinned.desc,name.asc,id.asc");
   expect(url.searchParams.get("offset")).toBe("0");
   expect(url.searchParams.get("limit")).toBe("3");
 });

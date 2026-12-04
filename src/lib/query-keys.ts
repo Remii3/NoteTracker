@@ -96,6 +96,7 @@ export const examKeys = {
     ["exams", "topics", ...args] as const,
 };
 export const statisticsKeys = {
+  modules: ["statistics-modules"] as const,
   all: (userId: string) => [...userKeys.detail(userId), "statistics"] as const,
   module: (userId: string, moduleId: string | null) =>
     [...statisticsKeys.all(userId), moduleId] as const,
@@ -104,6 +105,7 @@ export const statisticsKeys = {
     moduleId: string | null,
     ...args: T
   ) => [...statisticsKeys.module(userId, moduleId), ...args] as const,
+  chapters: (moduleId: string) => ["statistics-chapters", moduleId] as const,
   topics: <T extends readonly unknown[]>(moduleId: string, ...args: T) =>
     ["statistics-topics", moduleId, ...args] as const,
 };

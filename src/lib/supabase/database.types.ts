@@ -734,6 +734,20 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_exam_plan_topics_page: {
+        Args: {
+          selected_topic_ids?: string[];
+          target_module_id: string;
+          target_chapter_ids?: string[] | null;
+          timezone_name?: string;
+          search_query?: string | null;
+          after_chapter_position?: number | null;
+          after_topic_position?: number | null;
+          after_id?: string | null;
+          result_limit?: number;
+        };
+        Returns: Json;
+      };
       get_exam_planning_topics_page: {
         Args: {
           target_module_id: string;
@@ -862,6 +876,31 @@ export type Database = {
         };
         Returns: Json;
       };
+      get_progress_modules_page: {
+        Args: { page_offset?: number; page_size?: number };
+        Returns: {
+          id: string;
+          name: string;
+          chapters: number;
+          completed_chapters: number;
+          topics: number;
+          completed_topics: number;
+        }[];
+      };
+      get_progress_chapters_page: {
+        Args: {
+          target_module_id: string;
+          page_offset?: number;
+          page_size?: number;
+        };
+        Returns: {
+          id: string;
+          module_id: string;
+          title: string;
+          topics: number;
+          completed_topics: number;
+        }[];
+      };
       get_progress_topics_page: {
         Args: {
           target_module_id: string;
@@ -904,6 +943,26 @@ export type Database = {
       get_trash_image_keys: {
         Args: { target_trash_id: string };
         Returns: { storage_key: string }[];
+      };
+      list_trash_items_numbered_page: {
+        Args: { requested_page_number?: number; requested_page_size?: number };
+        Returns: Array<{
+          id: string;
+          item_type:
+            | "module"
+            | "chapter"
+            | "topic"
+            | "image"
+            | "question"
+            | "study_session";
+          item_id: string;
+          title: string;
+          deleted_at: string;
+          purge_after: string;
+          source_path: string[];
+          tree: Json;
+          total_count: number;
+        }>;
       };
       list_trash_items_page: {
         Args: {
@@ -1042,6 +1101,37 @@ export type Database = {
         };
         Returns: string;
       };
+      get_chapters_page: {
+        Args: {
+          target_module_id: string;
+          page_offset?: number;
+          page_size?: number;
+          search_query?: string;
+          sort_mode?: string;
+          search_topics?: boolean;
+          target_chapter_id?: string;
+          selected_chapter_ids?: string[];
+        };
+        Returns: Json;
+      };
+      move_topic_image_relative: {
+        Args: {
+          target_topic_id: string;
+          moved_image_id: string;
+          anchor_image_id: string;
+          insert_before: boolean;
+        };
+        Returns: undefined;
+      };
+      move_chapter_relative: {
+        Args: {
+          target_module_id: string;
+          moved_chapter_id: string;
+          anchor_chapter_id: string;
+          insert_before: boolean;
+        };
+        Returns: undefined;
+      };
       get_chapter_summaries: {
         Args: { target_module_id: string };
         Returns: Json;
@@ -1061,6 +1151,10 @@ export type Database = {
       };
       get_topic_navigation: {
         Args: { target_module_id: string; current_topic_id: string };
+        Returns: Json;
+      };
+      get_today_scheduled_topics: {
+        Args: { scheduled_on: string };
         Returns: Json;
       };
       get_today_dashboard: {

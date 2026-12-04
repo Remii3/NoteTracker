@@ -1,3 +1,4 @@
+import { readChapterPage } from "../data/chapter-page";
 import {
   notesSnapshotOptions,
   chapterReadOptions,
@@ -136,9 +137,57 @@ export function useNotesStore({
     [applyState],
   );
 
+  const mergeChapters = useCallback(
+    (incoming: Chapter[]) => {
+      const current = materializeChapters(stateRef.current);
+      const byId = new Map(current.map((c) => [c.id, c]));
+      for (const chapter of incoming) {
+        const existing = byId.get(chapter.id);
+        byId.set(
+          chapter.id,
+          existing?.topicsStatus === "loaded"
+            ? { ...chapter, topics: existing.topics, topicsStatus: "loaded" }
+            : chapter,
+        );
+      }
+      applyChapters(
+        [...byId.values()].sort(
+          (a, b) => a.position - b.position || a.id.localeCompare(b.id),
+        ),
+      );
+    },
+    [applyChapters],
+  );
+  const ensureChapter = useCallback(
+    async (id: string) => {
+      if (stateRef.current.chapterIds.includes(id)) return;
+      const page = await readChapterPage(repository, { chapterId: id });
+      if (!page.items.length) throw new Error("Nie znaleziono rozdziału.");
+      mergeChapters(page.items);
+    },
+    [repository, mergeChapters],
+  );
+
   const refreshSummaries = useCallback(async () => {
     const [summaries, summary] = await Promise.all([
-      repository.listChapters(),
+      (async () => {
+        if (!repository.listChaptersPage) return repository.listChapters();
+        const ids = stateRef.current.chapterIds;
+        if (!ids.length) return (await readChapterPage(repository, {})).items;
+        const results: Chapter[] = [];
+        for (let offset = 0; offset < ids.length; offset += 100)
+          results.push(
+            ...(
+              await readChapterPage(repository, {
+                chapterIds: ids.slice(offset, offset + 100),
+                limit: 100,
+              })
+            ).items,
+          );
+        return results.sort(
+          (a, b) => a.position - b.position || a.id.localeCompare(b.id),
+        );
+      })(),
       repository.getLearningSummary(),
     ]);
     const currentById = new Map(
@@ -211,13 +260,17 @@ export function useNotesStore({
       setLoadFailed(false);
       setError(null);
       try {
+        if (force && cacheReadyRef.current) {
+          await refreshSummaries();
+          return true;
+        }
         const { chapters: page, learningSummary: summary } = cacheKey
           ? await queryClient.fetchQuery({
               ...notesSnapshotOptions(cacheKey, repository),
               ...(force ? { staleTime: 0 } : {}),
             })
           : await Promise.all([
-              repository.listChapters(),
+              readChapterPage(repository, {}).then((page) => page.items),
               repository.getLearningSummary(),
             ]).then(([chapters, learningSummary]) => ({
               chapters,
@@ -257,7 +310,7 @@ export function useNotesStore({
         setIsLoading(false);
       }
     },
-    [applyChapters, repository, cacheKey, queryClient],
+    [applyChapters, repository, cacheKey, queryClient, refreshSummaries],
   );
 
   const loadChapterTopics = useCallback(
@@ -477,7 +530,13 @@ export function useNotesStore({
       setPendingOperations((count) => count + 1);
       try {
         if (activeType === "chapter") {
-          await repository.reorderChapters(next.map((chapter) => chapter.id));
+          const index = next.findIndex((c) => c.id === activeId);
+          const before = index < previous.findIndex((c) => c.id === activeId);
+          const anchor = before ? next[index + 1] : next[index - 1];
+          if (repository.moveChapterRelative && anchor) {
+            await repository.moveChapterRelative(activeId, anchor.id, before);
+          } else
+            await repository.reorderChapters(next.map((chapter) => chapter.id));
         } else {
           const source = previous.find((chapter) =>
             chapter.topics.some((topic) => topic.id === activeId),
@@ -677,6 +736,8 @@ export function useNotesStore({
   );
 
   return {
+    mergeChapters,
+    ensureChapter,
     addChapterWithTopics,
     addTopics,
     chapters,

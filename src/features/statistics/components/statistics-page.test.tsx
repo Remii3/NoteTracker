@@ -43,7 +43,7 @@ const statistics: StudyStatistics = {
         topics: 2,
         completedTopics: 1,
       },
-      ...Array.from({ length: 6 }, (_, index) => ({
+      ...Array.from({ length: 20 }, (_, index) => ({
         id: `chapter-${index + 2}`,
         moduleId: "module",
         title: `Rozdział ${index + 2}`,
@@ -116,6 +116,17 @@ const statistics: StudyStatistics = {
 it("loads the complete statistics summary", async () => {
   const repository: StatisticsRepository = {
     get: vi.fn().mockResolvedValue(statistics),
+    getModulesPage: vi.fn().mockResolvedValue({ items: [], nextOffset: null }),
+    getChaptersPage: vi
+      .fn()
+      .mockResolvedValueOnce({
+        items: statistics.progress.chapters.slice(0, 20),
+        nextOffset: 20,
+      })
+      .mockResolvedValue({
+        items: statistics.progress.chapters.slice(20),
+        nextOffset: null,
+      }),
     getTopicsPage: vi.fn().mockResolvedValue({
       items: [
         {
@@ -171,16 +182,21 @@ it("loads the complete statistics summary", async () => {
   ).toBeTruthy();
   expect(screen.getByText("1 z 2 tematów ukończonych")).toBeTruthy();
   expect(screen.getAllByText("Układ krążenia").length).toBeGreaterThan(0);
-  expect(screen.queryByText("Rozdział 7")).toBeNull();
+  expect(screen.queryByText("Rozdział 21")).toBeNull();
   fireEvent.click(screen.getByRole("button", { name: "Pokaż więcej" }));
-  expect(screen.getByText("Rozdział 7")).toBeTruthy();
+  expect(await screen.findByText("Rozdział 21")).toBeTruthy();
+  expect(repository.getChaptersPage).toHaveBeenLastCalledWith({
+    moduleId: "module",
+    offset: 20,
+    pageSize: 20,
+  });
   await waitFor(() =>
     expect(repository.getTopicsPage).toHaveBeenCalledWith({
       moduleId: "module",
       sort: "chapter",
       filter: "all",
       cursor: null,
-      pageSize: 6,
+      pageSize: 8,
     }),
   );
 
@@ -195,7 +211,7 @@ it("loads the complete statistics summary", async () => {
       sort: "chapter",
       filter: "incomplete",
       cursor: null,
-      pageSize: 6,
+      pageSize: 8,
     }),
   );
 

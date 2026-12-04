@@ -5,6 +5,7 @@ import {
   workspaceDescriptionClass,
 } from "@/features/notes/components/workspace-page-styles";
 import { modulePath } from "@/features/navigation/paths";
+import { useSearchParams } from "react-router";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import {
   BookOpenCheck,
@@ -68,7 +69,23 @@ export function StudyHistoryPage({
   useEffect(() => {
     headingRef.current?.focus({ preventScroll: true });
   }, []);
-  const [page, setPage] = useState(1);
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedPage = searchParams.get("page");
+  const page =
+    requestedPage &&
+    /^[1-9]\d*$/.test(requestedPage) &&
+    Number.isSafeInteger(Number(requestedPage))
+      ? Number(requestedPage)
+      : 1;
+  const setPage = (update: (current: number) => number) => {
+    const nextPage = update(page);
+    setSearchParams((previous) => {
+      const next = new URLSearchParams(previous);
+      if (nextPage === 1) next.delete("page");
+      else next.set("page", String(nextPage));
+      return next;
+    });
+  };
   const [detailsId, setDetailsId] = useState<string | null>(null);
   const [abandoning, setAbandoning] = useState<StudySessionSummary | null>(
     null,

@@ -156,25 +156,25 @@ it("caches list pages, separates searches and reloads after a write", async () =
   try {
     await client.fetchInfiniteQuery(options);
     await observer.fetchNextPage();
-    expect(repository.listPage).toHaveBeenNthCalledWith(2, "", 1, 12);
-    expect(repository.listPinned).toHaveBeenCalledTimes(1);
+    expect(repository.listPage).toHaveBeenNthCalledWith(2, "", 1, 20);
+    expect(repository.listPinned).not.toHaveBeenCalled();
     expect(client.getQueryData(options.queryKey)?.pages).toHaveLength(2);
     await client.fetchInfiniteQuery(options);
     expect(repository.listPage).toHaveBeenCalledTimes(2);
     await client.fetchInfiniteQuery(
       moduleListQueryOptions({ userId: "user", query: "cell", repository }),
     );
-    expect(repository.listPage).toHaveBeenLastCalledWith("cell", 0, 12);
+    expect(repository.listPage).toHaveBeenLastCalledWith("cell", 0, 20);
     await client.invalidateQueries({ queryKey: moduleKeys.all("user") });
     await client.fetchInfiniteQuery(options);
-    expect(repository.listPage).toHaveBeenLastCalledWith("", 0, 12);
+    expect(repository.listPage).toHaveBeenLastCalledWith("", 0, 20);
   } finally {
     observer.destroy();
     client.clear();
   }
 });
 
-it("filters offline lists while keeping pinned modules visible", async () => {
+it("filters offline pinned and unpinned modules together", async () => {
   vi.spyOn(navigator, "onLine", "get").mockReturnValue(false);
   const { client, module } = setup();
   const repository = { listPinned: vi.fn(), listPage: vi.fn() };
@@ -195,10 +195,48 @@ it("filters offline lists while keeping pinned modules visible", async () => {
         offlineService,
       }),
     );
-    expect(result.pages[0].pinned).toHaveLength(1);
+    expect(result.pages[0].pinned).toHaveLength(0);
     expect(result.pages[0].modules).toHaveLength(0);
     expect(result.pages[0].hasMore).toBe(false);
     expect(repository.listPage).not.toHaveBeenCalled();
+  } finally {
+    client.clear();
+  }
+});
+
+it("counts pinned rows in the next server offset and never fetches a separate pinned list", async () => {
+  const { client, module } = setup();
+  const repository = {
+    listPinned: vi.fn(),
+    listPage: vi
+      .fn()
+      .mockResolvedValueOnce({
+        modules: Array.from({ length: 20 }, (_, i) => ({
+          ...module,
+          id: String(i),
+          isPinned: true,
+        })),
+        hasMore: true,
+      })
+      .mockResolvedValue({
+        modules: [{ ...module, id: "regular", isPinned: false }],
+        hasMore: false,
+      }),
+  };
+  const options = moduleListQueryOptions({
+    userId: "user",
+    query: "",
+    repository,
+  });
+  const observer = new InfiniteQueryObserver(client, options);
+  try {
+    await client.fetchInfiniteQuery(options);
+    await observer.fetchNextPage();
+    expect(repository.listPage).toHaveBeenLastCalledWith("", 20, 20);
+    expect(repository.listPinned).not.toHaveBeenCalled();
+    expect(client.getQueryData(options.queryKey)?.pages[0].pinned).toHaveLength(
+      20,
+    );
   } finally {
     client.clear();
   }

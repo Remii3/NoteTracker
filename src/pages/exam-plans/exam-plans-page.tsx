@@ -6,12 +6,17 @@ import {
   workspaceTitleClass,
 } from "@/features/notes/components/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
-import { useParams } from "react-router";
+import { useParams, useSearchParams } from "react-router";
 import { modulePath } from "@/features/navigation/paths";
 import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
 import { examListOptions } from "@/features/navigation/page-query";
 import { userKeys, examKeys } from "@/lib/query-keys";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import {
+  useInfiniteQuery,
+  useQuery,
+  useMutation,
+  useQueryClient,
+} from "@tanstack/react-query";
 import {
   DndContext,
   KeyboardSensor,
@@ -89,8 +94,29 @@ function ExamPlanList() {
   const [showBuilder, setShowBuilder] = useState(false);
   const [today] = useState(localDate);
 
-  const resource = useQuery(examListOptions(moduleId, repository));
-  const plans = resource.data ?? [];
+  const [searchParams, setSearchParams] = useSearchParams();
+  const rawStatus = searchParams.get("status");
+  const status =
+    rawStatus === "active" ||
+    rawStatus === "completed" ||
+    rawStatus === "archived"
+      ? rawStatus
+      : "all";
+  const setStatus = (value: string) =>
+    setSearchParams((current) => {
+      const next = new URLSearchParams(current);
+      if (value === "all") next.delete("status");
+      else next.set("status", value);
+      return next;
+    });
+  const resource = useInfiniteQuery(
+    examListOptions(
+      moduleId,
+      repository,
+      status === "all" ? undefined : status,
+    ),
+  );
+  const plans = resource.data?.pages.flatMap((page) => page.items) ?? [];
   const loading = resource.isPending;
   const loadError = resource.isError && !resource.data;
 
@@ -122,6 +148,17 @@ function ExamPlanList() {
           </Button>
         </div>
 
+        <SelectControl
+          value={status}
+          onValueChange={(value) => setStatus(value as typeof status)}
+          options={[
+            { value: "all", label: "Wszystkie plany" },
+            { value: "active", label: "Aktywne" },
+            { value: "completed", label: "Zakończone" },
+            { value: "archived", label: "Archiwalne" },
+          ]}
+          aria-label="Status planów"
+        />
         {loading ? (
           <p className="text-sm text-muted-foreground">Ładowanie planów…</p>
         ) : loadError ? (
@@ -187,6 +224,33 @@ function ExamPlanList() {
               </p>
             </CardContent>
           </Card>
+        )}
+        {resource.isError && plans.length > 0 && (
+          <p role="alert" className="text-sm text-destructive">
+            Nie udało się pobrać kolejnych planów.{" "}
+            <Button
+              variant="outline"
+              disabled={resource.isFetching}
+              onClick={() =>
+                void resource.fetchNextPage({ cancelRefetch: false })
+              }
+            >
+              Spróbuj ponownie
+            </Button>
+          </p>
+        )}
+        {resource.hasNextPage && !resource.isError && (
+          <Button
+            variant="outline"
+            loading={resource.isFetchingNextPage}
+            loadingText="Ładowanie planów…"
+            disabled={resource.isFetching}
+            onClick={() =>
+              void resource.fetchNextPage({ cancelRefetch: false })
+            }
+          >
+            Pokaż więcej
+          </Button>
         )}
       </div>
     </main>

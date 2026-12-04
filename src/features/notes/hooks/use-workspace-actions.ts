@@ -7,6 +7,7 @@ import type { ManagedItem } from "../types/workspace-types";
 
 type Options = {
   chapters: Chapter[];
+  learningSummary?: import("../types/model").LearningSummary | null;
   chapterId: string;
   topicId: string;
   topic?: Topic;
@@ -61,6 +62,7 @@ type Options = {
 
 export function useWorkspaceActions({
   chapters,
+  learningSummary,
   chapterId,
   topicId,
   topic,
@@ -83,11 +85,12 @@ export function useWorkspaceActions({
     const saved = await commands.toggleChapter(id, completed);
     if (!saved || !completed || !chapter?.topicsCount) return saved;
 
-    const completedBefore = chapters.reduce(
-      (sum, item) => sum + item.completedTopicsCount,
-      0,
-    );
-    const total = chapters.reduce((sum, item) => sum + item.topicsCount, 0);
+    const completedBefore =
+      learningSummary?.completedTopics ??
+      chapters.reduce((sum, item) => sum + item.completedTopicsCount, 0);
+    const total =
+      learningSummary?.totalTopics ??
+      chapters.reduce((sum, item) => sum + item.topicsCount, 0);
     const completedAfter =
       completedBefore + chapter.topicsCount - chapter.completedTopicsCount;
     toast.add({
@@ -108,11 +111,12 @@ export function useWorkspaceActions({
     const saved = await commands.toggleTopic(parentId, id, completed);
     if (!saved || !isNewCompletion || !chapter) return saved;
 
-    const completedBefore = chapters.reduce(
-      (sum, item) => sum + item.completedTopicsCount,
-      0,
-    );
-    const total = chapters.reduce((sum, item) => sum + item.topicsCount, 0);
+    const completedBefore =
+      learningSummary?.completedTopics ??
+      chapters.reduce((sum, item) => sum + item.completedTopicsCount, 0);
+    const total =
+      learningSummary?.totalTopics ??
+      chapters.reduce((sum, item) => sum + item.topicsCount, 0);
     const completedAfter = completedBefore + 1;
     if (completedAfter === total) {
       toast.add({

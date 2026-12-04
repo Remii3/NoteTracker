@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { TopicImagesService } from "../data/topic-images-service";
 import type { TopicImage } from "../types/topic-image";
@@ -19,6 +20,13 @@ export function useTopicImages(
   service: TopicImagesService | undefined,
   topicId: string,
 ) {
+  const client = useQueryClient();
+  const invalidateGallery = () => {
+    void client.invalidateQueries({
+      queryKey: ["gallery-view"],
+      refetchType: "none",
+    });
+  };
   const [images, setImages] = useState<TopicImage[]>([]);
   const [total, setTotal] = useState(0);
   const [hasLoaded, setHasLoaded] = useState(false);
@@ -141,6 +149,7 @@ export function useTopicImages(
     setIsUploading(true);
     try {
       const result = await service.upload(topicId, files);
+      if (result.uploaded.length) invalidateGallery();
       if (!session.active) {
         release(result.uploaded);
         return false;
@@ -179,6 +188,8 @@ export function useTopicImages(
     setRemovingId(imageId);
     try {
       await service.remove(imageId);
+      invalidateGallery();
+      client.removeQueries({ queryKey: ["image-blob", imageId] });
       if (!session.active) return false;
       const removed = session.images.filter((image) => image.id === imageId);
       release(removed);
@@ -201,11 +212,11 @@ export function useTopicImages(
     }
   }
 
-  async function reorder(imageIds: string[]) {
+  async function reorder(imageIds: string[], movedId?: string) {
     const session = sessionRef.current;
     if (
       !session ||
-      session.offset < session.total ||
+      (session.offset < session.total && !service?.moveRelative) ||
       imageIds.length !== session.images.length ||
       new Set(imageIds).size !== imageIds.length ||
       imageIds.some((id) => !session.images.some((image) => image.id === id))
@@ -221,7 +232,18 @@ export function useTopicImages(
     publish(session);
     setIsReordering(true);
     try {
-      await service.reorder(topicId, imageIds);
+      const moved =
+        movedId ?? imageIds.find((id, index) => id !== previous[index]?.id);
+      if (service.moveRelative && moved) {
+        const from = previous.findIndex((image) => image.id === moved);
+        const to = imageIds.indexOf(moved);
+        if (from < 0 || to < 0 || from === to) return true;
+        const before = to < from;
+        const anchor = imageIds[before ? to + 1 : to - 1];
+        if (!anchor) throw new Error("Nie znaleziono sąsiedniego zdjęcia.");
+        await service.moveRelative(topicId, moved, anchor, before);
+      } else await service.reorder(topicId, imageIds);
+      invalidateGallery();
       return session.active;
     } catch (caught) {
       if (session.active) {

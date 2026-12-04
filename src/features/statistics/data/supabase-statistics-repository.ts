@@ -60,6 +60,59 @@ export class SupabaseStatisticsRepository implements StatisticsRepository {
     } as unknown as StudyStatistics;
   }
 
+  async getModulesPage(
+    options: Parameters<StatisticsRepository["getModulesPage"]>[0],
+  ) {
+    const { data, error } = await this.client.rpc("get_progress_modules_page", {
+      page_offset: options.offset,
+      page_size: options.pageSize,
+    });
+    throwIfPostgrestError(error);
+    const rows = data ?? [];
+    return {
+      items: rows
+        .slice(0, options.pageSize)
+        .map((row) => ({
+          id: row.id,
+          name: row.name,
+          chapters: row.chapters,
+          completedChapters: row.completed_chapters,
+          topics: row.topics,
+          completedTopics: row.completed_topics,
+        })),
+      nextOffset:
+        rows.length > options.pageSize
+          ? options.offset + options.pageSize
+          : null,
+    };
+  }
+  async getChaptersPage(
+    options: Parameters<StatisticsRepository["getChaptersPage"]>[0],
+  ) {
+    const { data, error } = await this.client.rpc(
+      "get_progress_chapters_page",
+      {
+        target_module_id: options.moduleId,
+        page_offset: options.offset,
+        page_size: options.pageSize,
+      },
+    );
+    throwIfPostgrestError(error);
+    const rows = data ?? [];
+    return {
+      items: rows.slice(0, options.pageSize).map((row) => ({
+        id: row.id,
+        moduleId: row.module_id,
+        title: row.title,
+        topics: row.topics,
+        completedTopics: row.completed_topics,
+      })),
+      nextOffset:
+        rows.length > options.pageSize
+          ? options.offset + options.pageSize
+          : null,
+    };
+  }
   async getTopicsPage(
     options: Parameters<StatisticsRepository["getTopicsPage"]>[0],
   ) {

@@ -69,7 +69,7 @@ export class SupabaseModulesRepository implements ModulesRepository {
   async listPage(query: string, offset: number, limit: number) {
     let request = this.client
       .rpc("get_module_summaries")
-      .eq("is_pinned", false)
+      .order("is_pinned", { ascending: false })
       .order("name", { ascending: true })
       .order("id", { ascending: true })
       .range(offset, offset + limit);

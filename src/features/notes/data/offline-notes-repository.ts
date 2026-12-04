@@ -1,3 +1,4 @@
+import { localChapterPage, readChapterPage } from "./chapter-page";
 import { createTopicNavigation } from "../lib/topic-navigation";
 import type { OfflineModuleService } from "../offline/offline-module-service";
 import type { Chapter, LearningSummary, Topic } from "../types/model";
@@ -26,6 +27,21 @@ export class OfflineNotesRepository implements NotesRepository {
     return this.online.getOfflineChanges(changedSince, includeImages);
   }
 
+  async listChaptersPage(
+    options: import("./notes-repository").ChapterPageOptions,
+  ) {
+    return this.withFallback(
+      () => readChapterPage(this.online, options),
+      async () => localChapterPage(await this.cachedChapters(), options),
+    );
+  }
+  moveChapterRelative(chapterId: string, anchorId: string, before: boolean) {
+    if (!this.online.moveChapterRelative)
+      throw new Error("Zmiana kolejności wymaga połączenia z serwerem.");
+    return this.afterWrite(() =>
+      this.online.moveChapterRelative!(chapterId, anchorId, before),
+    );
+  }
   async listChapters() {
     return this.withFallback(
       () => this.online.listChapters(),

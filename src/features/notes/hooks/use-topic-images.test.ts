@@ -1,5 +1,6 @@
 // @vitest-environment jsdom
-import { act, cleanup, renderHook, waitFor } from "@testing-library/react";
+import { renderHook } from "@/test/render";
+import { act, cleanup, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import type { TopicImage } from "../types/topic-image";
 import type {
@@ -153,4 +154,39 @@ it("keeps the pagination offset correct when removing a loaded image", async () 
   await act(() => result.current.loadMore());
   expect(listPage).toHaveBeenLastCalledWith("topic", 1, 8);
   expect(result.current.images.map((item) => item.id)).toEqual(["b", "c"]);
+});
+
+it("reorders a loaded prefix relative to a neighbour and rolls back a failed save", async () => {
+  const { service, listPage, reorder } = setup();
+  const moveRelative = vi.fn<NonNullable<TopicImagesService["moveRelative"]>>();
+  service.moveRelative = moveRelative;
+  listPage
+    .mockResolvedValueOnce({
+      images: [image("a"), image("b")],
+      total: 10,
+      hasMore: true,
+    })
+    .mockResolvedValueOnce({ images: [image("c")], total: 10, hasMore: true });
+  const { result } = renderHook(() => useTopicImages(service, "topic"));
+  await waitFor(() => expect(result.current.hasLoaded).toBe(true));
+  const pending = deferred<void>();
+  moveRelative.mockReturnValueOnce(pending.promise);
+  let moving!: Promise<boolean>;
+  act(() => {
+    moving = result.current.reorder(["b", "a"], "b");
+  });
+  expect(result.current.images.map((i) => i.id)).toEqual(["b", "a"]);
+  expect(moveRelative).toHaveBeenCalledWith("topic", "b", "a", true);
+  await act(async () => {
+    pending.reject(new Error("Save failed"));
+    await moving;
+  });
+  expect(result.current.images.map((i) => i.id)).toEqual(["a", "b"]);
+  moveRelative.mockResolvedValueOnce(undefined);
+  await act(() => result.current.reorder(["b", "a"], "a"));
+  expect(moveRelative).toHaveBeenLastCalledWith("topic", "a", "b", false);
+  expect(reorder).not.toHaveBeenCalled();
+  await act(() => result.current.loadMore());
+  expect(listPage).toHaveBeenLastCalledWith("topic", 2, 8);
+  expect(result.current.images.map((i) => i.id)).toEqual(["b", "a", "c"]);
 });

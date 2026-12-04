@@ -1,5 +1,12 @@
-import { FileUp, LoaderCircle, Plus, Search, X } from "lucide-react";
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useListView } from "@/hooks/use-list-view";
+import { FileUp, Plus, Search, X } from "lucide-react";
+import {
+  useCallback,
+  useEffect,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
 import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -10,7 +17,6 @@ import { useModuleMutations } from "./hooks/use-module-mutations";
 import { useModuleExport } from "./hooks/use-module-export";
 import { moduleKeys, moduleListQueryOptions } from "./data/module-query";
 import type { Module, ModulesRepository } from "./data/modules-repository";
-import { compareModules } from "./lib/module-validation";
 import type { ModuleImportDraft } from "./import/import-model";
 import { ModuleImportDialog } from "./import/module-import-dialog";
 import type { TopicImagesService } from "@/features/notes/data/topic-images-service";
@@ -43,8 +49,11 @@ export function ModulePicker({
   offlineService,
   onOnboardingFinished,
 }: Props) {
-  const [search, setSearch] = useState("");
-  const [query, setQuery] = useState("");
+  const mainRef = useRef<HTMLElement>(null);
+  const viewState = useListView(`modules:${userId}`, { search: "" }, mainRef);
+  const { search } = viewState.filters;
+  const setSearch = (search: string) => viewState.setFilters({ search });
+  const [query, setQuery] = useState(search.trim());
   const [createOpen, setCreateOpen] = useState(false);
   const [actionError, setError] = useState<string | null>(null);
   const [renamedModule, setRenamedModule] = useState<Module | null>(null);
@@ -54,7 +63,6 @@ export function ModulePicker({
     OfflineModuleSnapshot[]
   >([]);
   const [importOpen, setImportOpen] = useState(false);
-  const mainRef = useRef<HTMLElement>(null);
   const loadMoreRef = useRef<HTMLDivElement>(null);
   const refreshOfflineSnapshots = useCallback(async () => {
     if (!offlineService) return [];
@@ -86,11 +94,16 @@ export function ModulePicker({
   const list = useInfiniteQuery(
     moduleListQueryOptions({ userId, query, repository, offlineService }),
   );
-  const pinnedModules = list.data?.pages[0]?.pinned ?? [];
+  const pinnedModules = list.data?.pages.flatMap((page) => page.pinned) ?? [];
   const modules = list.data?.pages.flatMap((page) => page.modules) ?? [];
   const hasMore = list.hasNextPage;
   const isLoading = list.isPending;
   const isLoadingMore = list.isFetchingNextPage;
+  useLayoutEffect(() => {
+    if (!isLoading) viewState.restoreScroll();
+    // Restore after the cached list (or its initial request) supplies its height.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoading]);
   const { hasNextPage, isFetching, fetchNextPage } = list;
   const error =
     actionError ?? (list.isError ? "Nie udało się pobrać modułów." : null);
@@ -98,10 +111,10 @@ export function ModulePicker({
     ...new Map(
       [...pinnedModules, ...modules].map((module) => [module.id, module]),
     ).values(),
-  ].sort(compareModules);
+  ];
   const loadMore = useCallback(async () => {
     if (!hasNextPage || isFetching) return;
-    await fetchNextPage();
+    await fetchNextPage({ cancelRefetch: false });
   }, [hasNextPage, isFetching, fetchNextPage]);
 
   useEffect(() => {
@@ -112,7 +125,7 @@ export function ModulePicker({
       !list.data.pages.some((page) => page.fromOffline)
     )
       onLoaded?.([
-        ...list.data.pages[0].pinned,
+        ...list.data.pages.flatMap((page) => page.pinned),
         ...list.data.pages.flatMap((page) => page.modules),
       ]);
   }, [query, list.data, list.hasNextPage, onLoaded]);
@@ -137,7 +150,15 @@ export function ModulePicker({
 
   useEffect(() => {
     const sentinel = loadMoreRef.current;
-    if (!sentinel || !hasMore || isLoading) return;
+    if (
+      !sentinel ||
+      !hasMore ||
+      isLoading ||
+      isFetching ||
+      list.isError ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) void loadMore();
@@ -146,7 +167,7 @@ export function ModulePicker({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMore, isLoading, loadMore]);
+  }, [hasMore, isLoading, isFetching, list.isError, loadMore]);
 
   async function createModule(name: string) {
     setError(null);
@@ -236,6 +257,7 @@ export function ModulePicker({
       </AppHeaderActions>
       <main
         ref={mainRef}
+        onScroll={viewState.onScroll}
         className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12"
       >
         <div>
@@ -260,7 +282,9 @@ export function ModulePicker({
                 variant="outline"
                 onClick={() => {
                   setError(null);
-                  void list.refetch();
+                  void (list.isFetchNextPageError
+                    ? list.fetchNextPage()
+                    : list.refetch());
                 }}
               >
                 Spróbuj ponownie
@@ -301,26 +325,33 @@ export function ModulePicker({
                   />
                 ))}
               </div>
-              {hasMore && (
+              {hasMore && !list.isError && (
                 <div
                   ref={loadMoreRef}
                   className="flex min-h-24 items-center justify-center"
                   role="status"
                   aria-label="Ładowanie kolejnych modułów"
                 >
-                  {isLoadingMore && (
-                    <LoaderCircle className="size-5 animate-spin text-muted-foreground" />
-                  )}
+                  <Button
+                    type="button"
+                    variant="outline"
+                    loading={isLoadingMore}
+                    loadingText="Ładowanie modułów…"
+                    disabled={isFetching}
+                    onClick={() => void loadMore()}
+                  >
+                    Pokaż więcej
+                  </Button>
                 </div>
               )}
             </>
-          ) : (
+          ) : !list.isError ? (
             <div className="mt-8 rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
               {query
                 ? `Brak przypiętych modułów ani wyników dla „${query}”.`
                 : "Utwórz pierwszy moduł, aby rozpocząć."}
             </div>
-          )}
+          ) : null}
         </div>
         {renamedModule && (
           <RenameModuleDialog

@@ -15,6 +15,21 @@ export interface StatisticsRepository {
     mode: StatisticsMode;
     timezone: string;
   }): Promise<StudyStatistics>;
+  getModulesPage(options: {
+    offset: number;
+    pageSize: number;
+  }): Promise<{
+    items: StudyStatistics["progress"]["modules"];
+    nextOffset: number | null;
+  }>;
+  getChaptersPage(options: {
+    moduleId: string;
+    offset: number;
+    pageSize: number;
+  }): Promise<{
+    items: StudyStatistics["progress"]["chapters"];
+    nextOffset: number | null;
+  }>;
   getTopicsPage(options: {
     moduleId: string;
     sort: ProgressTopicSort;

@@ -81,3 +81,36 @@ it("releases every successful blob in a failed download batch", async () => {
   expect(revokeObjectURL).toHaveBeenCalledWith("blob:c");
   expect(revokeObjectURL).toHaveBeenCalledTimes(2);
 });
+
+it("returns gallery metadata without waiting for image downloads", async () => {
+  const fetchMock = vi
+    .fn()
+    .mockResolvedValue(
+      Response.json({
+        sections: [
+          {
+            chapterId: "chapter",
+            chapterSlug: "chapter",
+            chapterTitle: "Chapter",
+            images: [metadata("a"), metadata("b")],
+            hasMore: false,
+            total: 2,
+          },
+        ],
+        hasMore: false,
+      }),
+    );
+  vi.stubGlobal("fetch", fetchMock);
+  const page = await service().listGallerySections(
+    "module",
+    "manual",
+    4,
+    0,
+    8,
+    "",
+    true,
+  );
+  expect(fetchMock).toHaveBeenCalledTimes(1);
+  expect(page.sections[0].images.map((image) => image.url)).toEqual(["", ""]);
+  expect(page.sections[0].total).toBe(2);
+});

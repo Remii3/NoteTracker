@@ -1,3 +1,23 @@
+import { ImageContent, SortableImage } from "./sortable-image";
+import {
+  DndContext,
+  DragOverlay,
+  PointerSensor,
+  KeyboardSensor,
+  closestCenter,
+  pointerWithin,
+  useSensor,
+  useSensors,
+  type DragEndEvent,
+  type CollisionDetection,
+} from "@dnd-kit/core";
+import {
+  SortableContext,
+  rectSortingStrategy,
+  sortableKeyboardCoordinates,
+  arrayMove,
+} from "@dnd-kit/sortable";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   workspacePageClass,
   workspaceContentClass,
@@ -7,7 +27,7 @@ import {
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import { topicPath } from "@/features/navigation/paths";
 import { Link } from "react-router";
-import { ArrowUpDown, ArrowUpRight, Images, LoaderCircle } from "lucide-react";
+import { ArrowUpDown, ArrowUpRight, Images } from "lucide-react";
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -22,7 +42,14 @@ import type {
   TopicImagesService,
 } from "../data/topic-images-service";
 import type { GalleryImage, TopicImage } from "../types/topic-image";
-import { useEffect, useEffectEvent, useMemo, useRef, useState } from "react";
+import {
+  useEffect,
+  useEffectEvent,
+  useLayoutEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 
 import { Button } from "@/components/ui/button";
 import { pluralizePl } from "@/lib/pluralize-pl";
@@ -32,7 +59,7 @@ import { Skeleton } from "@/components/ui/skeleton";
 import type { SortMode } from "../types/workspace-types";
 
 const SECTION_PAGE_SIZE = 4;
-const CHAPTER_PAGE_SIZE = 6;
+const CHAPTER_PAGE_SIZE = 8;
 const SORT_LABELS: Record<SortMode, string> = {
   manual: "Kolejność ręczna",
   az: "Rozdziały A–Z",
@@ -41,8 +68,18 @@ const SORT_LABELS: Record<SortMode, string> = {
   incomplete: "Nieukończone najpierw",
 };
 
+type GallerySnapshot = {
+  search: string;
+  sort: SortMode;
+  sections: GalleryChapterSection[];
+  hasMore: boolean;
+  hasLoaded: boolean;
+  scrollTop: number;
+  savedAt: number;
+};
 type Props = {
   moduleId: string;
+  isEditing?: boolean;
   moduleName?: string;
   sortMode: SortMode;
   service?: TopicImagesService;
@@ -51,20 +88,53 @@ type Props = {
 
 export function GalleryPage({
   moduleId,
+  isEditing = false,
   moduleName,
   sortMode,
   service,
   onOpenTopic,
 }: Props) {
-  const [search, setSearch] = useState("");
-  const [chapterSearch, setChapterSearch] = useState("");
-  const [gallerySort, setGallerySort] = useState(sortMode);
-  const [sections, setSections] = useState<GalleryChapterSection[]>([]);
+  const client = useQueryClient();
+  const sensors = useSensors(
+    useSensor(PointerSensor),
+    useSensor(KeyboardSensor, {
+      coordinateGetter: sortableKeyboardCoordinates,
+    }),
+  );
+  const [activeImage, setActiveImage] = useState<GalleryImage | null>(null);
+  const [isReordering, setIsReordering] = useState(false);
+  const [orderError, setOrderError] = useState<string | null>(null);
+  const reorderingRef = useRef(false);
+  const cacheKey = useMemo(
+    () => ["gallery-view", moduleId] as const,
+    [moduleId],
+  );
+  const [initial] = useState(() => {
+    const cached = client.getQueryData<GallerySnapshot>(cacheKey);
+    if (!cached) return undefined;
+    return !client.getQueryState(cacheKey)?.isInvalidated &&
+      Date.now() - cached.savedAt < 300000
+      ? cached
+      : { ...cached, sections: [], hasLoaded: false, hasMore: true };
+  });
+  const mainRef = useRef<HTMLElement>(null);
+  const scrollRef = useRef(initial?.scrollTop ?? 0);
+  const restoreRef = useRef(Boolean(initial));
+  const skipFirstRead = useRef(Boolean(initial?.hasLoaded));
+  const [search, setSearch] = useState(initial?.search ?? "");
+  const [chapterSearch, setChapterSearch] = useState(initial?.search ?? "");
+  const [gallerySort, setGallerySort] = useState(initial?.sort ?? sortMode);
+  const [sections, setSections] = useState<GalleryChapterSection[]>(
+    initial?.sections ?? [],
+  );
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [isLoading, setIsLoading] = useState(false);
-  const [hasLoaded, setHasLoaded] = useState(false);
-  const [hasMoreChapters, setHasMoreChapters] = useState(Boolean(service));
+  const [hasLoaded, setHasLoaded] = useState(initial?.hasLoaded ?? false);
+  const [hasMoreChapters, setHasMoreChapters] = useState(
+    initial?.hasMore ?? Boolean(service),
+  );
   const [loadingChapterId, setLoadingChapterId] = useState<string | null>(null);
+  const [failedChapterId, setFailedChapterId] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const sectionsRef = useRef(sections);
   const requestVersionRef = useRef(0);
@@ -82,12 +152,14 @@ export function GalleryPage({
   }
 
   async function loadSections() {
-    if (!service || sectionsLoadingRef.current) return [];
+    if (!service || sectionsLoadingRef.current || reorderingRef.current)
+      return [];
     const requestVersion = requestVersionRef.current;
     const chapterOffset = sectionsRef.current.length;
     sectionsLoadingRef.current = true;
     setIsLoading(true);
     setError(null);
+    setFailedChapterId(null);
     try {
       const page = await service.listGallerySections(
         moduleId,
@@ -96,6 +168,7 @@ export function GalleryPage({
         chapterOffset,
         CHAPTER_PAGE_SIZE,
         chapterSearch,
+        true,
       );
       if (requestVersion !== requestVersionRef.current) {
         for (const image of page.sections.flatMap((section) => section.images))
@@ -127,6 +200,7 @@ export function GalleryPage({
   }
 
   function loadChapter(chapterId: string) {
+    if (reorderingRef.current) return Promise.resolve([]);
     const pending = chapterRequestsRef.current.get(chapterId);
     if (pending) return pending;
     const requestVersion = requestVersionRef.current;
@@ -136,12 +210,14 @@ export function GalleryPage({
     if (!service || !section?.hasMore) return Promise.resolve([]);
     setLoadingChapterId(chapterId);
     setError(null);
+    setFailedChapterId(null);
     const request = service
       .listChapterGallery(
         moduleId,
         chapterId,
         section.images.length,
         SECTION_PAGE_SIZE,
+        true,
       )
       .then((page) => {
         if (requestVersion !== requestVersionRef.current) {
@@ -163,12 +239,14 @@ export function GalleryPage({
         return page.images;
       })
       .catch((caughtError: unknown) => {
-        if (requestVersion === requestVersionRef.current)
+        if (requestVersion === requestVersionRef.current) {
+          setFailedChapterId(chapterId);
           setError(
             caughtError instanceof Error
               ? caughtError.message
               : "Nie udało się pobrać kolejnych zdjęć.",
           );
+        }
         return [];
       })
       .finally(() => {
@@ -183,10 +261,34 @@ export function GalleryPage({
     return request;
   }
 
+  function resetGallery() {
+    requestVersionRef.current += 1;
+    chapterRequestsRef.current.clear();
+    sectionsLoadingRef.current = false;
+    for (const image of sectionsRef.current.flatMap(
+      (section) => section.images,
+    ))
+      URL.revokeObjectURL(image.url);
+    applySections([]);
+    scrollRef.current = 0;
+    if (mainRef.current) mainRef.current.scrollTop = 0;
+    setPreviewId(null);
+    setHasLoaded(false);
+    setHasMoreChapters(Boolean(service));
+    setLoadingChapterId(null);
+    setError(null);
+  }
+
   useEffect(() => {
     let cancelled = false;
     queueMicrotask(() => {
-      if (!cancelled && service) void loadSections();
+      if (!cancelled && service) {
+        if (skipFirstRead.current) {
+          skipFirstRead.current = false;
+          return;
+        }
+        void loadSections();
+      }
     });
     return () => {
       cancelled = true;
@@ -212,7 +314,18 @@ export function GalleryPage({
 
   useEffect(() => {
     const sentinel = loadMoreSentinelRef.current;
-    if (!sentinel || !hasMoreChapters || !service) return;
+    if (
+      !sentinel ||
+      !hasMoreChapters ||
+      !service ||
+      isLoading ||
+      error ||
+      !hasLoaded ||
+      isReordering ||
+      activeImage ||
+      typeof IntersectionObserver === "undefined"
+    )
+      return;
     const observer = new IntersectionObserver(
       ([entry]) => {
         if (entry.isIntersecting) loadObservedSections();
@@ -221,10 +334,20 @@ export function GalleryPage({
     );
     observer.observe(sentinel);
     return () => observer.disconnect();
-  }, [hasMoreChapters, service]);
+  }, [
+    hasMoreChapters,
+    service,
+    isLoading,
+    error,
+    hasLoaded,
+    sections.length,
+    isReordering,
+    activeImage,
+  ]);
 
   useEffect(
     () => () => {
+      requestVersionRef.current += 1;
       for (const image of sectionsRef.current.flatMap(
         (section) => section.images,
       ))
@@ -233,21 +356,44 @@ export function GalleryPage({
     [],
   );
 
-  function resetGallery() {
-    requestVersionRef.current += 1;
-    chapterRequestsRef.current.clear();
-    sectionsLoadingRef.current = false;
-    for (const image of sectionsRef.current.flatMap(
-      (section) => section.images,
-    ))
-      URL.revokeObjectURL(image.url);
-    applySections([]);
-    setPreviewId(null);
-    setHasLoaded(false);
-    setHasMoreChapters(Boolean(service));
-    setLoadingChapterId(null);
-    setError(null);
-  }
+  useEffect(() => {
+    if (
+      !hasLoaded ||
+      isLoading ||
+      isReordering ||
+      error ||
+      search.trim() !== chapterSearch ||
+      !service?.download
+    )
+      return;
+    client.setQueryData<GallerySnapshot>(cacheKey, {
+      search: chapterSearch,
+      sort: gallerySort,
+      sections,
+      hasMore: hasMoreChapters,
+      hasLoaded,
+      scrollTop: scrollRef.current,
+      savedAt: Date.now(),
+    });
+  }, [
+    client,
+    cacheKey,
+    hasLoaded,
+    isLoading,
+    isReordering,
+    error,
+    search,
+    chapterSearch,
+    gallerySort,
+    sections,
+    hasMoreChapters,
+    service,
+  ]);
+  useLayoutEffect(() => {
+    if (!restoreRef.current || !hasLoaded || !mainRef.current) return;
+    mainRef.current.scrollTop = scrollRef.current;
+    restoreRef.current = false;
+  }, [hasLoaded, sections]);
 
   function changeSort(nextSort: SortMode) {
     if (nextSort === gallerySort) return;
@@ -258,6 +404,114 @@ export function GalleryPage({
   function openTopic(image: GalleryImage) {
     setPreviewId(null);
     onOpenTopic(image.chapterId, image.topicId);
+  }
+
+  const collideWithinTopic: CollisionDetection = (args) => {
+    const topicId = args.active.data.current?.topicId;
+    const hits = pointerWithin(args);
+    if (
+      hits.some(
+        (hit) =>
+          args.droppableContainers.find((c) => c.id === hit.id)?.data.current
+            ?.topicId !== topicId,
+      )
+    )
+      return [];
+    return closestCenter({
+      ...args,
+      droppableContainers: args.droppableContainers.filter(
+        (c) => c.data.current?.topicId === topicId,
+      ),
+    });
+  };
+
+  async function reorderImages({ active, over }: DragEndEvent) {
+    setActiveImage(null);
+    if (
+      !isEditing ||
+      !service?.moveRelative ||
+      !over ||
+      active.id === over.id ||
+      reorderingRef.current ||
+      sectionsLoadingRef.current ||
+      chapterRequestsRef.current.size
+    )
+      return;
+    const current = sectionsRef.current;
+    const section = current.find((s) =>
+      s.images.some((i) => i.id === active.id),
+    );
+    const from = section?.images.findIndex((i) => i.id === active.id) ?? -1;
+    const to = section?.images.findIndex((i) => i.id === over.id) ?? -1;
+    if (
+      !section ||
+      from < 0 ||
+      to < 0 ||
+      section.images[from].topicId !== section.images[to].topicId
+    )
+      return;
+    const moved = section.images[from];
+    const anchor = section.images[to];
+    const version = requestVersionRef.current;
+    reorderingRef.current = true;
+    setIsReordering(true);
+    setOrderError(null);
+    void client.invalidateQueries({ queryKey: cacheKey, refetchType: "none" });
+    applySections(
+      current.map((s) =>
+        s === section ? { ...s, images: arrayMove(s.images, from, to) } : s,
+      ),
+    );
+    try {
+      await service.moveRelative(moved.topicId, moved.id, anchor.id, to < from);
+    } catch (error) {
+      if (version === requestVersionRef.current) {
+        applySections(current);
+        setOrderError(
+          error instanceof Error
+            ? error.message
+            : "Nie udało się zapisać kolejności zdjęć. Przywrócono poprzednią kolejność.",
+        );
+      }
+      void client.invalidateQueries({
+        queryKey: cacheKey,
+        refetchType: "none",
+      });
+    } finally {
+      reorderingRef.current = false;
+      if (version === requestVersionRef.current) setIsReordering(false);
+    }
+  }
+
+  function imageFooter(image: GalleryImage) {
+    return (
+      <Link
+        to={topicPath(image.topicId)}
+        className="flex w-full items-start justify-between gap-3 bg-background p-3 text-left outline-none hover:bg-muted/30 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
+        onClick={(event) => {
+          if (
+            event.button !== 0 ||
+            event.metaKey ||
+            event.ctrlKey ||
+            event.shiftKey ||
+            event.altKey
+          )
+            return;
+          event.preventDefault();
+          openTopic(image);
+        }}
+      >
+        <span className="min-w-0">
+          <span className="block truncate text-sm font-medium">
+            {image.topicTitle}
+          </span>
+          <span className="block truncate text-xs text-muted-foreground">
+            Otwórz temat
+          </span>
+        </span>
+        <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
+      </Link>
+    );
   }
 
   async function requestNextInChapter(current: TopicImage) {
@@ -277,7 +531,16 @@ export function GalleryPage({
 
   return (
     <>
-      <main className={workspacePageClass}>
+      <main
+        ref={mainRef}
+        className={workspacePageClass}
+        onScroll={(event) => {
+          scrollRef.current = event.currentTarget.scrollTop;
+          client.setQueryData<GallerySnapshot>(cacheKey, (current) =>
+            current ? { ...current, scrollTop: scrollRef.current } : current,
+          );
+        }}
+      >
         <div className={workspaceContentClass}>
           <div>
             <WorkspaceBreadcrumb
@@ -297,6 +560,7 @@ export function GalleryPage({
               aria-label="Szukaj rozdziału w galerii"
               placeholder="Szukaj rozdziału…"
               value={search}
+              disabled={isReordering || Boolean(activeImage)}
               onChange={(event) => setSearch(event.target.value)}
               className="sm:max-w-sm"
             />
@@ -307,6 +571,7 @@ export function GalleryPage({
                     size="sm"
                     variant="outline"
                     aria-label="Sortowanie galerii"
+                    disabled={isReordering || Boolean(activeImage)}
                   />
                 }
               >
@@ -333,6 +598,11 @@ export function GalleryPage({
             </DropdownMenu>
           </div>
 
+          {orderError && (
+            <p role="alert" className="mt-4 text-sm text-destructive">
+              {orderError}
+            </p>
+          )}
           {!service ? (
             <div className="mt-8 rounded-xl border border-dashed py-12 text-center text-sm text-muted-foreground">
               Galeria wymaga skonfigurowanego Workera zdjęć.
@@ -357,60 +627,85 @@ export function GalleryPage({
                       </p>
                     </div>
                   </div>
-                  <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
-                    {section.images.map((image) => (
-                      <article
-                        key={image.id}
-                        className="group overflow-hidden rounded-xl border bg-background"
-                      >
-                        <button
-                          type="button"
-                          className="block aspect-4/3 w-full cursor-zoom-in overflow-hidden bg-muted/20 outline-none focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
-                          onClick={() => setPreviewId(image.id)}
+                  <DndContext
+                    sensors={sensors}
+                    collisionDetection={collideWithinTopic}
+                    onDragStart={({ active }) =>
+                      setActiveImage(
+                        section.images.find(
+                          (image) => image.id === active.id,
+                        ) ?? null,
+                      )
+                    }
+                    onDragCancel={() => setActiveImage(null)}
+                    onDragEnd={(event) => void reorderImages(event)}
+                  >
+                    <div className="grid grid-cols-2 gap-4 md:grid-cols-3 xl:grid-cols-4">
+                      {[
+                        ...new Set(
+                          section.images.map((image) => image.topicId),
+                        ),
+                      ].map((topicId) => (
+                        <SortableContext
+                          key={topicId}
+                          items={section.images
+                            .filter((i) => i.topicId === topicId)
+                            .map((i) => i.id)}
+                          strategy={rectSortingStrategy}
                         >
-                          <img
-                            src={image.url}
-                            alt={image.originalFilename}
-                            loading="lazy"
-                            className="size-full object-contain transition-transform duration-200 group-hover:scale-[1.02]"
-                          />
-                        </button>
-                        <Link
-                          to={topicPath(image.topicId)}
-                          className="flex w-full items-start justify-between gap-3 p-3 text-left outline-none hover:bg-muted/30 focus-visible:ring-3 focus-visible:ring-ring focus-visible:ring-inset"
-                          onClick={(event) => {
-                            if (
-                              event.button !== 0 ||
-                              event.metaKey ||
-                              event.ctrlKey ||
-                              event.shiftKey ||
-                              event.altKey
-                            )
-                              return;
-                            event.preventDefault();
-                            openTopic(image);
-                          }}
-                        >
-                          <span className="min-w-0">
-                            <span className="block truncate text-sm font-medium">
-                              {image.topicTitle}
-                            </span>
-                            <span className="block truncate text-xs text-muted-foreground">
-                              Otwórz temat
-                            </span>
-                          </span>
-                          <ArrowUpRight className="mt-0.5 size-4 shrink-0 text-muted-foreground" />
-                        </Link>
-                      </article>
-                    ))}
-                  </div>
+                          {section.images
+                            .filter((i) => i.topicId === topicId)
+                            .map((image) => (
+                              <SortableImage
+                                key={image.id}
+                                image={image}
+                                service={service}
+                                isEditing={isEditing}
+                                disabled={
+                                  isLoading ||
+                                  Boolean(loadingChapterId) ||
+                                  isReordering
+                                }
+                                canReorder={
+                                  Boolean(service?.moveRelative) &&
+                                  section.images.filter(
+                                    (i) => i.topicId === topicId,
+                                  ).length > 1
+                                }
+                                onOpen={() => setPreviewId(image.id)}
+                                footer={imageFooter(image)}
+                              />
+                            ))}
+                        </SortableContext>
+                      ))}
+                    </div>
+                    <DragOverlay adjustScale={false} dropAnimation={null}>
+                      {activeImage?.chapterId === section.chapterId && (
+                        <div className="pointer-events-none overflow-hidden rounded-xl border bg-background shadow-lg ring-2 ring-primary/40">
+                          <div className="aspect-4/3">
+                            <ImageContent
+                              image={activeImage}
+                              service={service}
+                              draggable={false}
+                              className="size-full object-contain"
+                            />
+                          </div>
+                          {imageFooter(activeImage)}
+                        </div>
+                      )}
+                    </DragOverlay>
+                  </DndContext>
                   {section.hasMore && (
                     <div className="mt-4">
                       <Button
                         loading={loadingChapterId === section.chapterId}
                         loadingText="Ładowanie…"
                         variant="outline"
-                        disabled={loadingChapterId === section.chapterId}
+                        disabled={
+                          Boolean(loadingChapterId) ||
+                          isReordering ||
+                          Boolean(activeImage)
+                        }
                         onClick={() => void loadChapter(section.chapterId)}
                       >
                         Pokaż więcej w rozdziale
@@ -457,26 +752,38 @@ export function GalleryPage({
                 className="mt-3"
                 variant="outline"
                 disabled={isLoading}
-                onClick={() => void loadSections()}
+                onClick={() =>
+                  void (failedChapterId
+                    ? loadChapter(failedChapterId)
+                    : loadSections())
+                }
               >
                 Spróbuj ponownie
               </Button>
             </div>
           )}
-          {hasMoreChapters && (
+          {hasMoreChapters && !error && (
             <div
               ref={loadMoreSentinelRef}
               className="flex h-24 items-center justify-center"
               aria-label="Ładowanie kolejnych rozdziałów"
             >
-              {isLoading && (
-                <LoaderCircle className="animate-spin text-muted-foreground" />
-              )}
+              <Button
+                type="button"
+                variant="outline"
+                loading={isLoading}
+                loadingText="Ładowanie rozdziałów…"
+                disabled={isLoading}
+                onClick={() => void loadSections()}
+              >
+                Pokaż więcej rozdziałów
+              </Button>
             </div>
           )}
         </div>
 
         <ImagePreviewDialog
+          imageService={service}
           images={images}
           previewId={previewId}
           onPreviewChange={setPreviewId}

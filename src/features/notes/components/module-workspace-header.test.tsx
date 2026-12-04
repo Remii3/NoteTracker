@@ -1,11 +1,18 @@
 // @vitest-environment jsdom
-import { act, cleanup, fireEvent, screen } from "@testing-library/react";
+import {
+  act,
+  cleanup,
+  fireEvent,
+  screen,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { useState, type ReactNode } from "react";
 import { render } from "@/test/render";
 import { ModuleWorkspace } from "./module-workspace";
 import { ResourceRouteContext } from "@/features/navigation/resource-route";
+import { memoryNotesRepository } from "../data/memory-notes-repository";
 import { initialChapters } from "../data/mock-data";
 import { AppHeaderActionsProvider } from "@/layout/app-header-actions";
 import { OverviewDescription } from "./overview-description";
@@ -233,4 +240,101 @@ it("shares editing mode across module, chapter and topic pages", async () => {
       })) as HTMLTextAreaElement
     ).value,
   ).toBe("Opis: chapter");
+});
+
+it("opens a chapter beyond the first sidebar page without redirecting the deep link", async () => {
+  const first = {
+    ...initialChapters[0],
+    id: "first",
+    slug: "first",
+    topics: [],
+    topicsCount: 0,
+    completedTopicsCount: 0,
+    topicsStatus: "idle" as const,
+  };
+  const active = {
+    ...first,
+    id: "unloaded",
+    slug: "unloaded",
+    title: "Dalszy rozdział",
+    position: 25000,
+  };
+  const repository = Object.create(memoryNotesRepository);
+  repository.listChapters = vi
+    .fn()
+    .mockRejectedValue(new Error("Do not fetch all chapters"));
+  repository.listChaptersPage = vi
+    .fn()
+    .mockImplementation(async (options: { chapterId?: string }) => ({
+      items: options.chapterId ? [active] : [first],
+      total: 25,
+      hasMore: !options.chapterId,
+    }));
+  repository.listChapterTopics = vi.fn().mockResolvedValue([]);
+  repository.getLearningSummary = vi.fn().mockResolvedValue({
+    completedChapters: 0,
+    completedTopics: 0,
+    totalChapters: 25,
+    totalTopics: 0,
+    nextTopic: null,
+  });
+  const router = createMemoryRouter(
+    [
+      {
+        element: (
+          <ResourceRouteContext.Provider
+            value={{ moduleId: "module", chapterId: "unloaded" }}
+          >
+            <ModuleWorkspace
+              moduleId="module"
+              repository={repository}
+              initialChapters={[]}
+              loadOnMount
+            />
+          </ResourceRouteContext.Provider>
+        ),
+        children: [
+          {
+            path: "/c/:chapterId",
+            handle: { activeView: "notes" },
+            element: <div>Active chapter page</div>,
+          },
+        ],
+      },
+    ],
+    { initialEntries: ["/c/unloaded"] },
+  );
+  render(<RouterProvider router={router} />);
+  await waitFor(() =>
+    expect(repository.listChaptersPage).toHaveBeenCalledWith({
+      chapterId: "unloaded",
+    }),
+  );
+  expect(await screen.findByText("Active chapter page")).toBeTruthy();
+  expect(router.state.location.pathname).toBe("/c/unloaded");
+  expect(repository.listChapters).not.toHaveBeenCalled();
+});
+
+it("offers the shared preview/edit toggle in the gallery", () => {
+  const router = createMemoryRouter(
+    [
+      {
+        element: <ModuleWorkspace moduleId="module" initialChapters={[]} />,
+        children: [
+          {
+            path: "/m/:moduleSlug/gallery",
+            handle: { activeView: "gallery", showHeader: true },
+            element: <div>Gallery page</div>,
+          },
+        ],
+      },
+    ],
+    { initialEntries: ["/m/module/gallery"] },
+  );
+  render(<RouterProvider router={router} />);
+  const edit = screen.getByRole("button", { name: "Włącz tryb edycji" });
+  fireEvent.click(edit);
+  expect(edit.getAttribute("aria-pressed")).toBe("true");
+  fireEvent.click(screen.getByRole("button", { name: "Włącz tryb podglądu" }));
+  expect(edit.getAttribute("aria-pressed")).toBe("false");
 });

@@ -209,7 +209,7 @@ export function TopicQuestionsSection({
           }
         />
       )}
-      {resource.hasNextPage && (
+      {resource.hasNextPage && !resource.isError && (
         <div className="mt-4 flex flex-col items-center gap-2">
           <p className="text-xs text-muted-foreground">
             Wyświetlono {questions.length} z {total} pytań
@@ -221,7 +221,9 @@ export function TopicQuestionsSection({
             loading={resource.isFetchingNextPage}
             loadingText="Ładowanie pytań…"
             disabled={resource.isFetching || removing !== null}
-            onClick={() => void resource.fetchNextPage()}
+            onClick={() =>
+              void resource.fetchNextPage({ cancelRefetch: false })
+            }
           >
             <ChevronDown /> Zobacz więcej
           </Button>
