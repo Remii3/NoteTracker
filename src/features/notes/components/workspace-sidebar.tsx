@@ -50,8 +50,8 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Chapter } from "../types/model";
 import { Input } from "@/components/ui/input";
+import { sidebarChaptersHeaderRowClassName } from "./sidebar-row-styles";
 import { VirtualSidebarTree } from "./virtual-sidebar-tree";
-import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = {
   pinnedChapterId?: string;
@@ -347,7 +347,7 @@ export function WorkspaceSidebar({
         )}
       </nav>
       <SidebarHeader className="gap-2 border-b p-2">
-        <div className="flex items-center gap-1">
+        <div className={sidebarChaptersHeaderRowClassName}>
           <span className="mr-auto text-xs font-medium text-sidebar-foreground/70">
             Rozdziały
           </span>
@@ -606,28 +606,24 @@ export function WorkspaceSidebar({
                     />
                   )}
                   <SidebarMenu>
-                    {isSearching && (
+                    {(isSearching || isLoading) && (
                       <li
-                        className="space-y-2 px-1 py-1"
-                        aria-label="Wyszukiwanie rozdziałów"
+                        role="status"
+                        aria-busy="true"
+                        aria-label={
+                          isSearching
+                            ? "Wyszukiwanie rozdziałów"
+                            : "Ładowanie rozdziałów"
+                        }
                       >
-                        {Array.from({ length: 4 }, (_, index) => (
-                          <div
-                            key={index}
-                            className="flex h-8 items-center gap-2 px-2"
-                          >
-                            <Skeleton className="size-4 shrink-0 rounded-sm" />
-                            <Skeleton
-                              className={
-                                index % 2 === 0 ? "h-3 w-32" : "h-3 w-24"
-                              }
-                            />
-                            <Skeleton className="ml-auto h-3 w-7" />
-                          </div>
-                        ))}
+                        <SidebarChapterRowsSkeleton
+                          showDragHandle={
+                            isEditing && sortMode === "manual" && !hasSearch
+                          }
+                          showActions={isEditing}
+                        />
                       </li>
                     )}
-                    {isLoading && <SidebarChaptersSkeleton />}
                   </SidebarMenu>
                 </DndContext>
               </SidebarGroupContent>
@@ -662,14 +658,6 @@ export function WorkspaceSidebar({
         />
       </div>
     </>
-  );
-}
-
-function SidebarChaptersSkeleton() {
-  return (
-    <li role="status" aria-busy="true" aria-label="Ładowanie rozdziałów">
-      <SidebarChapterRowsSkeleton />
-    </li>
   );
 }
 

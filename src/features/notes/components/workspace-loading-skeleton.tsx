@@ -4,12 +4,11 @@ import {
 } from "@/features/notes/components/workspace-page-styles";
 import { ChapterOverviewSkeleton } from "./chapter-overview";
 import { cn } from "cn";
-import { SidebarMenuSub } from "@/components/ui/sidebar";
 import {
   sidebarRowClassName,
+  sidebarChaptersHeaderRowClassName,
   sidebarDragHandleClassName,
   sidebarRowActionClassName,
-  editableTopicListClassName,
 } from "./sidebar-row-styles";
 import type { ReactNode } from "react";
 import { Skeleton } from "@/components/ui/skeleton";
@@ -566,28 +565,45 @@ export function SidebarTopicsSkeleton({
     </div>
   );
 }
-export function SidebarChapterRowsSkeleton() {
+export function SidebarChapterRowsSkeleton({
+  showDragHandle = true,
+  showActions = true,
+}: {
+  showDragHandle?: boolean;
+  showActions?: boolean;
+}) {
   return (
     <div className="space-y-1" aria-hidden="true">
       {[0, 1, 2, 3].map((index) => (
-        <div key={index}>
-          <div className="flex h-9 min-w-0 items-center gap-2 px-2 md:h-8">
-            <div className="grid size-9 shrink-0 place-items-center md:size-6">
+        <div key={index} className={sidebarRowClassName}>
+          {showDragHandle && (
+            <div className={sidebarDragHandleClassName}>
               <Skeleton className="size-4" />
             </div>
-            <Skeleton className="size-4 shrink-0 rounded-sm" />
-            <Skeleton className="h-4 min-w-0 flex-1" />
-            <Skeleton className="h-3 w-6 shrink-0" />
-            <Skeleton className="size-4 shrink-0" />
-            <Skeleton className="size-6 shrink-0" />
-          </div>
-          {index === 0 && (
-            <SidebarMenuSub className={editableTopicListClassName}>
-              <li>
-                <SidebarTopicsSkeleton />
-              </li>
-            </SidebarMenuSub>
           )}
+          <Skeleton className="size-4 shrink-0 rounded-[4px]" />
+          <div className="flex h-8 min-w-0 flex-1 items-center">
+            <Skeleton className={index % 2 ? "h-3.5 w-2/3" : "h-3.5 w-4/5"} />
+          </div>
+          <Skeleton className="h-3 w-6 shrink-0" />
+          {showActions && (
+            <div
+              className={cn(
+                "grid shrink-0 place-items-center",
+                sidebarRowActionClassName,
+              )}
+            >
+              <Skeleton className="h-1 w-4 rounded-sm" />
+            </div>
+          )}
+          <div
+            className={cn(
+              "grid shrink-0 place-items-center",
+              sidebarRowActionClassName,
+            )}
+          >
+            <Skeleton className="size-3" />
+          </div>
         </div>
       ))}
     </div>
@@ -632,7 +648,7 @@ export function ModuleSidebarSkeleton({
         ))}
       </div>
       <div className="shrink-0 space-y-2 border-b p-2">
-        <div className="flex h-8 items-center gap-2">
+        <div className={sidebarChaptersHeaderRowClassName}>
           <span className="mr-auto text-xs font-medium text-sidebar-foreground/70">
             Rozdziały
           </span>

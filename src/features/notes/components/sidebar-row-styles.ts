@@ -5,3 +5,6 @@ export const sidebarDragHandleClassName =
   "grid size-9 shrink-0 place-items-center md:size-6";
 export const sidebarRowActionClassName = "size-9 md:size-6";
 export const editableTopicListClassName = "ml-[3.75rem] md:ml-5";
+
+// Keep header actions in the same position while the module is resolving.
+export const sidebarChaptersHeaderRowClassName = "flex h-8 items-center gap-1";
