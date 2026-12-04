@@ -112,6 +112,8 @@ function AppLayoutFrame({
 }: AppLayoutProps) {
   const [headerActionsTarget, setHeaderActionsTarget] =
     useState<HTMLDivElement | null>(null);
+  const [headerCenterTarget, setHeaderCenterTarget] =
+    useState<HTMLDivElement | null>(null);
   const navigate = useNavigate();
   const [footer, setFooter] = useState<HTMLDivElement | null>(null);
   const [footerHeight, setFooterHeight] = useState<number>();
@@ -148,11 +150,18 @@ function AppLayoutFrame({
             {accountMenu(() => navigate("/settings"))}
           </SidebarFooter>
         </Sidebar>
-        <AppHeaderActionsProvider target={headerActionsTarget}>
+        <AppHeaderActionsProvider
+          target={headerActionsTarget}
+          centerTarget={headerCenterTarget}
+        >
           <SidebarInset className="h-svh max-h-svh min-w-0 overflow-hidden">
-            <header className="relative z-30 flex h-14 shrink-0 items-center border-b bg-background/95 px-2 backdrop-blur sm:px-6 justify-between">
-              <SidebarTrigger className="shrink-0 focus-visible:ring-2 focus-visible:ring-ring/70 mr-2" />
-              <div className="flex min-w-0 items-center gap-2 sm:gap-3">
+            <header className="relative z-30 grid h-14 shrink-0 grid-cols-[auto_minmax(0,1fr)_auto] items-center border-b bg-background/95 px-2 backdrop-blur sm:px-6 md:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
+              <SidebarTrigger className="shrink-0 justify-self-start focus-visible:ring-2 focus-visible:ring-ring/70 mr-2" />
+              <div
+                ref={setHeaderCenterTarget}
+                className="flex min-w-0 items-center justify-center"
+              />
+              <div className="flex min-w-0 items-center justify-self-end gap-2 sm:gap-3">
                 {header}
                 <div
                   ref={setHeaderActionsTarget}

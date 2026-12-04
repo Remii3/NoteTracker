@@ -1,10 +1,11 @@
 import type { Chapter, NoteContent, Topic } from "../types/model";
 import {
   workspaceContentClass,
-  workspacePageClass,
   workspaceTitleClass,
 } from "@/features/notes/components/workspace-page-styles";
 
+import { workspacePageClass } from "./workspace-page-styles";
+import { TopicSectionNavigation } from "./topic-section-navigation";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NoteTextSkeleton } from "./workspace-loading-skeleton";
@@ -80,7 +81,16 @@ export function TopicPage({
               Ukończone
             </label>
           </div>
-          <section>
+          <TopicSectionNavigation
+            key={topic.id}
+            showQuestions={Boolean(questionsRepository)}
+          />
+          <section
+            data-topic-section="note"
+            tabIndex={-1}
+            aria-label="Notatka tematu"
+            className="outline-none"
+          >
             {isEditing ? (
               <>
                 <div className="mb-4 flex items-center gap-3">
@@ -133,23 +143,37 @@ export function TopicPage({
               </div>
             )}
           </section>
-          <TopicImagesSection
-            key={topic.id}
-            topicId={topic.id}
-            isEditing={isEditing}
-            service={imagesService}
-            galleryHref={`${modulePath(moduleId, "gallery")}?${new URLSearchParams({ topic: topic.id, q: topic.title })}`}
-          />
-          <TopicQuestionsSection
-            questionsHref={`${modulePath(moduleId, "questions")}?${new URLSearchParams({ chapter: chapter.id, topic: topic.id })}`}
-            key={`questions-${topic.id}`}
-            chapter={chapter}
-            topic={topic}
-            isEditing={isEditing}
-            chapters={chapters}
-            repository={questionsRepository}
-            loadTopics={loadChapterTopics}
-          />
+          <div
+            data-topic-section="images"
+            tabIndex={-1}
+            aria-label="Zdjęcia tematu"
+            className="outline-none"
+          >
+            <TopicImagesSection
+              key={topic.id}
+              topicId={topic.id}
+              isEditing={isEditing}
+              service={imagesService}
+              galleryHref={`${modulePath(moduleId, "gallery")}?${new URLSearchParams({ topic: topic.id, q: topic.title })}`}
+            />
+          </div>
+          <div
+            data-topic-section="questions"
+            tabIndex={-1}
+            aria-label="Pytania tematu"
+            className="outline-none"
+          >
+            <TopicQuestionsSection
+              questionsHref={`${modulePath(moduleId, "questions")}?${new URLSearchParams({ chapter: chapter.id, topic: topic.id })}`}
+              key={`questions-${topic.id}`}
+              chapter={chapter}
+              topic={topic}
+              isEditing={isEditing}
+              chapters={chapters}
+              repository={questionsRepository}
+              loadTopics={loadChapterTopics}
+            />
+          </div>
         </div>
       ) : (
         <div className="grid min-h-[70dvh] place-items-center">

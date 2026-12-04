@@ -9,7 +9,7 @@ import {
 import { afterEach, expect, it, vi } from "vitest";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { AppLayout, AppLayoutHost } from "./app-layout";
-import { AppHeaderActions } from "./app-header-actions";
+import { AppHeaderActions, AppHeaderCenter } from "./app-header-actions";
 
 vi.mock("@/hooks/use-mobile", () => ({ useIsMobile: () => false }));
 vi.mock("@/features/theme", () => ({
@@ -25,6 +25,9 @@ function Page({ name }: { name: string }) {
       header={<span>{name} header</span>}
       accountMenu={(open) => <button onClick={open}>Account</button>}
     >
+      <AppHeaderCenter>
+        <nav aria-label={`${name} sections`}>Sections</nav>
+      </AppHeaderCenter>
       <AppHeaderActions>
         <button>{name} action</button>
       </AppHeaderActions>
@@ -59,7 +62,14 @@ it("navigates to global settings without remounting the shell", async () => {
     screen.getByRole("navigation", { name: "Module navigation" }),
   ).toBeTruthy();
   expect(screen.queryByText("Global links")).toBeNull();
-  expect(screen.getByRole("button", { name: "Module action" })).toBeTruthy();
+  const action = screen.getByRole("button", { name: "Module action" });
+  const sections = screen.getByRole("navigation", { name: "Module sections" });
+  expect(action.closest("header")).toBe(header);
+  expect(sections.closest("header")).toBe(header);
+  expect(sections.parentElement).not.toBe(action.parentElement);
+  expect(
+    screen.queryByRole("navigation", { name: "Global sections" }),
+  ).toBeNull();
 });
 
 it("keeps available controls and content visible during a lazy transition", async () => {

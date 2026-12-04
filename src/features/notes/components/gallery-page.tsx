@@ -26,7 +26,7 @@ import {
 } from "@/features/notes/components/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import { topicPath } from "@/features/navigation/paths";
-import { Link } from "react-router";
+import { Link, useSearchParams } from "react-router";
 import { ArrowUpDown, ArrowUpRight, Images } from "lucide-react";
 import {
   DropdownMenu,
@@ -42,14 +42,7 @@ import type {
   TopicImagesService,
 } from "../data/topic-images-service";
 import type { GalleryImage, TopicImage } from "../types/topic-image";
-import {
-  useEffect,
-  useEffectEvent,
-  useLayoutEffect,
-  useMemo,
-  useRef,
-  useState,
-} from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 
 import { Button } from "@/components/ui/button";
 import { pluralizePl } from "@/lib/pluralize-pl";
@@ -69,6 +62,7 @@ const SORT_LABELS: Record<SortMode, string> = {
 };
 
 type GallerySnapshot = {
+  page: number;
   search: string;
   sort: SortMode;
   sections: GalleryChapterSection[];
@@ -95,6 +89,27 @@ export function GalleryPage({
   onOpenTopic,
 }: Props) {
   const client = useQueryClient();
+  const [params, setParams] = useSearchParams();
+  const rawPage = params.get("page") ?? "1";
+  const pageNumber =
+    /^[1-9]\d*$/.test(rawPage) && Number.isSafeInteger(Number(rawPage))
+      ? Number(rawPage)
+      : 1;
+  const previousPage = useRef(pageNumber);
+  function goToPage(nextPage: number, replace = false) {
+    if (nextPage === pageNumber) return;
+    resetGallery();
+    setParams(
+      (current) => {
+        const next = new URLSearchParams(current);
+        if (nextPage === 1) next.delete("page");
+        else next.set("page", String(nextPage));
+        return next;
+      },
+      { replace },
+    );
+  }
+
   const sensors = useSensors(
     useSensor(PointerSensor),
     useSensor(KeyboardSensor, {
@@ -113,9 +128,16 @@ export function GalleryPage({
     const cached = client.getQueryData<GallerySnapshot>(cacheKey);
     if (!cached) return undefined;
     return !client.getQueryState(cacheKey)?.isInvalidated &&
-      Date.now() - cached.savedAt < 300000
+      Date.now() - cached.savedAt < 300000 &&
+      (cached.page ?? 1) === pageNumber
       ? cached
-      : { ...cached, sections: [], hasLoaded: false, hasMore: true };
+      : {
+          ...cached,
+          sections: [],
+          hasLoaded: false,
+          hasMore: true,
+          scrollTop: (cached.page ?? 1) === pageNumber ? cached.scrollTop : 0,
+        };
   });
   const mainRef = useRef<HTMLElement>(null);
   const scrollRef = useRef(initial?.scrollTop ?? 0);
@@ -139,7 +161,6 @@ export function GalleryPage({
   const sectionsRef = useRef(sections);
   const requestVersionRef = useRef(0);
   const sectionsLoadingRef = useRef(false);
-  const loadMoreSentinelRef = useRef<HTMLDivElement>(null);
   const chapterRequestsRef = useRef(new Map<string, Promise<GalleryImage[]>>());
   const images = useMemo(
     () => sections.flatMap((section) => section.images),
@@ -155,7 +176,7 @@ export function GalleryPage({
     if (!service || sectionsLoadingRef.current || reorderingRef.current)
       return [];
     const requestVersion = requestVersionRef.current;
-    const chapterOffset = sectionsRef.current.length;
+    const chapterOffset = (pageNumber - 1) * CHAPTER_PAGE_SIZE;
     sectionsLoadingRef.current = true;
     setIsLoading(true);
     setError(null);
@@ -175,11 +196,7 @@ export function GalleryPage({
           URL.revokeObjectURL(image.url);
         return [];
       }
-      applySections(
-        chapterOffset
-          ? [...sectionsRef.current, ...page.sections]
-          : page.sections,
-      );
+      applySections(page.sections);
       setHasMoreChapters(page.hasMore);
       return page.sections;
     } catch (caughtError) {
@@ -283,6 +300,11 @@ export function GalleryPage({
     let cancelled = false;
     queueMicrotask(() => {
       if (!cancelled && service) {
+        if (previousPage.current !== pageNumber) {
+          previousPage.current = pageNumber;
+          skipFirstRead.current = false;
+          resetGallery();
+        }
         if (skipFirstRead.current) {
           skipFirstRead.current = false;
           return;
@@ -295,55 +317,19 @@ export function GalleryPage({
     };
     // Pierwsza paczka jest pobierana po zmianie modułu, usługi, sortowania lub wyszukiwania.
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [gallerySort, chapterSearch, moduleId, service]);
+  }, [gallerySort, chapterSearch, moduleId, service, pageNumber]);
 
   useEffect(() => {
     const timeout = setTimeout(() => {
       const nextSearch = search.trim();
       if (nextSearch === chapterSearch) return;
       resetGallery();
+      goToPage(1, true);
       setChapterSearch(nextSearch);
     }, 300);
     return () => clearTimeout(timeout);
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [search, chapterSearch]);
-
-  const loadObservedSections = useEffectEvent(() => {
-    void loadSections();
-  });
-
-  useEffect(() => {
-    const sentinel = loadMoreSentinelRef.current;
-    if (
-      !sentinel ||
-      !hasMoreChapters ||
-      !service ||
-      isLoading ||
-      error ||
-      !hasLoaded ||
-      isReordering ||
-      activeImage ||
-      typeof IntersectionObserver === "undefined"
-    )
-      return;
-    const observer = new IntersectionObserver(
-      ([entry]) => {
-        if (entry.isIntersecting) loadObservedSections();
-      },
-      { rootMargin: "300px 0px" },
-    );
-    observer.observe(sentinel);
-    return () => observer.disconnect();
-  }, [
-    hasMoreChapters,
-    service,
-    isLoading,
-    error,
-    hasLoaded,
-    sections.length,
-    isReordering,
-    activeImage,
-  ]);
 
   useEffect(
     () => () => {
@@ -358,6 +344,7 @@ export function GalleryPage({
 
   useEffect(() => {
     if (
+      previousPage.current !== pageNumber ||
       !hasLoaded ||
       isLoading ||
       isReordering ||
@@ -367,6 +354,7 @@ export function GalleryPage({
     )
       return;
     client.setQueryData<GallerySnapshot>(cacheKey, {
+      page: pageNumber,
       search: chapterSearch,
       sort: gallerySort,
       sections,
@@ -388,6 +376,7 @@ export function GalleryPage({
     sections,
     hasMoreChapters,
     service,
+    pageNumber,
   ]);
   useLayoutEffect(() => {
     if (!restoreRef.current || !hasLoaded || !mainRef.current) return;
@@ -398,6 +387,7 @@ export function GalleryPage({
   function changeSort(nextSort: SortMode) {
     if (nextSort === gallerySort) return;
     resetGallery();
+    goToPage(1, true);
     setGallerySort(nextSort);
   }
 
@@ -522,10 +512,6 @@ export function GalleryPage({
     if (!section || section.images.at(-1)?.id !== image.id) return null;
     if (section.hasMore)
       return (await loadChapter(section.chapterId))[0]?.id ?? false;
-    if (images.at(-1)?.id === image.id && hasMoreChapters) {
-      const nextSections = await loadSections();
-      return nextSections[0]?.images[0]?.id ?? false;
-    }
     return null;
   }
 
@@ -719,14 +705,18 @@ export function GalleryPage({
             <div className="mt-8 rounded-xl border border-dashed py-14 text-center">
               <Images className="mx-auto size-8 text-muted-foreground" />
               <p className="mt-3 font-medium">
-                {chapterSearch
-                  ? "Nie znaleziono rozdziałów ze zdjęciami"
-                  : "Nie masz jeszcze żadnych zdjęć"}
+                {pageNumber > 1
+                  ? "Na tej stronie nie ma rozdziałów ze zdjęciami"
+                  : chapterSearch
+                    ? "Nie znaleziono rozdziałów ze zdjęciami"
+                    : "Nie masz jeszcze żadnych zdjęć"}
               </p>
               <p className="mt-1 text-sm text-muted-foreground">
-                {chapterSearch
-                  ? "Spróbuj wpisać inną nazwę rozdziału."
-                  : "Dodaj zdjęcie w wybranym temacie, a pojawi się ono w galerii."}
+                {pageNumber > 1
+                  ? "Wróć do poprzedniej strony."
+                  : chapterSearch
+                    ? "Spróbuj wpisać inną nazwę rozdziału."
+                    : "Dodaj zdjęcie w wybranym temacie, a pojawi się ono w galerii."}
               </p>
             </div>
           ) : null}
@@ -762,23 +752,44 @@ export function GalleryPage({
               </Button>
             </div>
           )}
-          {hasMoreChapters && !error && (
-            <div
-              ref={loadMoreSentinelRef}
-              className="flex h-24 items-center justify-center"
-              aria-label="Ładowanie kolejnych rozdziałów"
+          {service && (pageNumber > 1 || hasMoreChapters) && (
+            <nav
+              aria-label="Paginacja rozdziałów galerii"
+              className="mt-8 flex items-center justify-center gap-3"
             >
               <Button
-                type="button"
                 variant="outline"
-                loading={isLoading}
-                loadingText="Ładowanie rozdziałów…"
-                disabled={isLoading}
-                onClick={() => void loadSections()}
+                disabled={
+                  pageNumber === 1 ||
+                  isLoading ||
+                  isReordering ||
+                  Boolean(activeImage)
+                }
+                onClick={() => goToPage(pageNumber - 1)}
               >
-                Pokaż więcej rozdziałów
+                Poprzednia
               </Button>
-            </div>
+              <span
+                className="text-sm text-muted-foreground"
+                aria-live="polite"
+              >
+                Strona {pageNumber}
+              </span>
+              <Button
+                variant="outline"
+                disabled={
+                  !hasLoaded ||
+                  !hasMoreChapters ||
+                  Boolean(error) ||
+                  isLoading ||
+                  isReordering ||
+                  Boolean(activeImage)
+                }
+                onClick={() => goToPage(pageNumber + 1)}
+              >
+                Następna
+              </Button>
+            </nav>
           )}
         </div>
 
