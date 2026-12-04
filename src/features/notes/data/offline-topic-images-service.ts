@@ -52,6 +52,31 @@ export class OfflineTopicImagesService implements TopicImagesService {
     }
   }
 
+  async listPage(topicId: string, offset: number, limit: number) {
+    try {
+      return await this.online.listPage(topicId, offset, limit);
+    } catch (error) {
+      const [records, snapshot] = await Promise.all([
+        readOfflineTopicImages(this.userId, topicId),
+        this.offline.get(this.moduleId),
+      ]);
+      if (!snapshot?.includesImages) throw error;
+      records.sort(
+        (a, b) =>
+          a.metadata.position - b.metadata.position ||
+          a.metadata.id.localeCompare(b.metadata.id),
+      );
+      return {
+        images: records.slice(offset, offset + limit).map((record) => ({
+          ...record.metadata,
+          url: URL.createObjectURL(record.blob),
+        })),
+        total: records.length,
+        hasMore: offset + limit < records.length,
+      };
+    }
+  }
+
   listGallerySections(
     ...args: Parameters<TopicImagesService["listGallerySections"]>
   ): Promise<GallerySectionsPage> {

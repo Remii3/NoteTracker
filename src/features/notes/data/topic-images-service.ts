@@ -17,6 +17,12 @@ export type GalleryImagesPage = {
   total: number;
 };
 
+export type TopicImagesPage = {
+  images: TopicImage[];
+  total: number;
+  hasMore: boolean;
+};
+
 export type GalleryChapterSection = {
   chapterId: string;
   chapterSlug: string;
@@ -34,6 +40,11 @@ export type GallerySectionsPage = {
 export interface TopicImagesService {
   download?(imageId: string): Promise<Blob>;
   list(topicId: string): Promise<TopicImage[]>;
+  listPage(
+    topicId: string,
+    offset: number,
+    limit: number,
+  ): Promise<TopicImagesPage>;
   listGallerySections(
     moduleId: string,
     sortMode: SortMode,

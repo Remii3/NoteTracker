@@ -1,4 +1,5 @@
-import { useRef, useState } from "react";
+import { useEffect, useRef, useState } from "react";
+import { Link } from "react-router";
 import {
   closestCenter,
   DndContext,
@@ -43,12 +44,15 @@ type Props = {
   topicId: string;
   isEditing: boolean;
   service?: TopicImagesService;
+  galleryHref?: string;
+  loadAll?: boolean;
 };
 
 type SortableImageProps = {
   image: TopicImage;
   isEditing: boolean;
   disabled: boolean;
+  canReorder: boolean;
   isRemoving: boolean;
   onOpen: () => void;
   onRemove: () => void;
@@ -58,6 +62,7 @@ function SortableImage({
   image,
   isEditing,
   disabled,
+  canReorder,
   isRemoving,
   onOpen,
   onRemove,
@@ -72,7 +77,7 @@ function SortableImage({
     isDragging,
   } = useSortable({
     id: image.id,
-    disabled: !isEditing || disabled,
+    disabled: !isEditing || disabled || !canReorder,
     transition: { duration: 120, easing: "ease-out" },
   });
   return (
@@ -108,7 +113,12 @@ function SortableImage({
             variant="outline"
             size="icon-sm"
             className="absolute top-2 left-2 grid size-8 touch-none cursor-grab opacity-100 sm:opacity-0 sm:disabled:opacity-0 sm:group-hover/image:opacity-100 sm:group-hover/image:disabled:opacity-50 sm:focus-visible:opacity-100 active:cursor-grabbing"
-            disabled={disabled}
+            disabled={disabled || !canReorder}
+            title={
+              !canReorder
+                ? "Rozwiń wszystkie zdjęcia, aby zmienić kolejność"
+                : undefined
+            }
             aria-label={`Przeciągnij ${image.originalFilename}, aby zmienić kolejność`}
             {...attributes}
             {...listeners}
@@ -134,7 +144,13 @@ function SortableImage({
   );
 }
 
-export function TopicImagesSection({ topicId, isEditing, service }: Props) {
+export function TopicImagesSection({
+  topicId,
+  isEditing,
+  service,
+  galleryHref,
+  loadAll = false,
+}: Props) {
   const inputRef = useRef<HTMLInputElement>(null);
   const [previewId, setPreviewId] = useState<string | null>(null);
   const [pendingDelete, setPendingDelete] = useState<TopicImage | null>(null);
@@ -147,7 +163,15 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
   );
   const {
     error,
+    canRetry,
     images,
+    total,
+    hasLoaded,
+    hasMore,
+    isBusy,
+    isLoadingMore,
+    loadMore,
+    retry,
     isLoading,
     isReordering,
     isUploading,
@@ -156,6 +180,10 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
     reorder,
     upload,
   } = useTopicImages(service, topicId);
+
+  useEffect(() => {
+    if (loadAll && hasMore && !isBusy && !error) void loadMore();
+  }, [loadAll, hasMore, isBusy, error, loadMore]);
 
   async function uploadFiles(files: File[]) {
     const result = await upload(files);
@@ -199,16 +227,26 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
     <section aria-label="Zdjęcia tematu">
       <div className="mb-4 flex items-center justify-between gap-4">
         <div>
-          <h3 className="font-semibold">Zdjęcia</h3>
+          <h2 className="font-semibold">Zdjęcia</h2>
           <p className="text-sm text-muted-foreground">
-            {images.length}{" "}
-            {pluralizePl(images.length, {
-              one: "zdjęcie",
-              few: "zdjęcia",
-              many: "zdjęć",
-              other: "zdjęcia",
-            })}{" "}
-            w tym temacie
+            {isLoading ? (
+              "Ładowanie zdjęć…"
+            ) : !service ? (
+              "Zdjęcia są niedostępne"
+            ) : !hasLoaded ? (
+              "Nie udało się wczytać zdjęć"
+            ) : (
+              <>
+                {total}{" "}
+                {pluralizePl(total, {
+                  one: "zdjęcie",
+                  few: "zdjęcia",
+                  many: "zdjęć",
+                  other: "zdjęcia",
+                })}{" "}
+                w tym temacie
+              </>
+            )}
           </p>
         </div>
         {isEditing && (
@@ -218,7 +256,7 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
             type="button"
             variant="default"
             size="sm"
-            disabled={isUploading || !service}
+            disabled={isBusy || !hasLoaded || !service}
             onClick={() => inputRef.current?.click()}
           >
             <ImagePlus />
@@ -242,19 +280,30 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
       />
 
       {error && (
-        <p role="alert" className="mb-4 text-sm text-destructive">
-          {error}
-        </p>
+        <div role="alert" className="mb-4 space-y-2 text-sm text-destructive">
+          <p>{error}</p>
+          {canRetry && (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={isBusy}
+              onClick={() => void retry()}
+            >
+              Spróbuj ponownie
+            </Button>
+          )}
+        </div>
       )}
 
       <div role="group" aria-label="Lista zdjęć">
         {isLoading ? (
           <div
             aria-label="Ładowanie zdjęć"
-            className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3"
+            className="grid grid-cols-2 gap-4 lg:grid-cols-4"
           >
-            {Array.from({ length: 3 }, (_, index) => (
-              <Skeleton key={index} className="aspect-4/3 rounded-lg" />
+            {Array.from({ length: 8 }, (_, index) => (
+              <Skeleton key={index} className="aspect-4/3 rounded-xl" />
             ))}
           </div>
         ) : (
@@ -275,15 +324,14 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
                   items={images.map((image) => image.id)}
                   strategy={rectSortingStrategy}
                 >
-                  <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+                  <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
                     {images.map((image) => (
                       <SortableImage
                         key={image.id}
                         image={image}
                         isEditing={isEditing}
-                        disabled={
-                          isUploading || isReordering || Boolean(removingId)
-                        }
+                        disabled={isBusy}
+                        canReorder={!hasMore}
                         isRemoving={removingId === image.id}
                         onOpen={() => setPreviewId(image.id)}
                         onRemove={() => setPendingDelete(image)}
@@ -306,7 +354,7 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
               </DndContext>
             )}
 
-            {images.length === 0 && (
+            {hasLoaded && !error && service && images.length === 0 && (
               <div className="rounded-xl border border-dashed p-6 text-center text-sm text-muted-foreground">
                 Ten temat nie ma jeszcze żadnych zdjęć
               </div>
@@ -314,6 +362,35 @@ export function TopicImagesSection({ topicId, isEditing, service }: Props) {
           </>
         )}
       </div>
+
+      <div className="mt-4 flex flex-wrap items-center gap-3">
+        {hasMore && (
+          <Button
+            type="button"
+            variant="outline"
+            size="sm"
+            loading={isLoadingMore}
+            loadingText="Ładowanie…"
+            disabled={isBusy}
+            onClick={() => void loadMore()}
+          >
+            Pokaż kolejne zdjęcia ({images.length} z {total})
+          </Button>
+        )}
+        {galleryHref && service && (
+          <Link
+            to={galleryHref}
+            className="text-sm font-medium underline-offset-4 hover:underline"
+          >
+            Zobacz wszystkie zdjęcia tematu w galerii
+          </Link>
+        )}
+      </div>
+      {isEditing && hasMore && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Rozwiń wszystkie zdjęcia, aby zmienić ich kolejność.
+        </p>
+      )}
 
       <ImagePreviewDialog
         images={images}

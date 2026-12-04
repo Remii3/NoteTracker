@@ -15,16 +15,24 @@ const state = vi.hoisted(() => ({
   images: [] as TopicImage[],
   upload: vi.fn(),
   isUploading: false,
+  isLoading: false,
+  error: null as string | null,
+  hasLoaded: true,
+  hasMore: false,
+  isBusy: false,
+  loadMore: vi.fn(),
+  retry: vi.fn(),
 }));
 vi.mock("../hooks/use-topic-images", () => ({
   useTopicImages: () => ({
-    ...state,
-    isLoading: false,
+    total: state.images.length,
+    isLoadingMore: false,
+    canRetry: true,
     isReordering: false,
     removingId: null,
-    error: null,
     remove: vi.fn(),
     reorder: vi.fn(),
+    ...state,
   }),
 }));
 vi.mock("@/components/ui/toast-manager", () => ({ toast: { add: vi.fn() } }));
@@ -44,9 +52,67 @@ const image: TopicImage = {
 beforeEach(() => {
   state.images = [];
   state.isUploading = false;
+  state.isLoading = false;
+  state.error = null;
+  state.hasLoaded = true;
+  state.hasMore = false;
+  state.isBusy = false;
+  state.loadMore.mockReset();
+  state.retry.mockReset();
   state.upload.mockReset().mockResolvedValue({ uploaded: [], failed: [] });
 });
 afterEach(cleanup);
+
+it("automatically requests the remaining pages in the topic gallery", async () => {
+  state.images = [image];
+  state.hasMore = true;
+  render(
+    <TopicImagesSection
+      topicId="topic"
+      isEditing={false}
+      service={service}
+      loadAll
+    />,
+  );
+  await waitFor(() => expect(state.loadMore).toHaveBeenCalledOnce());
+});
+
+it("does not announce an empty topic while loading or after a failure", () => {
+  state.isLoading = true;
+  state.hasLoaded = false;
+  const { rerender } = render(
+    <TopicImagesSection topicId="topic" isEditing service={service} />,
+  );
+  expect(screen.getByText("Ładowanie zdjęć…")).toBeTruthy();
+  expect(
+    screen.queryByText("Ten temat nie ma jeszcze żadnych zdjęć"),
+  ).toBeNull();
+  state.isLoading = false;
+  state.error = "Błąd pobierania";
+  rerender(<TopicImagesSection topicId="topic" isEditing service={service} />);
+  expect(
+    screen.queryByText("Ten temat nie ma jeszcze żadnych zdjęć"),
+  ).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
+  expect(state.retry).toHaveBeenCalledOnce();
+});
+
+it("expands paginated images and disables reordering until all are loaded", () => {
+  state.images = [image];
+  state.hasMore = true;
+  render(<TopicImagesSection topicId="topic" isEditing service={service} />);
+  expect(
+    (
+      screen.getByRole("button", {
+        name: /aby zmienić kolejność/,
+      }) as HTMLButtonElement
+    ).disabled,
+  ).toBe(true);
+  fireEvent.click(
+    screen.getByRole("button", { name: /Pokaż kolejne zdjęcia/ }),
+  );
+  expect(state.loadMore).toHaveBeenCalledOnce();
+});
 
 it("shows the empty message and adds images only through the file picker", async () => {
   const { container } = render(

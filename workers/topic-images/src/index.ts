@@ -444,13 +444,38 @@ async function getImageRow(request: Request, env: Env, imageId: string) {
 }
 
 async function listImages(request: Request, env: Env, topicId: string) {
+  const params = new URL(request.url).searchParams;
+  const paginated = params.has("limit") || params.has("offset");
+  const offset = Number(params.get("offset") ?? 0);
+  const limit = Number(params.get("limit") ?? 8);
+  if (
+    paginated &&
+    (!Number.isSafeInteger(offset) ||
+      offset < 0 ||
+      !Number.isSafeInteger(limit) ||
+      limit < 1 ||
+      limit > 24)
+  )
+    return json(request, env, { error: "Invalid pagination" }, 400);
   const response = await databaseRequest(
     request,
     env,
-    `topic_images?select=id,topic_id,storage_key,original_filename,format,width,height,bytes,position&topic_id=eq.${encodeURIComponent(topicId)}&trash_id=is.null&order=position.asc,id.asc`,
+    `topic_images?select=id,topic_id,storage_key,original_filename,format,width,height,bytes,position&topic_id=eq.${encodeURIComponent(topicId)}&trash_id=is.null&order=position.asc,id.asc${paginated ? `&offset=${offset}&limit=${limit}` : ""}`,
+    paginated ? { headers: { Prefer: "count=exact" } } : undefined,
   );
   if (!response.ok) throw new Error("Image list failed");
   const rows = (await response.json()) as ImageRow[];
+  if (paginated) {
+    const count = response.headers.get("content-range")?.split("/")[1];
+    if (!count || count === "*" || !Number.isSafeInteger(Number(count)))
+      throw new Error("Image count missing");
+    const total = Number(count);
+    return json(request, env, {
+      images: rows.map(imageResponse),
+      total,
+      hasMore: offset + rows.length < total,
+    });
+  }
   return json(request, env, { images: rows.map(imageResponse) });
 }
 

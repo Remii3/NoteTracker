@@ -16,6 +16,7 @@ import type { TopicImagesService } from "../data/topic-images-service";
 import { TopicQuestionsSection } from "@/features/questions/components/topic-questions-section";
 import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
 import { useWorkspaceModuleId } from "@/features/navigation/resource-route";
+import { modulePath } from "@/features/navigation/paths";
 
 type RichTextModule = typeof import("./rich-text-editor");
 
@@ -120,9 +121,6 @@ export function TopicPage({
               <div>
                 <div className="mb-4 flex items-center gap-3">
                   <h3 className="font-semibold">Notatka</h3>
-                  <span className="rounded-full bg-muted px-2 py-0.5 text-xs text-muted-foreground">
-                    Podgląd
-                  </span>
                 </div>
                 {richTextModule ? (
                   <richTextModule.RichTextViewer
@@ -140,6 +138,7 @@ export function TopicPage({
             topicId={topic.id}
             isEditing={isEditing}
             service={imagesService}
+            galleryHref={`${modulePath(moduleId, "gallery")}?${new URLSearchParams({ topic: topic.id, q: topic.title })}`}
           />
           <TopicQuestionsSection
             key={`questions-${topic.id}`}

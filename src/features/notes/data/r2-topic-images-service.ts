@@ -52,13 +52,26 @@ export class R2TopicImagesService implements TopicImagesService {
   }
 
   private async attachUrls<T extends ImageMetadata>(images: T[]) {
-    return Promise.all(
-      images.map(async (image) => {
-        const response = await this.request(`/images/${image.id}`);
-        const blob = await response.blob();
-        return { ...image, url: URL.createObjectURL(blob) };
-      }),
-    );
+    const attached: Array<T & { url: string }> = [];
+    try {
+      for (let offset = 0; offset < images.length; offset += 4) {
+        const batch = await Promise.allSettled(
+          images.slice(offset, offset + 4).map(async (image) => {
+            const response = await this.request(`/images/${image.id}`);
+            const blob = await response.blob();
+            return { ...image, url: URL.createObjectURL(blob) };
+          }),
+        );
+        for (const result of batch)
+          if (result.status === "fulfilled") attached.push(result.value);
+        const failure = batch.find((result) => result.status === "rejected");
+        if (failure?.status === "rejected") throw failure.reason;
+      }
+      return attached;
+    } catch (error) {
+      for (const image of attached) URL.revokeObjectURL(image.url);
+      throw error;
+    }
   }
 
   async download(imageId: string) {
@@ -70,6 +83,30 @@ export class R2TopicImagesService implements TopicImagesService {
     const response = await this.request(`/topics/${topicId}/images`);
     const { images } = (await response.json()) as { images: ImageMetadata[] };
     return this.attachUrls(images);
+  }
+
+  async listPage(topicId: string, offset: number, limit: number) {
+    const params = new URLSearchParams({
+      offset: String(offset),
+      limit: String(limit),
+    });
+    const response = await this.request(`/topics/${topicId}/images?${params}`);
+    const page = (await response.json()) as {
+      images: ImageMetadata[];
+      total?: number;
+      hasMore?: boolean;
+    };
+    // Keep rolling deployments compatible with the previous metadata-only API.
+    const paginated = typeof page.total === "number";
+    const total = page.total ?? page.images.length;
+    const selected = paginated
+      ? page.images
+      : page.images.slice(offset, offset + limit);
+    return {
+      images: await this.attachUrls(selected),
+      total,
+      hasMore: offset + selected.length < total,
+    };
   }
 
   async listGallerySections(
