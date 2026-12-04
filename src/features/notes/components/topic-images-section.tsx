@@ -18,7 +18,13 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { GripVertical, ImagePlus, Trash2 } from "lucide-react";
+import {
+  ChevronDown,
+  GripVertical,
+  ImagePlus,
+  Images,
+  Trash2,
+} from "lucide-react";
 import { toast } from "@/components/ui/toast-manager";
 import { pluralizePl } from "@/lib/pluralize-pl";
 
@@ -32,7 +38,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Skeleton } from "@/components/ui/skeleton";
 import { cn } from "cn";
 import type { TopicImagesService } from "../data/topic-images-service";
@@ -225,7 +231,7 @@ export function TopicImagesSection({
 
   return (
     <section aria-label="Zdjęcia tematu">
-      <div className="mb-4 flex items-center justify-between gap-4">
+      <div className="mb-4 flex flex-wrap items-center justify-between gap-4">
         <div>
           <h2 className="font-semibold">Zdjęcia</h2>
           <p className="text-sm text-muted-foreground">
@@ -249,20 +255,31 @@ export function TopicImagesSection({
             )}
           </p>
         </div>
-        {isEditing && (
-          <Button
-            loading={isUploading}
-            loadingText="Dodawanie…"
-            type="button"
-            variant="default"
-            size="sm"
-            disabled={isBusy || !hasLoaded || !service}
-            onClick={() => inputRef.current?.click()}
-          >
-            <ImagePlus />
-            Dodaj zdjęcia
-          </Button>
-        )}
+        <div className="flex flex-wrap items-center gap-2">
+          {galleryHref && service && (
+            <Link
+              to={galleryHref}
+              className={buttonVariants({ variant: "link", size: "sm" })}
+            >
+              <Images />
+              Zobacz w galerii
+            </Link>
+          )}
+          {isEditing && (
+            <Button
+              loading={isUploading}
+              loadingText="Dodawanie…"
+              type="button"
+              variant="default"
+              size="sm"
+              disabled={isBusy || !hasLoaded || !service}
+              onClick={() => inputRef.current?.click()}
+            >
+              <ImagePlus />
+              Dodaj zdjęcia
+            </Button>
+          )}
+        </div>
       </div>
 
       <input
@@ -363,29 +380,25 @@ export function TopicImagesSection({
         )}
       </div>
 
-      <div className="mt-4 flex flex-wrap items-center gap-3">
-        {hasMore && (
+      {hasMore && (
+        <div className="mt-4 flex flex-col items-center gap-2">
+          <p className="text-xs text-muted-foreground">
+            Wyświetlono {images.length} z {total} zdjęć
+          </p>
           <Button
             type="button"
             variant="outline"
             size="sm"
             loading={isLoadingMore}
-            loadingText="Ładowanie…"
+            loadingText="Ładowanie zdjęć…"
             disabled={isBusy}
             onClick={() => void loadMore()}
           >
-            Pokaż kolejne zdjęcia ({images.length} z {total})
+            <ChevronDown />
+            Zobacz więcej
           </Button>
-        )}
-        {galleryHref && service && (
-          <Link
-            to={galleryHref}
-            className="text-sm font-medium underline-offset-4 hover:underline"
-          >
-            Zobacz wszystkie zdjęcia tematu w galerii
-          </Link>
-        )}
-      </div>
+        </div>
+      )}
       {isEditing && hasMore && (
         <p className="mt-2 text-xs text-muted-foreground">
           Rozwiń wszystkie zdjęcia, aby zmienić ich kolejność.

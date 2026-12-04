@@ -108,9 +108,7 @@ it("expands paginated images and disables reordering until all are loaded", () =
       }) as HTMLButtonElement
     ).disabled,
   ).toBe(true);
-  fireEvent.click(
-    screen.getByRole("button", { name: /Pokaż kolejne zdjęcia/ }),
-  );
+  fireEvent.click(screen.getByRole("button", { name: /Zobacz więcej/ }));
   expect(state.loadMore).toHaveBeenCalledOnce();
 });
 
