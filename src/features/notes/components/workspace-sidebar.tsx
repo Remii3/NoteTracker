@@ -14,7 +14,7 @@ import {
   Trash2,
   X,
 } from "lucide-react";
-import { DndContext, closestCenter } from "@dnd-kit/core";
+import { DndContext, closestCenter, MeasuringStrategy } from "@dnd-kit/core";
 import type {
   DragEndEvent,
   DragOverEvent,
@@ -41,10 +41,6 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import {
-  SortableContext,
-  verticalListSortingStrategy,
-} from "@dnd-kit/sortable";
-import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
@@ -54,7 +50,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { Button } from "@/components/ui/button";
 import type { Chapter } from "../types/model";
 import { Input } from "@/components/ui/input";
-import { SidebarChapter } from "./sidebar-chapter";
+import { VirtualSidebarTree } from "./virtual-sidebar-tree";
 import { Skeleton } from "@/components/ui/skeleton";
 
 type Props = {
@@ -152,6 +148,8 @@ export function WorkspaceSidebar({
   loadMoreError,
   onLoadMore,
 }: Props) {
+  const [chapterScrollElement, setChapterScrollElement] =
+    useState<HTMLDivElement | null>(null);
   const sentinelRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (
@@ -169,15 +167,21 @@ export function WorkspaceSidebar({
       ([entry]) => {
         if (entry.isIntersecting) onLoadMore();
       },
-      { root: chapterListRef.current, rootMargin: "200px 0px" },
+      { root: chapterScrollElement, rootMargin: "200px 0px" },
     );
     observer.observe(node);
     return () => observer.disconnect();
-  }, [hasMoreChapters, isLoadingMore, isSearching, loadMoreError, onLoadMore]);
+  }, [
+    hasMoreChapters,
+    isLoadingMore,
+    isSearching,
+    loadMoreError,
+    onLoadMore,
+    chapterScrollElement,
+  ]);
   const moduleSlug = useWorkspaceModuleId();
   const { isMobile, setOpen, setOpenMobile } = useSidebar();
   const searchInputRef = useRef<HTMLInputElement>(null);
-  const chapterListRef = useRef<HTMLDivElement>(null);
   const [scrollEdges, setScrollEdges] = useState({
     top: false,
     bottom: false,
@@ -249,7 +253,7 @@ export function WorkspaceSidebar({
     incomplete: "nieukończone najpierw",
   }[sortMode];
   const updateChapterScrollState = useCallback(() => {
-    const element = chapterListRef.current;
+    const element = chapterScrollElement;
     if (!element) return;
     const next = {
       top: element.scrollTop > 1,
@@ -261,7 +265,7 @@ export function WorkspaceSidebar({
         ? current
         : next,
     );
-  }, []);
+  }, [chapterScrollElement]);
 
   useEffect(() => {
     const frame = window.requestAnimationFrame(updateChapterScrollState);
@@ -477,7 +481,7 @@ export function WorkspaceSidebar({
 
       <div className="relative flex min-h-0 flex-1">
         <SidebarContent
-          ref={chapterListRef}
+          ref={setChapterScrollElement}
           className="gap-0"
           onScroll={updateChapterScrollState}
         >
@@ -503,122 +507,128 @@ export function WorkspaceSidebar({
                 )}
                 <DndContext
                   sensors={sensors}
-                  collisionDetection={closestCenter}
+                  collisionDetection={(args) =>
+                    closestCenter({
+                      ...args,
+                      droppableContainers:
+                        args.active.data.current?.type === "chapter"
+                          ? args.droppableContainers.filter(
+                              (item) => item.data.current?.type === "chapter",
+                            )
+                          : args.droppableContainers,
+                    })
+                  }
+                  measuring={{
+                    droppable: { strategy: MeasuringStrategy.Always },
+                  }}
                   onDragStart={onDragStart}
                   onDragOver={onDragOver}
                   onDragCancel={onDragCancel}
                   onDragEnd={onDragEnd}
                 >
-                  <SortableContext
-                    items={visibleChapters}
-                    strategy={verticalListSortingStrategy}
-                  >
-                    <SidebarMenu>
-                      {!visibleChapters.length &&
-                        !isSearching &&
-                        !isLoading &&
-                        !loadMoreError && (
-                          <li className="px-3 py-8 text-center">
-                            {isEmpty ? (
-                              <>
-                                <p className="text-sm font-medium">
-                                  Nie masz jeszcze rozdziałów
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  Dodaj pierwszy rozdział, aby zacząć tworzyć
-                                  notatki.
-                                </p>
-                                {isEditing && (
-                                  <Button
-                                    type="button"
-                                    variant="link"
-                                    size="sm"
-                                    className="mt-2"
-                                    onClick={openAddDialog}
-                                  >
-                                    Dodaj pierwszy rozdział
-                                  </Button>
-                                )}
-                              </>
-                            ) : (
-                              <>
-                                <p className="text-sm font-medium">
-                                  Brak wyników
-                                </p>
-                                <p className="mt-1 text-xs text-muted-foreground">
-                                  Nie znaleziono rozdziału ani tematu pasującego
-                                  do „{search.trim()}”.
-                                </p>
+                  <SidebarMenu>
+                    {!visibleChapters.length &&
+                      !isSearching &&
+                      !isLoading &&
+                      !loadMoreError && (
+                        <li className="px-3 py-8 text-center">
+                          {isEmpty ? (
+                            <>
+                              <p className="text-sm font-medium">
+                                Nie masz jeszcze rozdziałów
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Dodaj pierwszy rozdział, aby zacząć tworzyć
+                                notatki.
+                              </p>
+                              {isEditing && (
                                 <Button
                                   type="button"
                                   variant="link"
                                   size="sm"
                                   className="mt-2"
-                                  onClick={() => onSearchChange("")}
+                                  onClick={openAddDialog}
                                 >
-                                  Wyczyść wyszukiwanie
+                                  Dodaj pierwszy rozdział
                                 </Button>
-                              </>
-                            )}
-                          </li>
-                        )}
-                      {!isSearching &&
-                        !isLoading &&
-                        visibleChapters.map((chapter) => (
-                          <SidebarChapter
-                            key={chapter.id}
-                            pinned={chapter.id === pinnedChapterId}
-                            chapter={chapter}
-                            completeChapter={chapters.find(
-                              (item) => item.id === chapter.id,
-                            )}
-                            expanded={expandedChapters.has(chapter.id)}
-                            chapterId={chapterId}
-                            topicId={topicId}
-                            isEditing={isEditing}
-                            search={search}
-                            sortMode={sortMode}
-                            allChapters={chapters}
-                            onSelectChapter={(chapter) => {
-                              onSelectChapter(chapter);
-                              closeMobileSidebar();
-                            }}
-                            onSelectTopic={(nextChapterId, nextTopicId) => {
-                              onSelectTopic(nextChapterId, nextTopicId);
-                              closeMobileSidebar();
-                            }}
-                            onToggleExpanded={onToggleExpanded}
-                            onToggleChapter={onToggleChapter}
-                            onToggleTopic={onToggleTopic}
-                            onRenameItem={onRenameItem}
-                            onDeleteItem={onDeleteItem}
-                            onMoveChapter={onMoveChapter}
-                          />
-                        ))}
-                      {isSearching && (
-                        <li
-                          className="space-y-2 px-1 py-1"
-                          aria-label="Wyszukiwanie rozdziałów"
-                        >
-                          {Array.from({ length: 4 }, (_, index) => (
-                            <div
-                              key={index}
-                              className="flex h-8 items-center gap-2 px-2"
-                            >
-                              <Skeleton className="size-4 shrink-0 rounded-sm" />
-                              <Skeleton
-                                className={
-                                  index % 2 === 0 ? "h-3 w-32" : "h-3 w-24"
-                                }
-                              />
-                              <Skeleton className="ml-auto h-3 w-7" />
-                            </div>
-                          ))}
+                              )}
+                            </>
+                          ) : (
+                            <>
+                              <p className="text-sm font-medium">
+                                Brak wyników
+                              </p>
+                              <p className="mt-1 text-xs text-muted-foreground">
+                                Nie znaleziono rozdziału ani tematu pasującego
+                                do „{search.trim()}”.
+                              </p>
+                              <Button
+                                type="button"
+                                variant="link"
+                                size="sm"
+                                className="mt-2"
+                                onClick={() => onSearchChange("")}
+                              >
+                                Wyczyść wyszukiwanie
+                              </Button>
+                            </>
+                          )}
                         </li>
                       )}
-                      {isLoading && <SidebarChaptersSkeleton />}
-                    </SidebarMenu>
-                  </SortableContext>
+                  </SidebarMenu>
+                  {!isSearching && !isLoading && visibleChapters.length > 0 && (
+                    <VirtualSidebarTree
+                      key={moduleSlug}
+                      pinnedChapterId={pinnedChapterId}
+                      visibleChapters={visibleChapters}
+                      expandedChapters={expandedChapters}
+                      scrollElement={chapterScrollElement}
+                      chapterId={chapterId}
+                      topicId={topicId}
+                      isEditing={isEditing}
+                      search={search}
+                      sortMode={sortMode}
+                      allChapters={chapters}
+                      onSelectChapter={(chapter) => {
+                        onSelectChapter(chapter);
+                        closeMobileSidebar();
+                      }}
+                      onSelectTopic={(nextChapterId, nextTopicId) => {
+                        onSelectTopic(nextChapterId, nextTopicId);
+                        closeMobileSidebar();
+                      }}
+                      onToggleExpanded={onToggleExpanded}
+                      onToggleChapter={onToggleChapter}
+                      onToggleTopic={onToggleTopic}
+                      onRenameItem={onRenameItem}
+                      onDeleteItem={onDeleteItem}
+                      onMoveChapter={onMoveChapter}
+                    />
+                  )}
+                  <SidebarMenu>
+                    {isSearching && (
+                      <li
+                        className="space-y-2 px-1 py-1"
+                        aria-label="Wyszukiwanie rozdziałów"
+                      >
+                        {Array.from({ length: 4 }, (_, index) => (
+                          <div
+                            key={index}
+                            className="flex h-8 items-center gap-2 px-2"
+                          >
+                            <Skeleton className="size-4 shrink-0 rounded-sm" />
+                            <Skeleton
+                              className={
+                                index % 2 === 0 ? "h-3 w-32" : "h-3 w-24"
+                              }
+                            />
+                            <Skeleton className="ml-auto h-3 w-7" />
+                          </div>
+                        ))}
+                      </li>
+                    )}
+                    {isLoading && <SidebarChaptersSkeleton />}
+                  </SidebarMenu>
                 </DndContext>
               </SidebarGroupContent>
             </SidebarGroup>

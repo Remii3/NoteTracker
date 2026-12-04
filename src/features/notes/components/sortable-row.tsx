@@ -46,7 +46,7 @@ export function SortableRow({
         active
           ? "border-sidebar-border bg-sidebar-accent"
           : "hover:bg-sidebar-accent/70",
-        isDragging && "relative z-10 opacity-60 shadow-lg",
+        isDragging && "opacity-0",
         className,
       )}
     >
