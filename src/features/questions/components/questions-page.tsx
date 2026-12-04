@@ -1,3 +1,4 @@
+import { ChapterPicker } from "@/features/notes/components/chapter-picker";
 import { useListView } from "@/hooks/use-list-view";
 import {
   workspacePageClass,
@@ -313,23 +314,12 @@ export function QuestionsPage({
   const allPageQuestionsSelected =
     pageQuestionIds.length > 0 &&
     pageQuestionIds.every((id) => selectedIds.has(id));
-  const chapterOptions: FilterOption[] = chapters.map((chapter) => ({
-    value: chapter.id,
-    label: chapter.title,
-  }));
   const topicOptions: FilterOption[] = filterTopics.map((topic) => ({
     value: topic.id,
     label: topic.title,
   }));
-  const selectedChapterOption =
-    chapterOptions.find((option) => option.value === chapterFilter) ?? null;
   const selectedTopicOption =
     topicOptions.find((option) => option.value === topicFilter) ?? null;
-
-  function selectChapter(option: FilterOption | null) {
-    setChapterFilter(option?.value ?? "");
-    setTopicFilter("");
-  }
 
   return (
     <>
@@ -458,35 +448,16 @@ export function QuestionsPage({
                     className="pl-9"
                   />
                 </div>
-                <Combobox
-                  items={chapterOptions}
-                  value={selectedChapterOption}
-                  onValueChange={selectChapter}
-                  itemToStringLabel={(option) => option.label}
-                  itemToStringValue={(option) => option.value}
-                  isItemEqualToValue={(option, value) =>
-                    option.value === value.value
-                  }
-                >
-                  <ComboboxInput
-                    className="w-full"
-                    placeholder="Wszystkie rozdziały"
-                    showClear={Boolean(selectedChapterOption)}
-                    aria-label="Filtruj według rozdziału"
-                  />
-                  <ComboboxContent>
-                    <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
-                    <ComboboxList>
-                      <ComboboxCollection>
-                        {(option: FilterOption) => (
-                          <ComboboxItem key={option.value} value={option}>
-                            {option.label}
-                          </ComboboxItem>
-                        )}
-                      </ComboboxCollection>
-                    </ComboboxList>
-                  </ComboboxContent>
-                </Combobox>
+                <ChapterPicker
+                  chapters={chapters}
+                  value={chapterFilter}
+                  label="Filtruj według rozdziału"
+                  placeholder="Wszystkie rozdziały"
+                  onValueChange={(id) => {
+                    setChapterFilter(id);
+                    setTopicFilter("");
+                  }}
+                />
                 <Combobox
                   items={topicOptions}
                   value={selectedTopicOption}

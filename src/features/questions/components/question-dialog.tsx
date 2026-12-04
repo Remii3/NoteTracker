@@ -1,3 +1,4 @@
+import { ChapterPicker } from "@/features/notes/components/chapter-picker";
 import { useSaveQuestion } from "../hooks/use-question-mutations";
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
@@ -98,16 +99,10 @@ export function QuestionDialog({
     busy: () => pending.current,
     onClose,
   });
-  const chapterOptions: SelectOption[] = chapters.map((chapter) => ({
-    value: chapter.id,
-    label: chapter.title,
-  }));
   const topicOptions: SelectOption[] = topics.map((topic) => ({
     value: topic.id,
     label: topic.title,
   }));
-  const selectedChapterOption =
-    chapterOptions.find((option) => option.value === chapterId) ?? null;
   const selectedTopicOption =
     topicOptions.find((option) => option.value === topicId) ?? null;
 
@@ -212,44 +207,16 @@ export function QuestionDialog({
                   <label htmlFor={`${formId}-chapter`} className="font-medium">
                     Rozdział
                   </label>
-                  <Combobox
+                  <ChapterPicker
+                    chapters={chapters}
+                    value={chapterId}
+                    id={`${formId}-chapter`}
                     disabled={saving || saved}
-                    items={chapterOptions}
-                    value={selectedChapterOption}
-                    onValueChange={(option) => {
-                      setChapterId(option?.value ?? "");
+                    onValueChange={(id) => {
+                      setChapterId(id);
                       setTopicId("");
                     }}
-                    itemToStringLabel={(option) => option.label}
-                    itemToStringValue={(option) => option.value}
-                    isItemEqualToValue={(option, value) =>
-                      option.value === value.value
-                    }
-                  >
-                    <ComboboxInput
-                      className="w-full"
-                      id={`${formId}-chapter`}
-                      aria-describedby={
-                        !chapterId ? `${formId}-chapter-help` : undefined
-                      }
-                      aria-label="Rozdział"
-                      disabled={saving || saved}
-                      placeholder="Wyszukaj rozdział…"
-                      showClear={Boolean(selectedChapterOption)}
-                    />
-                    <ComboboxContent>
-                      <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
-                      <ComboboxList>
-                        <ComboboxCollection>
-                          {(option: SelectOption) => (
-                            <ComboboxItem key={option.value} value={option}>
-                              {option.label}
-                            </ComboboxItem>
-                          )}
-                        </ComboboxCollection>
-                      </ComboboxList>
-                    </ComboboxContent>
-                  </Combobox>
+                  />
                   {!chapterId && (
                     <span
                       id={`${formId}-chapter-help`}

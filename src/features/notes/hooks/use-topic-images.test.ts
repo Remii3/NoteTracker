@@ -190,3 +190,35 @@ it("reorders a loaded prefix relative to a neighbour and rolls back a failed sav
   expect(listPage).toHaveBeenLastCalledWith("topic", 2, 8);
   expect(result.current.images.map((i) => i.id)).toEqual(["b", "a", "c"]);
 });
+
+it("reuses cached metadata on return and invalidates it after an image mutation", async () => {
+  const { QueryClient } = await import("@tanstack/react-query");
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false, gcTime: 300000 } },
+  });
+  const { service, listPage } = setup();
+  const listMetadataPage = vi
+    .fn()
+    .mockResolvedValue({
+      images: [{ ...image("a"), url: "" }],
+      total: 1,
+      hasMore: false,
+    });
+  service.listMetadataPage = listMetadataPage;
+  try {
+    const first = renderHook(() => useTopicImages(service, "topic"), client);
+    await waitFor(() => expect(first.result.current.hasLoaded).toBe(true));
+    first.unmount();
+    const second = renderHook(() => useTopicImages(service, "topic"), client);
+    await waitFor(() => expect(second.result.current.hasLoaded).toBe(true));
+    expect(listMetadataPage).toHaveBeenCalledTimes(1);
+    expect(listPage).not.toHaveBeenCalled();
+    await act(() => second.result.current.remove("a"));
+    expect(
+      client.getQueryState(["topic-image-pages", "topic", 0, 8])?.isInvalidated,
+    ).toBe(true);
+    second.unmount();
+  } finally {
+    client.clear();
+  }
+});

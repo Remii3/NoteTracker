@@ -17,6 +17,7 @@ const reads = vi.hoisted(() => ({
       topicsStatus: "idle",
     },
   ]),
+  page: vi.fn(),
   summary: vi.fn().mockResolvedValue(null),
   topics: vi
     .fn()
@@ -33,6 +34,7 @@ vi.mock("@/features/modules/data/supabase-modules-repository", () => ({
 vi.mock("@/features/notes/data/supabase-notes-repository", () => ({
   SupabaseNotesRepository: class {
     listChapters = reads.chapters;
+    listChaptersPage = reads.page;
     getLearningSummary = reads.summary;
     listChapterTopics = reads.topics;
     getTopicContent = reads.content;
@@ -50,6 +52,11 @@ vi.mock("./route-loaders", () => ({
   routeLoaders: new Proxy({}, { get: () => vi.fn().mockResolvedValue({}) }),
 }));
 import { navigationTarget, prefetchPage } from "./prefetch-page";
+reads.page.mockImplementation(async () => ({
+  items: await reads.chapters(),
+  total: 1,
+  hasMore: false,
+}));
 afterEach(() => {
   vi.clearAllMocks();
 });
@@ -161,6 +168,44 @@ it("prefetches a chapter overview without downloading topic content", async () =
     await prefetchPage(client, "user", ["c", "chapter"]);
     expect(reads.topics).toHaveBeenCalledWith("chapter");
     expect(reads.content).not.toHaveBeenCalled();
+  } finally {
+    client.clear();
+  }
+});
+
+it("prefetches a topic even when its chapter is outside the loaded sidebar page", async () => {
+  const client = createQueryClient();
+  const moduleId = "10000000-0000-4000-8000-000000000001";
+  const chapterId = "10000000-0000-4000-8000-000000000021";
+  try {
+    client.setQueryData(notesKeys.snapshot("user", moduleId), {
+      chapters: [],
+      learningSummary: null,
+    });
+    client.setQueryData(["resource-route", "user", "t", "topic"], {
+      moduleId,
+      chapterId,
+      topicId: "topic",
+    });
+    reads.page.mockResolvedValueOnce({
+      items: [
+        {
+          id: chapterId,
+          slug: chapterId,
+          topics: [],
+          topicsStatus: "idle",
+          topicsCount: 1,
+        },
+      ],
+      total: 1,
+      hasMore: false,
+    });
+    await prefetchPage(client, "user", ["t", "topic"]);
+    expect(reads.page).toHaveBeenCalledWith(
+      expect.objectContaining({ chapterId }),
+    );
+    expect(reads.topics).toHaveBeenCalledWith(chapterId);
+    expect(reads.content).toHaveBeenCalledWith(chapterId, "topic");
   } finally {
     client.clear();
   }

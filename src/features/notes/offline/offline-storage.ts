@@ -77,6 +77,19 @@ export async function readOfflineTopicImages(userId: string, topicId: string) {
   }
 }
 
+export async function readOfflineImage(userId: string, imageId: string) {
+  if (!supportsOfflineStorage()) return undefined;
+  const database = await openLocalDatabase();
+  try {
+    const transaction = database.transaction(OFFLINE_IMAGES_STORE, "readonly");
+    return (await requestResult(
+      transaction.objectStore(OFFLINE_IMAGES_STORE).get(`${userId}:${imageId}`),
+    )) as OfflineImageRecord | undefined;
+  } finally {
+    database.close();
+  }
+}
+
 export async function listOfflineModuleImages(
   userId: string,
   moduleId: string,

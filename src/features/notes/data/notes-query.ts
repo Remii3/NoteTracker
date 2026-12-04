@@ -43,6 +43,7 @@ export function invalidateNotesQueries(
       )
         return true;
       if (
+        matches(["chapter-choices", moduleId]) ||
         matches(["chapter-pages", `${userId}:${moduleId}`]) ||
         matches(["gallery-view", moduleId]) ||
         matches(todayKeys.all(userId)) ||

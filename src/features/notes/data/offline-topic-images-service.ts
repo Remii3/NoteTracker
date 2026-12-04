@@ -1,5 +1,8 @@
 import type { OfflineModuleService } from "../offline/offline-module-service";
-import { readOfflineTopicImages } from "../offline/offline-storage";
+import {
+  readOfflineTopicImages,
+  readOfflineImage,
+} from "../offline/offline-storage";
 import type {
   GalleryImagesPage,
   GallerySectionsPage,
@@ -24,10 +27,41 @@ export class OfflineTopicImagesService implements TopicImagesService {
     this.moduleId = moduleId;
   }
 
-  download(imageId: string) {
-    if (!this.online.download)
-      throw new Error("Pobieranie zdjęć nie jest skonfigurowane.");
-    return this.online.download(imageId);
+  async download(imageId: string) {
+    try {
+      if (!this.online.download)
+        throw new Error("Pobieranie zdjęć nie jest skonfigurowane.");
+      return await this.online.download(imageId);
+    } catch (error) {
+      const image = await readOfflineImage(this.userId, imageId);
+      if (!image || image.moduleId !== this.moduleId) throw error;
+      return image.blob;
+    }
+  }
+  async listMetadataPage(topicId: string, offset: number, limit: number) {
+    try {
+      if (!this.online.listMetadataPage)
+        throw new Error("Brak odczytu metadanych zdjęć.");
+      return await this.online.listMetadataPage(topicId, offset, limit);
+    } catch (error) {
+      const [records, snapshot] = await Promise.all([
+        readOfflineTopicImages(this.userId, topicId),
+        this.offline.get(this.moduleId),
+      ]);
+      if (!snapshot?.includesImages) throw error;
+      records.sort(
+        (a, b) =>
+          a.metadata.position - b.metadata.position ||
+          a.metadata.id.localeCompare(b.metadata.id),
+      );
+      return {
+        images: records
+          .slice(offset, offset + limit)
+          .map((record) => ({ ...record.metadata, url: "" })),
+        total: records.length,
+        hasMore: offset + limit < records.length,
+      };
+    }
   }
 
   async list(topicId: string) {

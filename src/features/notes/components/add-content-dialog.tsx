@@ -1,3 +1,4 @@
+import { useChapterChoices } from "../hooks/use-chapter-choices";
 import { useRef, useState, type FormEvent } from "react";
 import { CircleAlert, CircleCheck, CirclePlus, Plus } from "lucide-react";
 
@@ -52,7 +53,7 @@ export function AddContentDialog({
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [comboboxOpen, setComboboxOpen] = useState(false);
   const chapterInputRef = useRef<HTMLInputElement>(null);
-  const chapterOptions: ChapterOption[] = chapters.map((chapter) => ({
+  const initialChapterOptions: ChapterOption[] = chapters.map((chapter) => ({
     value: chapter.id,
     label: chapter.title,
     kind: "existing",
@@ -61,19 +62,44 @@ export function AddContentDialog({
   const [selectedChapterOption, setSelectedChapterOption] =
     useState<ChapterOption | null>(
       () =>
-        chapterOptions.find((option) => option.value === initialChapterId) ??
-        null,
+        initialChapterOptions.find(
+          (option) => option.value === initialChapterId,
+        ) ?? null,
     );
   const [chapterQuery, setChapterQuery] = useState(
     () =>
       chapters.find((chapter) => chapter.id === initialChapterId)?.title ?? "",
   );
+  const choices = useChapterChoices(
+    chapters,
+    chapterQuery,
+    selectedChapterOption?.kind === "existing"
+      ? selectedChapterOption.value
+      : initialChapterId,
+    open,
+  );
+  const chapterOptions: ChapterOption[] = choices.chapters.map((chapter) => ({
+    value: chapter.id,
+    label: chapter.title,
+    title: chapter.title,
+    kind: "existing",
+  }));
+  if (
+    selectedChapterOption?.kind === "existing" &&
+    !chapterOptions.some(
+      (option) => option.value === selectedChapterOption.value,
+    )
+  )
+    chapterOptions.unshift(selectedChapterOption);
   const trimmedChapterQuery = chapterQuery.trim();
   const exactChapterExists = chapterOptions.some(
     (option) => normalizeTitle(option.title) === normalizeTitle(chapterQuery),
   );
   const createOption: ChapterOption | null =
-    trimmedChapterQuery && !exactChapterExists
+    trimmedChapterQuery &&
+    !exactChapterExists &&
+    !choices.loading &&
+    !choices.failed
       ? {
           value: `create:${normalizeTitle(trimmedChapterQuery)}`,
           label: `Utwórz „${trimmedChapterQuery}”`,
@@ -208,6 +234,7 @@ export function AddContentDialog({
               </label>
               <Combobox
                 items={availableChapterOptions}
+                filter={null}
                 value={selectedChapterOption}
                 inputValue={chapterQuery}
                 open={comboboxOpen}
@@ -225,7 +252,12 @@ export function AddContentDialog({
                   setSelectedChapterOption(null);
                   setError(null);
                 }}
-                onValueChange={(option) => {
+                onValueChange={async (option) => {
+                  if (
+                    option?.kind === "existing" &&
+                    !(await choices.ensure(option.value))
+                  )
+                    return;
                   setSelectedChapterOption(option);
                   setChapterQuery(option?.title ?? "");
                   setError(null);
@@ -244,7 +276,13 @@ export function AddContentDialog({
                   className="w-full"
                 />
                 <ComboboxContent>
-                  <ComboboxEmpty>Wpisz nazwę nowego rozdziału.</ComboboxEmpty>
+                  <ComboboxEmpty>
+                    {choices.loading
+                      ? "Ładowanie rozdziałów…"
+                      : choices.failed
+                        ? "Nie udało się pobrać rozdziałów."
+                        : "Wpisz nazwę nowego rozdziału."}
+                  </ComboboxEmpty>
                   <ComboboxList>
                     <ComboboxCollection>
                       {(option: ChapterOption) => (
@@ -255,6 +293,26 @@ export function AddContentDialog({
                       )}
                     </ComboboxCollection>
                   </ComboboxList>
+                  {(choices.hasMore || choices.failed) && (
+                    <div className="border-t p-1">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        loading={choices.loading}
+                        disabled={choices.loading}
+                        onClick={() =>
+                          void (choices.failed
+                            ? choices.retry()
+                            : choices.loadMore())
+                        }
+                      >
+                        {choices.failed
+                          ? "Spróbuj ponownie"
+                          : "Pokaż więcej rozdziałów"}
+                      </Button>
+                    </div>
+                  )}
                 </ComboboxContent>
               </Combobox>
               <div

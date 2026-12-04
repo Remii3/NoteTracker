@@ -86,6 +86,11 @@ export class R2TopicImagesService implements TopicImagesService {
   }
 
   async listPage(topicId: string, offset: number, limit: number) {
+    const page = await this.listMetadataPage(topicId, offset, limit);
+    return { ...page, images: await this.attachUrls(page.images) };
+  }
+
+  async listMetadataPage(topicId: string, offset: number, limit: number) {
     const params = new URLSearchParams({
       offset: String(offset),
       limit: String(limit),
@@ -103,7 +108,7 @@ export class R2TopicImagesService implements TopicImagesService {
       ? page.images
       : page.images.slice(offset, offset + limit);
     return {
-      images: await this.attachUrls(selected),
+      images: selected.map((image) => ({ ...image, url: "" })),
       total,
       hasMore: offset + selected.length < total,
     };

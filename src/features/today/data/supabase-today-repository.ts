@@ -15,17 +15,18 @@ export class SupabaseTodayRepository implements TodayRepository {
     this.userId = userId;
   }
 
-  async get(timezone: string) {
+  async get(timezone: string, options: { rebuild?: boolean } = {}) {
     const today = new Intl.DateTimeFormat("en-CA", {
       timeZone: timezone,
       year: "numeric",
       month: "2-digit",
       day: "2-digit",
     }).format(new Date());
-    await new SupabaseExamPlansRepository(
-      this.client,
-      this.userId,
-    ).rebuildAdaptivePlans(today);
+    if (options.rebuild !== false)
+      await new SupabaseExamPlansRepository(
+        this.client,
+        this.userId,
+      ).rebuildAdaptivePlans(today);
     const [dashboard, assignments] = await Promise.all([
       this.client.rpc("get_today_dashboard", {
         timezone_name: timezone,

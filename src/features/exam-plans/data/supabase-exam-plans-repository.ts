@@ -749,31 +749,39 @@ export class SupabaseExamPlansRepository implements ExamPlansRepository {
     );
     if (!plans.length) return;
     const planIds = plans.map((plan) => plan.id);
-    const assignmentsResult = await this.client
-      .from("exam_plan_assignments")
-      .select("exam_plan_id,topic_id")
-      .eq("user_id", this.userId)
-      .lt("scheduled_for", today)
-      .is("completed_at", null)
-      .in("exam_plan_id", planIds);
-    throwIfPostgrestError(assignmentsResult.error);
-
-    const pastAssignments = assignmentsResult.data ?? [];
+    const pastAssignments: { exam_plan_id: string; topic_id: string }[] = [];
+    for (let batch = 0; batch < planIds.length; batch += 200) {
+      for (let offset = 0; ; offset += DATABASE_PAGE_SIZE) {
+        const result = await this.client
+          .from("exam_plan_assignments")
+          .select("exam_plan_id,topic_id")
+          .eq("user_id", this.userId)
+          .lt("scheduled_for", today)
+          .is("completed_at", null)
+          .in("exam_plan_id", planIds.slice(batch, batch + 200))
+          .order("exam_plan_id")
+          .order("topic_id")
+          .range(offset, offset + DATABASE_PAGE_SIZE - 1);
+        throwIfPostgrestError(result.error);
+        pastAssignments.push(...(result.data ?? []));
+        if ((result.data?.length ?? 0) < DATABASE_PAGE_SIZE) break;
+      }
+    }
     const pastTopicIds = [
       ...new Set(pastAssignments.map((assignment) => assignment.topic_id)),
     ];
-    const topicsResult = pastTopicIds.length
-      ? await this.client
-          .from("topics")
-          .select("id,completed")
-          .eq("user_id", this.userId)
-          .in("id", pastTopicIds)
-      : { data: [], error: null };
-    throwIfPostgrestError(topicsResult.error);
+    const topicRows: { id: string; completed: boolean }[] = [];
+    for (let batch = 0; batch < pastTopicIds.length; batch += 200) {
+      const result = await this.client
+        .from("topics")
+        .select("id,completed")
+        .eq("user_id", this.userId)
+        .in("id", pastTopicIds.slice(batch, batch + 200));
+      throwIfPostgrestError(result.error);
+      topicRows.push(...(result.data ?? []));
+    }
     const incompleteTopicIds = new Set(
-      (topicsResult.data ?? [])
-        .filter((topic) => !topic.completed)
-        .map((topic) => topic.id),
+      topicRows.filter((topic) => !topic.completed).map((topic) => topic.id),
     );
     const missedPlanIds = new Set(
       pastAssignments

@@ -32,3 +32,21 @@ it("separates users and timezones and refreshes the dashboard after a write", as
     client.clear();
   }
 });
+
+it("prefetches Today without rebuilding plans and performs the rebuild on actual entry", async () => {
+  const client = createQueryClient();
+  const repository = {
+    get: vi.fn().mockResolvedValue({ date: "2026-12-04" }),
+  } as unknown as TodayRepository;
+  try {
+    await client.prefetchQuery(
+      todayQueryOptions("user", "UTC", repository, true),
+    );
+    expect(repository.get).toHaveBeenCalledWith("UTC", { rebuild: false });
+    await client.fetchQuery(todayQueryOptions("user", "UTC", repository));
+    expect(repository.get).toHaveBeenLastCalledWith("UTC");
+    expect(repository.get).toHaveBeenCalledTimes(2);
+  } finally {
+    client.clear();
+  }
+});

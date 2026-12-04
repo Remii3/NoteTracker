@@ -1,4 +1,4 @@
-import { SortableImage } from "./sortable-image";
+import { SortableImage, ImageContent } from "./sortable-image";
 import { useRef, useState } from "react";
 import { Link } from "react-router";
 import {
@@ -252,9 +252,9 @@ export function TopicImagesSection({
                 <DragOverlay adjustScale={false} dropAnimation={null}>
                   {activeImage && (
                     <div className="pointer-events-none overflow-hidden rounded-xl border bg-background shadow-lg ring-2 ring-primary/40">
-                      <img
-                        src={activeImage.url}
-                        alt={activeImage.originalFilename}
+                      <ImageContent
+                        image={activeImage}
+                        service={service}
                         draggable={false}
                         className="block aspect-4/3 w-full object-contain"
                       />

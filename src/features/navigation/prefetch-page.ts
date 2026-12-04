@@ -1,3 +1,4 @@
+import { chapterPageOptions } from "@/features/notes/data/chapter-page";
 import { isResourceId } from "./paths";
 import { resourceRouteOptions, type ResourceKind } from "./resource-route";
 import { PreferencesRepository } from "@/features/preferences/data/preferences-repository";
@@ -154,6 +155,7 @@ export async function prefetchPage(
               userId,
               timezone,
               new SupabaseTodayRepository(supabase, userId),
+              true,
             ),
           ),
         ]);
@@ -227,9 +229,17 @@ export async function prefetchPage(
       >(key) ??
       (await client.fetchQuery(notesSnapshotOptions(key, repository)));
     if (view === "chapters") {
-      const chapter = snapshot.chapters.find(
+      let chapter = snapshot.chapters.find(
         (item) => item.id === chapterSlug || item.slug === chapterSlug,
       );
+      if (!chapter && chapterSlug && isResourceId(chapterSlug)) {
+        const page = await client.fetchQuery(
+          chapterPageOptions(repository, `${userId}:${moduleId}`, {
+            chapterId: chapterSlug,
+          }),
+        );
+        chapter = page.items[0];
+      }
       if (!chapter) return;
       const topics =
         chapter.topicsStatus === "loaded"

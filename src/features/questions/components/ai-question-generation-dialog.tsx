@@ -1,3 +1,5 @@
+import { useChapterChoices } from "@/features/notes/hooks/use-chapter-choices";
+import { Input } from "@/components/ui/input";
 import { aiKeys } from "@/lib/query-keys";
 import { SelectControl } from "@/components/ui/select-control";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -58,6 +60,8 @@ export function AiQuestionGenerationDialog({
   onClose,
   onApproved,
 }: Props) {
+  const [chapterSearch, setChapterSearch] = useState("");
+  const chapterChoices = useChapterChoices(chapters, chapterSearch);
   const queryClient = useQueryClient();
   const generateMutation = useMutation({
     mutationFn: (input: Parameters<QuestionGenerationService["generate"]>[0]) =>
@@ -137,6 +141,8 @@ export function AiQuestionGenerationDialog({
     if (topicsByChapter[chapterId]) return topicsByChapter[chapterId];
     setLoadingChapterIds((current) => new Set(current).add(chapterId));
     try {
+      if (!(await chapterChoices.ensure(chapterId)))
+        throw new Error("Nie udało się pobrać rozdziału.");
       const topics = await loadTopics(chapterId);
       if (!topics) throw new Error("Nie udało się pobrać tematów.");
       setTopicsByChapter((current) => ({ ...current, [chapterId]: topics }));
@@ -419,8 +425,15 @@ export function AiQuestionGenerationDialog({
                     Wybrano {selectedTopicIds.size} / {maxTopics} tematów
                   </p>
                 </div>
+                <Input
+                  aria-label="Szukaj rozdziału do generowania pytań"
+                  placeholder="Szukaj rozdziału…"
+                  value={chapterSearch}
+                  onChange={(event) => setChapterSearch(event.target.value)}
+                  className="mb-4"
+                />
                 <div className="space-y-3">
-                  {chapters.map((chapter) => {
+                  {chapterChoices.chapters.map((chapter) => {
                     const topics = topicsByChapter[chapter.id];
                     const selectedInChapter = topics?.filter((topic) =>
                       selectedTopicIds.has(topic.id),
@@ -502,6 +515,23 @@ export function AiQuestionGenerationDialog({
                       </Collapsible>
                     );
                   })}
+                  {(chapterChoices.hasMore || chapterChoices.failed) && (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      loading={chapterChoices.loading}
+                      disabled={chapterChoices.loading || locked}
+                      onClick={() =>
+                        void (chapterChoices.failed
+                          ? chapterChoices.retry()
+                          : chapterChoices.loadMore())
+                      }
+                    >
+                      {chapterChoices.failed
+                        ? "Spróbuj ponownie"
+                        : "Pokaż więcej rozdziałów"}
+                    </Button>
+                  )}
                 </div>
               </div>
             ) : (

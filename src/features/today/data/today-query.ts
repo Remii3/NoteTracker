@@ -8,11 +8,15 @@ export function todayQueryOptions(
   userId: string,
   timezone: string,
   repository: TodayRepository,
+  readOnly = false,
 ) {
   return queryOptions({
     queryKey: todayKeys.detail(userId, timezone),
-    queryFn: () => repository.get(timezone),
+    queryFn: () =>
+      readOnly
+        ? repository.get(timezone, { rebuild: false })
+        : repository.get(timezone),
     // Answers and study progress can change on other screens.
-    staleTime: 30_000,
+    staleTime: readOnly ? 30_000 : 0,
   });
 }

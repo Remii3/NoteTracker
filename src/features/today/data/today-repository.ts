@@ -1,7 +1,10 @@
 import type { TodayDashboard, TodayTaskType } from "../model/types";
 
 export interface TodayRepository {
-  get(timezone: string): Promise<TodayDashboard>;
+  get(
+    timezone: string,
+    options?: { rebuild?: boolean },
+  ): Promise<TodayDashboard>;
   deferTask(input: {
     taskType: TodayTaskType;
     taskId: string;

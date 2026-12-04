@@ -1,3 +1,4 @@
+import { ChapterPicker } from "@/features/notes/components/chapter-picker";
 import { userKeys } from "@/lib/query-keys";
 import {
   Select,
@@ -268,17 +269,22 @@ export function StudySetup({
                 />
               )}
               {(scope === "chapter" || scope === "topic") && (
-                <QuestionLocationSelect
-                  label="Rozdział"
-                  required
-                  value={chapterId}
-                  items={chapters}
-                  disabled={creating}
-                  onChange={(id) => {
-                    setChapterId(id);
-                    setTopicId("");
-                  }}
-                />
+                <div className="grid gap-2">
+                  <label htmlFor={`${formId}-chapter`} className="font-medium">
+                    Rozdział
+                  </label>
+                  <ChapterPicker
+                    chapters={chapters}
+                    value={chapterId}
+                    id={`${formId}-chapter`}
+                    required
+                    disabled={creating}
+                    onValueChange={(id) => {
+                      setChapterId(id);
+                      setTopicId("");
+                    }}
+                  />
+                </div>
               )}
               {scope === "topic" && (
                 <QuestionLocationSelect

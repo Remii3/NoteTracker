@@ -1,3 +1,4 @@
+import { ChapterPicker } from "@/features/notes/components/chapter-picker";
 import { useAssignQuestions } from "../hooks/use-question-mutations";
 import { UnsavedChangesDialog } from "@/components/unsaved-changes-dialog";
 import { ModalStatus } from "@/components/modal-status";
@@ -67,16 +68,10 @@ export function BulkAssignQuestionsDialog({
     busy: () => pending.current,
     onClose,
   });
-  const chapterOptions: SelectOption[] = chapters.map((chapter) => ({
-    value: chapter.id,
-    label: chapter.title,
-  }));
   const topicOptions: SelectOption[] = topics.map((topic) => ({
     value: topic.id,
     label: topic.title,
   }));
-  const selectedChapter =
-    chapterOptions.find((option) => option.value === chapterId) ?? null;
   const selectedTopic =
     topicOptions.find((option) => option.value === topicId) ?? null;
 
@@ -158,43 +153,18 @@ export function BulkAssignQuestionsDialog({
                   <label htmlFor={`${formId}-chapter`} className="font-medium">
                     Rozdział
                   </label>
-                  <Combobox
+                  <ChapterPicker
+                    chapters={chapters}
+                    value={chapterId}
+                    id={`${formId}-chapter`}
+                    label="Rozdział docelowy"
+                    required
                     disabled={saving || assignedCount !== null}
-                    items={chapterOptions}
-                    value={selectedChapter}
-                    onValueChange={(option) => {
-                      const nextChapterId = option?.value ?? "";
-                      setChapterId(nextChapterId);
+                    onValueChange={(id) => {
+                      setChapterId(id);
                       setTopicId("");
                     }}
-                    itemToStringLabel={(option) => option.label}
-                    itemToStringValue={(option) => option.value}
-                    isItemEqualToValue={(option, value) =>
-                      option.value === value.value
-                    }
-                  >
-                    <ComboboxInput
-                      className="w-full"
-                      disabled={saving || assignedCount !== null}
-                      placeholder="Wybierz rozdział…"
-                      showClear={Boolean(selectedChapter)}
-                      id={`${formId}-chapter`}
-                      aria-required="true"
-                      aria-label="Rozdział docelowy"
-                    />
-                    <ComboboxContent>
-                      <ComboboxEmpty>Nie znaleziono rozdziału.</ComboboxEmpty>
-                      <ComboboxList>
-                        <ComboboxCollection>
-                          {(option: SelectOption) => (
-                            <ComboboxItem key={option.value} value={option}>
-                              {option.label}
-                            </ComboboxItem>
-                          )}
-                        </ComboboxCollection>
-                      </ComboboxList>
-                    </ComboboxContent>
-                  </Combobox>
+                  />
                 </div>
                 <div className="space-y-2">
                   <label htmlFor={`${formId}-topic`} className="font-medium">

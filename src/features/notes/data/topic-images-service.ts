@@ -39,6 +39,11 @@ export type GallerySectionsPage = {
 
 export interface TopicImagesService {
   download?(imageId: string): Promise<Blob>;
+  listMetadataPage?(
+    topicId: string,
+    offset: number,
+    limit: number,
+  ): Promise<TopicImagesPage>;
   list(topicId: string): Promise<TopicImage[]>;
   listPage(
     topicId: string,

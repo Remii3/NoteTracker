@@ -454,6 +454,10 @@ export function GalleryPage({
     );
     try {
       await service.moveRelative(moved.topicId, moved.id, anchor.id, to < from);
+      void client.invalidateQueries({
+        queryKey: ["topic-image-pages", moved.topicId],
+        refetchType: "none",
+      });
     } catch (error) {
       if (version === requestVersionRef.current) {
         applySections(current);

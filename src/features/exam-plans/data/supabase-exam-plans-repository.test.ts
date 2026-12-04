@@ -100,3 +100,43 @@ it("loads only the plan's scope and assignment topics when opening its details",
   ]);
   expect(all).not.toHaveBeenCalled();
 });
+
+it("reads every missed assignment page and batches completion checks", async () => {
+  const { repository, fetch } = setup([]);
+  const today = "2026-12-04";
+  vi.spyOn(repository, "list").mockResolvedValue([
+    {
+      id: "plan",
+      examDate: "2027-01-01",
+      needsRebuild: false,
+      lastRebuiltOn: today,
+    },
+  ] as Awaited<ReturnType<typeof repository.list>>);
+  fetch.mockImplementation(async (input: string) => {
+    const url = new URL(input);
+    if (url.pathname.endsWith("/exam_plan_assignments")) {
+      const offset = Number(url.searchParams.get("offset") ?? 0);
+      return Response.json(
+        Array.from({ length: offset === 0 ? 1000 : 1 }, (_, i) => ({
+          exam_plan_id: "plan",
+          topic_id: `topic-${offset + i}`,
+        })),
+      );
+    }
+    if (url.pathname.endsWith("/topics")) {
+      const ids = (url.searchParams.get("id") ?? "").slice(4, -1).split(",");
+      return Response.json(ids.map((id) => ({ id, completed: true })));
+    }
+    throw new Error(`Unexpected request: ${url.pathname}`);
+  });
+  await repository.rebuildAdaptivePlans(today);
+  const urls = fetch.mock.calls.map((call) => new URL(call[0]));
+  expect(
+    urls
+      .filter((url) => url.pathname.endsWith("/exam_plan_assignments"))
+      .map((url) => url.searchParams.get("offset")),
+  ).toEqual(["0", "1000"]);
+  const topicRequests = urls.filter((url) => url.pathname.endsWith("/topics"));
+  expect(topicRequests).toHaveLength(6);
+  expect(topicRequests.at(-1)?.searchParams.get("id")).toContain("topic-1000");
+});

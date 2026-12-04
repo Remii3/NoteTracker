@@ -23,6 +23,10 @@ export function useTopicImages(
   const client = useQueryClient();
   const invalidateGallery = () => {
     void client.invalidateQueries({
+      queryKey: ["topic-image-pages", topicId],
+      refetchType: "none",
+    });
+    void client.invalidateQueries({
       queryKey: ["gallery-view"],
       refetchType: "none",
     });
@@ -57,7 +61,16 @@ export function useTopicImages(
       setError(null);
       setCanRetry(false);
       try {
-        const page = await service.listPage(topicId, session.offset, PAGE_SIZE);
+        const offset = session.offset;
+        const page = service.listMetadataPage
+          ? await client.fetchQuery({
+              queryKey: ["topic-image-pages", topicId, offset, PAGE_SIZE],
+              queryFn: () =>
+                service.listMetadataPage!(topicId, offset, PAGE_SIZE),
+              staleTime: 300000,
+              gcTime: 300000,
+            })
+          : await service.listPage(topicId, offset, PAGE_SIZE);
         if (!session.active) {
           release(page.images);
           return;
@@ -91,7 +104,7 @@ export function useTopicImages(
         }
       }
     },
-    [service, topicId],
+    [client, service, topicId],
   );
 
   useEffect(() => {
