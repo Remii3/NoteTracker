@@ -36,6 +36,20 @@ vi.mock("../hooks/use-topic-images", () => ({
   }),
 }));
 vi.mock("@/components/ui/toast-manager", () => ({ toast: { add: vi.fn() } }));
+vi.mock("./protected-image", () => ({
+  ProtectedImage: ({
+    image,
+    service,
+  }: {
+    image: TopicImage;
+    service: TopicImagesService;
+  }) => (
+    <img
+      alt={image.originalFilename}
+      data-protected={Boolean(service.download)}
+    />
+  ),
+}));
 const service = {} as TopicImagesService;
 const image: TopicImage = {
   id: "image",
@@ -153,4 +167,33 @@ it("hides upload and reorder controls in preview mode", () => {
   expect(
     screen.queryByRole("button", { name: /aby zmienić kolejność/ }),
   ).toBeNull();
+});
+
+it("uses protected images in both thumbnails and preview and loads the next page", async () => {
+  state.images = [{ ...image, url: "" }];
+  state.hasMore = true;
+  state.loadMore.mockResolvedValue(null);
+  const protectedService = {
+    ...service,
+    download: vi.fn(),
+    moveRelative: vi.fn(),
+  };
+  render(
+    <TopicImagesSection topicId="topic" isEditing service={protectedService} />,
+  );
+  expect(screen.queryByText(/Rozwiń wszystkie zdjęcia/)).toBeNull();
+  expect(screen.getByAltText("image.png").getAttribute("data-protected")).toBe(
+    "true",
+  );
+  fireEvent.click(screen.getByAltText("image.png"));
+  await waitFor(() =>
+    expect(screen.getAllByAltText("image.png")).toHaveLength(2),
+  );
+  expect(
+    screen
+      .getAllByAltText("image.png")
+      .every((element) => element.getAttribute("data-protected") === "true"),
+  ).toBe(true);
+  fireEvent.click(screen.getByRole("button", { name: "Następne zdjęcie" }));
+  await waitFor(() => expect(state.loadMore).toHaveBeenCalledOnce());
 });

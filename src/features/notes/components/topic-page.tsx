@@ -6,6 +6,7 @@ import {
 
 import { workspacePageClass } from "./workspace-page-styles";
 import { TopicSectionNavigation } from "./topic-section-navigation";
+import { SectionError } from "@/features/questions/components/section-error";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { NoteTextSkeleton } from "./workspace-loading-skeleton";
@@ -22,6 +23,10 @@ import { modulePath } from "@/features/navigation/paths";
 type RichTextModule = typeof import("./rich-text-editor");
 
 type Props = {
+  noteError?: string;
+  onRetryNote?: () => void;
+  richTextError?: string | null;
+  onRetryRichText?: () => void;
   moduleName?: string;
   chapter?: Chapter;
   topic?: Topic;
@@ -41,6 +46,10 @@ type Props = {
 };
 
 export function TopicPage({
+  noteError,
+  onRetryNote,
+  richTextError,
+  onRetryRichText,
   moduleName,
   chapter,
   topic,
@@ -91,7 +100,14 @@ export function TopicPage({
             aria-label="Notatka tematu"
             className="outline-none"
           >
-            {isEditing ? (
+            {noteError || richTextError ? (
+              <SectionError
+                message={noteError || richTextError!}
+                onRetry={() =>
+                  noteError ? onRetryNote?.() : onRetryRichText?.()
+                }
+              />
+            ) : isEditing ? (
               <>
                 <div className="mb-4 flex items-center gap-3">
                   <h3 className="font-semibold">Notatka</h3>

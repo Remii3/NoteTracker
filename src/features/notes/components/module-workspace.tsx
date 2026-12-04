@@ -264,9 +264,8 @@ export function ModuleWorkspace({
     currentSyncConflict &&
     currentSyncConflict.topicId !== dismissedSyncConflictId,
   );
-  const { richTextModule, preloadRichTextEditor } = useRichTextModule(
-    activeView === "notes" && Boolean(topicId),
-  );
+  const { richTextModule, richTextError, preloadRichTextEditor } =
+    useRichTextModule(activeView === "notes" && Boolean(topicId));
   const {
     addDialogOpen,
     closeEditingUi,
@@ -519,6 +518,8 @@ export function ModuleWorkspace({
       isSaving: notesStore.isSaving,
       questionsRepository,
       richTextModule,
+      richTextError,
+      onRetryRichText: preloadRichTextEditor,
       storageError,
       topicNavigation: notesStore.topicNavigation,
       topicNavigationLoading: notesStore.topicNavigationLoading,

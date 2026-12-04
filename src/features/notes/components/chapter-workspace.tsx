@@ -31,6 +31,8 @@ type Props = {
   isSaving: boolean;
   questionsRepository?: QuestionsRepository;
   richTextModule: RichTextModule | null;
+  richTextError?: string | null;
+  onRetryRichText?: () => void;
   storageError: string | null;
   topicNavigation: TopicNavigation | null;
   topicNavigationLoading?: boolean;
@@ -66,6 +68,8 @@ export function ChapterWorkspace({
   isSaving,
   questionsRepository,
   richTextModule,
+  richTextError,
+  onRetryRichText,
   storageError,
   topicNavigation,
   topicNavigationLoading,
@@ -153,14 +157,14 @@ export function ChapterWorkspace({
           moduleName={moduleName}
           chapterTitle={chapter.title}
         />
-      ) : topic && contentErrors[topic.id] ? (
-        <LoadError
-          message={contentErrors[topic.id]}
-          onRetry={() => void loadTopicContent(chapterId, topic.id)}
-          onBack={navigateHome}
-        />
       ) : (
         <TopicPage
+          noteError={topic ? contentErrors[topic.id] : undefined}
+          onRetryNote={() =>
+            topic && void loadTopicContent(chapterId, topic.id)
+          }
+          richTextError={richTextError}
+          onRetryRichText={onRetryRichText}
           moduleName={moduleName}
           chapter={chapter}
           topic={topic}

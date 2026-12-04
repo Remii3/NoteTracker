@@ -152,7 +152,10 @@ export function useTopicImages(
 
   const loadMore = useCallback(async () => {
     const session = sessionRef.current;
-    if (session) await loadPage(session);
+    if (!session || session.busy) return null;
+    const previousLength = session.images.length;
+    await loadPage(session);
+    return session.active ? (session.images[previousLength]?.id ?? null) : null;
   }, [loadPage]);
 
   async function upload(files: File[]) {

@@ -22,20 +22,38 @@ export function loadRichTextModule() {
 export function useRichTextModule(enabled: boolean) {
   const [module, setModule] = useState<RichTextModule | null>(loadedModule);
 
+  const [error, setError] = useState<string | null>(null);
+
   const preload = useCallback(() => {
-    void loadRichTextModule().then(setModule);
+    setError(null);
+    void loadRichTextModule()
+      .then(setModule)
+      .catch(() => {
+        setError("Nie udało się wczytać edytora notatki.");
+      });
   }, []);
 
   useEffect(() => {
     if (!enabled) return;
     let active = true;
-    void loadRichTextModule().then((loaded) => {
-      if (active) setModule(loaded);
-    });
+    void loadRichTextModule()
+      .then((loaded) => {
+        if (active) {
+          setModule(loaded);
+          setError(null);
+        }
+      })
+      .catch(() => {
+        if (active) setError("Nie udało się wczytać edytora notatki.");
+      });
     return () => {
       active = false;
     };
   }, [enabled]);
 
-  return { richTextModule: module, preloadRichTextEditor: preload };
+  return {
+    richTextModule: module,
+    richTextError: error,
+    preloadRichTextEditor: preload,
+  };
 }

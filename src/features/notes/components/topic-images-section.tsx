@@ -239,6 +239,7 @@ export function TopicImagesSection({
                       <SortableImage
                         key={image.id}
                         image={image}
+                        service={service}
                         isEditing={isEditing}
                         disabled={isBusy}
                         canReorder={!hasMore || Boolean(service?.moveRelative)}
@@ -292,13 +293,16 @@ export function TopicImagesSection({
           </Button>
         </div>
       )}
-      {isEditing && hasMore && (
+      {isEditing && hasMore && !service?.moveRelative && (
         <p className="mt-2 text-xs text-muted-foreground">
           Rozwiń wszystkie zdjęcia, aby zmienić ich kolejność.
         </p>
       )}
 
       <ImagePreviewDialog
+        imageService={service}
+        hasMore={hasMore}
+        onRequestMore={loadMore}
         images={images}
         previewId={previewId}
         onPreviewChange={setPreviewId}
