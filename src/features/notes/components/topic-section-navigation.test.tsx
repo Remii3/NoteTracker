@@ -21,7 +21,7 @@ function Fixture({ showQuestions = true }: { showQuestions?: boolean }) {
         <div>
           <TopicSectionNavigation showQuestions={showQuestions} />
           {["note", "images", "questions"].map((id) => (
-            <section key={id} data-topic-section={id} tabIndex={-1}>
+            <section key={id} id={id} data-topic-section={id} tabIndex={-1}>
               {id}
             </section>
           ))}
@@ -61,25 +61,22 @@ function geometry() {
   HTMLElement.prototype.scrollTo = scrollTo;
   return scrollTo;
 }
-it("scrolls to a section from the header and focuses its content", () => {
-  const scrollTo = geometry();
+it("links to the section anchor from the header", () => {
   render(<Fixture />);
-  fireEvent.click(screen.getByRole("button", { name: "Zdjęcia" }));
-  expect(scrollTo).toHaveBeenCalledWith({ top: 888, behavior: "smooth" });
-  expect((document.activeElement as HTMLElement).dataset.topicSection).toBe(
-    "images",
-  );
+  expect(
+    screen.getByRole("link", { name: "Zdjęcia" }).getAttribute("href"),
+  ).toBe("#images");
 });
 it("keeps navigation neutral when clicking and scrolling", () => {
   geometry();
   render(<Fixture />);
   const main = screen.getByRole("main");
-  fireEvent.click(screen.getByRole("button", { name: "Zdjęcia" }));
+  fireEvent.click(screen.getByRole("link", { name: "Zdjęcia" }));
   main.scrollTop = 1400;
   fireEvent.scroll(main);
   for (const name of ["Notatka", "Zdjęcia", "Pytania"])
     expect(
-      screen.getByRole("button", { name }).hasAttribute("aria-current"),
+      screen.getByRole("link", { name }).hasAttribute("aria-current"),
     ).toBe(false);
   expect(
     screen
@@ -90,5 +87,5 @@ it("keeps navigation neutral when clicking and scrolling", () => {
 it("omits navigation to unavailable questions", () => {
   geometry();
   render(<Fixture showQuestions={false} />);
-  expect(screen.queryByRole("button", { name: "Pytania" })).toBeNull();
+  expect(screen.queryByRole("link", { name: "Pytania" })).toBeNull();
 });

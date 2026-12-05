@@ -85,6 +85,7 @@ export function TopicPage({
             <label className="flex items-center gap-2 text-sm text-muted-foreground">
               <Checkbox
                 checked={topic.completed}
+                disabled={isSaving}
                 onCheckedChange={onToggleCompleted}
               />
               Ukończone
@@ -95,6 +96,7 @@ export function TopicPage({
             showQuestions={Boolean(questionsRepository)}
           />
           <section
+            id="note"
             data-topic-section="note"
             tabIndex={-1}
             aria-label="Notatka tematu"
@@ -110,7 +112,7 @@ export function TopicPage({
             ) : isEditing ? (
               <>
                 <div className="mb-4 flex items-center gap-3">
-                  <h3 className="font-semibold">Notatka</h3>
+                  <h2 className="font-semibold">Notatka</h2>
                 </div>
                 <div id="note-editor">
                   {richTextModule ? (
@@ -124,13 +126,15 @@ export function TopicPage({
                   )}
                 </div>
                 <div className="mt-2 flex items-center justify-between gap-3">
-                  <p className="text-xs text-muted-foreground">
-                    {isSaving
-                      ? "Zapisywanie…"
-                      : editorDirty
-                        ? "Masz niezapisane zmiany."
-                        : "Zapisano."}
-                  </p>
+                  {richTextModule && (
+                    <p className="text-xs text-muted-foreground">
+                      {isSaving
+                        ? "Zapisywanie…"
+                        : editorDirty
+                          ? "Masz niezapisane zmiany."
+                          : "Zapisano."}
+                    </p>
+                  )}
                   <Button
                     loading={isSaving}
                     loadingText="Zapisywanie…"
@@ -146,7 +150,7 @@ export function TopicPage({
             ) : (
               <div>
                 <div className="mb-4 flex items-center gap-3">
-                  <h3 className="font-semibold">Notatka</h3>
+                  <h2 className="font-semibold">Notatka</h2>
                 </div>
                 {richTextModule ? (
                   <richTextModule.RichTextViewer
@@ -160,6 +164,7 @@ export function TopicPage({
             )}
           </section>
           <div
+            id="images"
             data-topic-section="images"
             tabIndex={-1}
             aria-label="Zdjęcia tematu"
@@ -174,6 +179,7 @@ export function TopicPage({
             />
           </div>
           <div
+            id="questions"
             data-topic-section="questions"
             tabIndex={-1}
             aria-label="Pytania tematu"

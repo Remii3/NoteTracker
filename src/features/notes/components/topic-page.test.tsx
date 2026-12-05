@@ -55,3 +55,19 @@ it("offers a retry instead of an endless skeleton when the editor chunk fails", 
   fireEvent.click(screen.getByRole("button", { name: "Ponów" }));
   expect(retry).toHaveBeenCalledOnce();
 });
+it("disables completion while saving and uses a level two note heading", () => {
+  render(<TopicPage {...props} isSaving />);
+  expect(screen.getByRole("checkbox").getAttribute("aria-disabled")).toBe(
+    "true",
+  );
+  expect(
+    screen.getByRole("heading", { level: 2, name: "Notatka" }),
+  ).toBeTruthy();
+});
+it("does not announce a saved note before its content and editor have loaded", () => {
+  render(<TopicPage {...props} isEditing richTextModule={null} />);
+  expect(screen.queryByText("Zapisano.")).toBeNull();
+  expect(
+    screen.getByRole("status", { name: "Ładowanie edytora" }),
+  ).toBeTruthy();
+});

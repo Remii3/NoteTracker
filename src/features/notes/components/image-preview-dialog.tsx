@@ -97,7 +97,13 @@ function getInitialPanMode(): PanMode {
   }
 }
 
-export function ImagePreviewDialog({
+export function ImagePreviewDialog(props: Props) {
+  return (
+    <ImagePreviewSession key={props.previewId ? "open" : "closed"} {...props} />
+  );
+}
+
+function ImagePreviewSession({
   imageService,
   images,
   previewId,
@@ -125,6 +131,16 @@ export function ImagePreviewDialog({
     offset: Point;
   } | null>(null);
 
+  const navigationRequest = useRef<object | null>(null);
+  const [isNavigating, setIsNavigating] = useState(false);
+  const [navigationError, setNavigationError] = useState<string | null>(null);
+  useEffect(
+    () => () => {
+      navigationRequest.current = null;
+    },
+    [previewId],
+  );
+
   function constrainOffset(point: Point, targetScale = scale): Point {
     return constrainImageOffset(point, targetScale, image, viewportRef.current);
   }
@@ -136,36 +152,55 @@ export function ImagePreviewDialog({
   }
 
   async function changeImage(direction: -1 | 1) {
-    if (imageIndex < 0) return;
-    if (direction === 1 && image && onRequestNext) {
-      const requestedId = await onRequestNext(image);
-      if (requestedId === false) return;
-      if (requestedId) {
-        resetView();
-        readerScrollRef.current?.scrollTo({ top: 0 });
-        onPreviewChange(requestedId);
+    if (imageIndex < 0 || navigationRequest.current) return;
+    const request = {};
+    navigationRequest.current = request;
+    setIsNavigating(true);
+    setNavigationError(null);
+    try {
+      if (direction === 1 && image && onRequestNext) {
+        const requestedId = await onRequestNext(image);
+        if (navigationRequest.current !== request) return;
+        if (requestedId === false) return;
+        if (requestedId) {
+          resetView();
+          readerScrollRef.current?.scrollTo({ top: 0 });
+          onPreviewChange(requestedId);
+          return;
+        }
+      }
+      if (
+        direction === 1 &&
+        imageIndex === images.length - 1 &&
+        hasMore &&
+        onRequestMore
+      ) {
+        const nextId = await onRequestMore();
+        if (navigationRequest.current !== request) return;
+        if (nextId) {
+          resetView();
+          readerScrollRef.current?.scrollTo({ top: 0 });
+          onPreviewChange(nextId);
+        } else {
+          setNavigationError("Nie udało się wczytać kolejnych zdjęć.");
+        }
         return;
       }
-    }
-    if (
-      direction === 1 &&
-      imageIndex === images.length - 1 &&
-      hasMore &&
-      onRequestMore
-    ) {
-      const nextId = await onRequestMore();
-      if (nextId) {
-        resetView();
-        readerScrollRef.current?.scrollTo({ top: 0 });
-        onPreviewChange(nextId);
+      if (images.length < 2) return;
+      const nextIndex =
+        (imageIndex + direction + images.length) % images.length;
+      resetView();
+      readerScrollRef.current?.scrollTo({ top: 0 });
+      onPreviewChange(images[nextIndex].id);
+    } catch {
+      if (navigationRequest.current === request)
+        setNavigationError("Nie udało się wczytać kolejnych zdjęć.");
+    } finally {
+      if (navigationRequest.current === request) {
+        navigationRequest.current = null;
+        setIsNavigating(false);
       }
-      return;
     }
-    if (images.length < 2) return;
-    const nextIndex = (imageIndex + direction + images.length) % images.length;
-    resetView();
-    readerScrollRef.current?.scrollTo({ top: 0 });
-    onPreviewChange(images[nextIndex].id);
   }
 
   function changeScale(nextScale: number) {
@@ -320,6 +355,7 @@ export function ImagePreviewDialog({
       open={Boolean(image)}
       onOpenChange={(open) => {
         if (!open) {
+          navigationRequest.current = null;
           resetView();
           onPreviewChange(null);
         }
@@ -333,6 +369,23 @@ export function ImagePreviewDialog({
           {image?.originalFilename ?? "Podgląd zdjęcia"}
         </DialogTitle>
 
+        {navigationError && (
+          <div
+            role="alert"
+            className="flex shrink-0 flex-wrap items-center justify-center gap-2 bg-black px-4 py-2 text-sm text-white"
+          >
+            <p>{navigationError}</p>
+            <Button
+              type="button"
+              variant="secondary"
+              size="sm"
+              loading={isNavigating}
+              onClick={() => void changeImage(1)}
+            >
+              Ponów
+            </Button>
+          </div>
+        )}
         <div
           ref={viewportRef}
           className={`relative min-h-0 flex-1 overflow-hidden ${viewMode === "width" ? "touch-pan-y" : "touch-none"} ${
@@ -410,7 +463,7 @@ export function ImagePreviewDialog({
                   size="icon"
                   className={`rounded-full opacity-90 hover:opacity-100 active:bg-white/70 ${VIEWER_BUTTON_CLASS}`}
                   aria-label="Poprzednie zdjęcie"
-                  disabled={images.length < 2}
+                  disabled={isNavigating || images.length < 2}
                   onClick={() => void changeImage(-1)}
                 >
                   <ChevronLeft />
@@ -423,6 +476,7 @@ export function ImagePreviewDialog({
                   size="icon"
                   className={`rounded-full opacity-90 hover:opacity-100 active:bg-white/70 ${VIEWER_BUTTON_CLASS}`}
                   aria-label="Następne zdjęcie"
+                  disabled={isNavigating}
                   onClick={() => void changeImage(1)}
                 >
                   <ChevronRight />
@@ -432,7 +486,7 @@ export function ImagePreviewDialog({
           )}
         </div>
 
-        <div className="flex h-14 shrink-0 items-center justify-between gap-3 border-t border-white/15 bg-black/80 px-3">
+        <div className="flex shrink-0 flex-col items-stretch justify-between gap-2 border-t border-white/15 bg-black/80 px-3 py-2 sm:h-14 sm:flex-row sm:items-center sm:gap-3 sm:py-0">
           <div className="min-w-0">
             {image && getDescription && onOpenDescription ? (
               <Button
@@ -461,7 +515,7 @@ export function ImagePreviewDialog({
               </p>
             )}
           </div>
-          <div className="flex shrink-0 items-center gap-1">
+          <div className="flex shrink-0 items-center justify-center gap-1 overflow-x-auto sm:justify-start">
             <Tooltip>
               <TooltipTrigger
                 render={

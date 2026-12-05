@@ -167,6 +167,8 @@ export function TopicQuestionsSection({
                     </Button>
                     <Button
                       variant="ghost-destructive"
+                      loading={removing === question.id}
+                      loadingText="Usuwanie pytania…"
                       size="icon-sm"
                       aria-label={`Usuń pytanie: ${question.content}`}
                       disabled={removing !== null}
