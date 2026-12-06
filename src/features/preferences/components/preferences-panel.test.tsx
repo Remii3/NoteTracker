@@ -24,8 +24,6 @@ vi.mock("../data/preferences-repository", () => ({
 vi.mock("@/lib/supabase/client", () => ({ supabase: {} }));
 vi.mock("@/components/ui/toast-manager", () => ({ toast: { add: vi.fn() } }));
 const initial = {
-  weeklyGoalEnabled: true,
-  weeklyTopics: 5,
   fsrsDesiredRetention: 0.9,
   fsrsReviewCount: 0,
   fsrsOptimizedAt: null,
@@ -47,71 +45,38 @@ function mount() {
       <PreferencesPanel userId="user" />
     </QueryClientProvider>,
   );
-  return screen.findByLabelText("Liczba tematów na tydzień");
+  return screen.findByRole("slider");
 }
-
-it("keeps section labels visible while preference values are loading", () => {
-  repository.get.mockReturnValue(new Promise(() => {}));
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  render(
-    <QueryClientProvider client={client}>
-      <PreferencesPanel userId="user" />
-    </QueryClientProvider>,
-  );
-  expect(screen.getByRole("heading", { name: "Cel tygodniowy" })).toBeTruthy();
+it("keeps FSRS controls and removes the weekly goal from preferences", async () => {
+  await mount();
   expect(
     screen.getByRole("heading", { name: "Powtórki FSRS v6" }),
   ).toBeTruthy();
-  expect(
-    screen
-      .getByRole("button", { name: "Zapisz preferencje" })
-      .hasAttribute("disabled"),
-  ).toBe(true);
-  expect(screen.queryByRole("spinbutton")).toBeNull();
+  expect(screen.queryByRole("heading", { name: "Cel tygodniowy" })).toBeNull();
+  expect(screen.queryByLabelText("Liczba dni nauki w tygodniu")).toBeNull();
 });
-it("saves a disabled goal with its last valid value after clearing the input", async () => {
-  const input = await mount();
-  expect(
-    (
-      screen.getByRole("button", {
-        name: "Zapisz preferencje",
-      }) as HTMLButtonElement
-    ).disabled,
-  ).toBe(true);
-  fireEvent.change(input, { target: { value: "" } });
-  fireEvent.click(
-    screen.getByRole("checkbox", { name: "Włącz cel tygodniowy" }),
-  );
+it("saves FSRS settings without sending weekly goal fields", async () => {
+  const slider = await mount();
+  fireEvent.keyDown(slider, { key: "ArrowRight" });
   fireEvent.click(screen.getByRole("button", { name: "Zapisz preferencje" }));
   await waitFor(() =>
     expect(repository.save).toHaveBeenCalledWith({
       ...initial,
-      weeklyGoalEnabled: false,
+      fsrsDesiredRetention: 0.91,
     }),
   );
-  await waitFor(() =>
-    expect(
-      (
-        screen.getByRole("button", {
-          name: "Zapisz preferencje",
-        }) as HTMLButtonElement
-      ).disabled,
-    ).toBe(true),
-  );
 });
-it("discards edits without saving", async () => {
-  const input = await mount();
-  fireEvent.change(input, { target: { value: "12" } });
+it("discards FSRS edits", async () => {
+  const slider = await mount();
+  fireEvent.keyDown(slider, { key: "ArrowRight" });
   fireEvent.click(screen.getByRole("button", { name: "Odrzuć zmiany" }));
-  expect((input as HTMLInputElement).value).toBe("5");
+  expect(screen.getByText("Docelowa retencja: 90%")).toBeTruthy();
   expect(repository.save).not.toHaveBeenCalled();
 });
-it("keeps edits after a failed save and allows retry", async () => {
+it("keeps edits after failure and allows retry", async () => {
   repository.save.mockRejectedValueOnce(new Error("Offline"));
-  const input = await mount();
-  fireEvent.change(input, { target: { value: "12" } });
+  const slider = await mount();
+  fireEvent.keyDown(slider, { key: "ArrowRight" });
   fireEvent.click(screen.getByRole("button", { name: "Zapisz preferencje" }));
   await waitFor(() => expect(repository.save).toHaveBeenCalledOnce());
   await waitFor(() =>
@@ -123,11 +88,10 @@ it("keeps edits after a failed save and allows retry", async () => {
       ).disabled,
     ).toBe(false),
   );
-  expect((input as HTMLInputElement).value).toBe("12");
   fireEvent.click(screen.getByRole("button", { name: "Zapisz preferencje" }));
   await waitFor(() => expect(repository.save).toHaveBeenCalledTimes(2));
 });
-it("does not offer editable defaults when loading preferences fails", async () => {
+it("does not offer editable defaults when loading fails", async () => {
   repository.get.mockRejectedValue(new Error("Offline"));
   const client = new QueryClient({
     defaultOptions: { queries: { retry: false } },
@@ -141,7 +105,4 @@ it("does not offer editable defaults when loading preferences fails", async () =
   expect(
     screen.queryByRole("button", { name: "Zapisz preferencje" }),
   ).toBeNull();
-  repository.get.mockResolvedValue(initial);
-  fireEvent.click(screen.getByRole("button", { name: "Spróbuj ponownie" }));
-  await screen.findByLabelText("Liczba tematów na tydzień");
 });

@@ -1,221 +1,396 @@
 // @vitest-environment jsdom
 import { MemoryRouter } from "react-router";
 import { render } from "@/test/render";
-import { cleanup, fireEvent, screen, waitFor } from "@testing-library/react";
+import {
+  cleanup,
+  fireEvent,
+  screen,
+  within,
+  waitFor,
+} from "@testing-library/react";
 import { afterEach, expect, it, vi } from "vitest";
+import { useState, type ReactNode } from "react";
+import { AppHeaderActionsProvider } from "@/layout/app-header-actions";
 import { StatisticsPage } from "./statistics-page";
+import { GlobalStatisticsPage } from "./global-statistics-page";
 import type { StatisticsRepository } from "../data/statistics-repository";
-import type { StudyStatistics } from "../model/types";
+import type { LearningActivityStatistics } from "../model/types";
 
 afterEach(cleanup);
 
-const statistics: StudyStatistics = {
-  assessment: {
-    tests: { answers: 20, correct: 16, accuracy: 80 },
-    flashcards: {
-      answers: 20,
-      again: 4,
-      hard: 5,
-      good: 8,
-      easy: 3,
-      unrated: 0,
-    },
-  },
-  progress: {
-    summary: {
-      totalModules: 1,
-      completedModules: 0,
-      totalTopics: 2,
-      completedTopics: 1,
-      remainingTopics: 1,
-      totalChapters: 1,
-      completedChapters: 0,
-      currentStreak: 2,
-      longestStreak: 3,
-    },
-    daily: [{ date: "2026-09-08", completedTopics: 1 }],
-    modules: [],
-    chapters: [
-      {
-        id: "chapter",
-        moduleId: "module",
-        title: "Układ krążenia",
-        topics: 2,
-        completedTopics: 1,
-      },
-      ...Array.from({ length: 20 }, (_, index) => ({
-        id: `chapter-${index + 2}`,
-        moduleId: "module",
-        title: `Rozdział ${index + 2}`,
-        topics: 3,
-        completedTopics: 1,
-      })),
-    ],
-    weeklyGoal: {
-      enabled: true,
-      topics: 5,
-      completedTopics: 1,
-      bestCompletedTopics: 4,
-    },
+it("updates the activity card and chart period without changing the weekly goal", async () => {
+  const get = vi.fn().mockImplementation(({ range }) =>
+    Promise.resolve({
+      ...statistics,
+      summary: { ...statistics.summary, topics: range === 7 ? 12 : 1 },
+    }),
+  );
+  render(
+    <MemoryRouter>
+      <HeaderFixture>
+        <StatisticsPage
+          repository={{ get, saveGoal: vi.fn() }}
+          moduleId="module"
+        />
+      </HeaderFixture>
+    </MemoryRouter>,
+  );
+  fireEvent.click(
+    await screen.findByRole("combobox", { name: "Okres aktywności" }),
+  );
+  const option = await screen.findByRole("option", { name: "7 dni" });
+  fireEvent.pointerDown(option);
+  fireEvent.click(option);
+  await waitFor(() =>
+    expect(get).toHaveBeenLastCalledWith(expect.objectContaining({ range: 7 })),
+  );
+  const activity = (
+    await screen.findByRole("heading", { name: "Aktywność" })
+  ).closest("section")!;
+  expect(
+    await within(activity).findByText("12", { selector: "dd" }),
+  ).toBeTruthy();
+  expect(
+    within(activity).getByText("Aktywne dni").parentElement?.textContent,
+  ).toContain("1");
+  expect(
+    screen.getByRole("img", { name: "Ukończono 20% materiału" }),
+  ).toBeTruthy();
+  expect(screen.queryByText(/Cel osiągnięty .*razy/)).toBeNull();
+});
+it("shows skeletons while a new period is loading", async () => {
+  let finish!: (data: LearningActivityStatistics) => void;
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(statistics)
+    .mockImplementation(
+      () =>
+        new Promise<LearningActivityStatistics>((resolve) => {
+          finish = resolve;
+        }),
+    );
+  render(
+    <MemoryRouter>
+      <HeaderFixture>
+        <StatisticsPage
+          repository={{ get, saveGoal: vi.fn() }}
+          moduleId="module"
+        />
+      </HeaderFixture>
+    </MemoryRouter>,
+  );
+  await screen.findByRole("heading", { name: "Aktywność" });
+  fireEvent.click(screen.getByRole("combobox", { name: "Okres aktywności" }));
+  const options = screen.getAllByRole("option");
+  expect(options.map((option) => option.textContent)).toEqual([
+    "7 dni",
+    "30 dni",
+    "3 miesiące",
+    "Rok",
+    "Cały okres",
+  ]);
+  const option = screen.getByRole("option", { name: "Rok" });
+  fireEvent.pointerDown(option);
+  fireEvent.click(option);
+  expect(
+    await screen.findByLabelText("Ładowanie wykresu aktywności"),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Ładowanie wykresu aktywności")).toBeTruthy();
+  expect(
+    screen.getByLabelText("Ładowanie podsumowania aktywności"),
+  ).toBeTruthy();
+  expect(screen.getByLabelText("Ładowanie wyników testów")).toBeTruthy();
+  const card = screen.getByLabelText(
+    "Ładowanie wykresu aktywności",
+  ).parentElement!;
+  expect(card.querySelector('[aria-hidden="true"][inert]')).toBeTruthy();
+  expect(card.querySelector('[aria-hidden="true"]')?.className).toContain(
+    "invisible",
+  );
+  expect(screen.getByRole("heading", { name: "Cel tygodniowy" })).toBeTruthy();
+  finish(statistics);
+  await waitFor(() =>
+    expect(screen.queryByLabelText("Ładowanie wykresu aktywności")).toBeNull(),
+  );
+});
+const statistics: LearningActivityStatistics = {
+  material: {
+    topics: 5,
+    completedTopics: 1,
+    chapters: 2,
+    completedChapters: 0,
   },
   summary: {
-    completedSessions: 4,
-    answers: 40,
-    successful: 32,
-    accuracy: 80,
-    previousAccuracy: 70,
-    durationSeconds: 3600,
-    activeDays: 3,
-    currentStreak: 2,
-    longestStreak: 5,
+    topics: 1,
+    flashcards: 150,
+    tests: 80,
+    flashcardSessions: 7,
+    testSessions: 4,
+    activeDays: 1,
   },
-  daily: [
-    {
-      date: "2026-09-08",
-      sessions: 1,
-      answers: 10,
-      successful: 8,
-      durationSeconds: 900,
-    },
-  ],
-  sessionTrend: [],
-  areas: [
-    {
-      chapterId: "chapter",
-      chapterTitle: "Układ krążenia",
-      topicId: "topic",
-      topicTitle: "Serce",
-      answers: 10,
-      accuracy: 80,
-      lastStudiedAt: "2026-09-08T10:00:00Z",
-    },
-  ],
-  modules: [],
-  recentSessions: [
-    {
-      id: "session",
-      moduleId: "module",
-      moduleName: "Anatomia",
-      mode: "test",
-      status: "completed",
-      startedAt: "2026-09-08T10:00:00Z",
-      completedAt: "2026-09-08T10:15:00Z",
-      answers: 10,
-      accuracy: 80,
-      durationSeconds: 900,
-    },
-  ],
-  records: {
-    bestAccuracy: 90,
-    mostAnswersInDay: 20,
-    mostActiveDate: "2026-09-08",
+  chart: {
+    granularity: "day",
+    points: [{ date: "2026-12-01", topics: 1, flashcards: 7, tests: 4 }],
   },
-  weeklyGoal: { minutes: 150, completedSeconds: 3600 },
+  week: { topics: 1, flashcards: 2, tests: 3, activeDays: 3 },
+  streak: { current: 3, longest: 7, todayActive: true },
+  goal: {
+    enabled: true,
+    target: 4,
+    completed: 3,
+    days: Array.from({ length: 7 }, (_, index) => ({
+      date: `2026-11-${23 + index}`,
+      active: index < 3,
+    })),
+  },
 };
-
-it("loads the complete statistics summary", async () => {
-  const repository: StatisticsRepository = {
-    get: vi.fn().mockResolvedValue(statistics),
-    getModulesPage: vi.fn().mockResolvedValue({ items: [], nextOffset: null }),
-    getChaptersPage: vi
-      .fn()
-      .mockResolvedValueOnce({
-        items: statistics.progress.chapters.slice(0, 20),
-        nextOffset: 20,
-      })
-      .mockResolvedValue({
-        items: statistics.progress.chapters.slice(20),
-        nextOffset: null,
-      }),
-    getTopicsPage: vi.fn().mockResolvedValue({
-      items: [
-        {
-          id: "topic",
-          chapterId: "chapter",
-          chapterTitle: "Układ krążenia",
-          title: "Serce",
-          completed: true,
-          firstCompletedAt: "2026-09-08T10:00:00Z",
-        },
-      ],
-      nextCursor: null,
-    }),
+function show(data = statistics, moduleId: string = "module") {
+  const repository = {
+    get: vi.fn().mockResolvedValue(data),
+    saveGoal: vi.fn().mockResolvedValue(undefined),
+    getModulesPage: vi.fn(),
+    getChaptersPage: vi.fn(),
+    getTopicsPage: vi.fn(),
   };
   render(
     <MemoryRouter>
+      <HeaderFixture>
+        <StatisticsPage
+          repository={repository}
+          moduleId={moduleId}
+          moduleName="Anatomia"
+        />
+      </HeaderFixture>
+    </MemoryRouter>,
+  );
+  return repository;
+}
+function HeaderFixture({ children }: { children: ReactNode }) {
+  const [target, setTarget] = useState<HTMLDivElement | null>(null);
+  return (
+    <>
+      <div ref={setTarget} />
+      <AppHeaderActionsProvider target={target}>
+        {children}
+      </AppHeaderActionsProvider>
+    </>
+  );
+}
+it("shows material and learning consistency without redundant sections or requests", async () => {
+  const repository = show();
+  expect(
+    await screen.findByRole("heading", { name: "Postęp materiału" }),
+  ).toBeTruthy();
+  expect(
+    screen.getByRole("img", { name: "Ukończono 20% materiału" }),
+  ).toBeTruthy();
+  expect(screen.getByText("1 z 5")).toBeTruthy();
+  expect(screen.getByText("150")).toBeTruthy();
+  expect(screen.getByText("80")).toBeTruthy();
+  expect(screen.getByText("7 ukończonych sesji")).toBeTruthy();
+  expect(screen.getByText("4 ukończone testy")).toBeTruthy();
+  expect(screen.queryByText(/Cel osiągnięty .*razy/)).toBeNull();
+  expect(screen.queryByText("Aktualna seria dni")).toBeNull();
+  expect(screen.queryByText("Najdłuższa seria dni")).toBeNull();
+  expect(
+    screen.getByRole("list", { name: "Dni nauki w tym tygodniu" }).children,
+  ).toHaveLength(7);
+  for (const name of [
+    "Postęp rozdziałów",
+    "Lista tematów",
+    "Jakość powtórek",
+    "Trend wyników powtórek",
+    "Ostatnie sesje powtórek",
+  ])
+    expect(screen.queryByRole("heading", { name })).toBeNull();
+  expect(screen.queryByRole("button", { name: /Historia/ })).toBeNull();
+  expect(
+    screen.getByRole("combobox", { name: "Okres aktywności" }),
+  ).toBeTruthy();
+  expect(
+    screen.queryByRole("combobox", { name: "Rodzaj powtórek" }),
+  ).toBeNull();
+  expect(repository.getChaptersPage).not.toHaveBeenCalled();
+  expect(repository.getTopicsPage).not.toHaveBeenCalled();
+  expect(repository.getModulesPage).not.toHaveBeenCalled();
+  expect(repository.get).toHaveBeenCalledWith(
+    expect.objectContaining({ mode: "all", range: 90, moduleId: "module" }),
+  );
+});
+it("shows all three activity kinds and toggles their trends together", async () => {
+  show();
+  const button = await screen.findByRole("button", { name: "Trend" });
+  expect(
+    screen.getByRole("list", { name: "Legenda aktywności" }).children,
+  ).toHaveLength(3);
+  expect(screen.getAllByText("Przerobione fiszki")).toHaveLength(1);
+  expect(screen.getByText("Sesje fiszek")).toBeTruthy();
+  expect(screen.getAllByText("Rozwiązane pytania testowe")).toHaveLength(1);
+  expect(screen.getByText("Ukończone testy")).toBeTruthy();
+  fireEvent.click(button);
+  expect(button.getAttribute("aria-pressed")).toBe("true");
+  expect(
+    screen.getByText(
+      "Linie przerywane pokazują średnią kroczącą z maksymalnie 7 dni. Niepełne okresy nie są uwzględniane w średniej.",
+    ),
+  ).toBeTruthy();
+  fireEvent.click(button);
+  expect(button.getAttribute("aria-pressed")).toBe("false");
+});
+it("keeps activity visible when the goal is disabled and the range is empty", async () => {
+  show({
+    ...statistics,
+    summary: {
+      topics: 0,
+      flashcards: 0,
+      tests: 0,
+      flashcardSessions: 0,
+      testSessions: 0,
+      activeDays: 0,
+    },
+    chart: { granularity: "day", points: [] },
+    goal: { ...statistics.goal, enabled: false },
+  });
+  expect(await screen.findByText(/Cel jest wyłączony/)).toBeTruthy();
+  expect(screen.queryByText("Pierwszy osiągnięty cel przed Tobą!")).toBeNull();
+  expect(screen.getByText(/Brak aktywności w tym okresie/)).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Aktywność" })).toBeTruthy();
+});
+it("offers retry when statistics cannot be loaded", async () => {
+  const get = vi
+    .fn()
+    .mockRejectedValueOnce(new Error("offline"))
+    .mockResolvedValue(statistics);
+  render(
+    <MemoryRouter>
       <StatisticsPage
-        repository={repository}
+        repository={{ get } as unknown as StatisticsRepository}
         moduleId="module"
-        moduleName="Anatomia"
-        onBack={vi.fn()}
       />
     </MemoryRouter>,
   );
+  expect(await screen.findByRole("alert")).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ponów" }));
+  expect(
+    await screen.findByRole("heading", { name: "Postęp materiału" }),
+  ).toBeTruthy();
+});
 
-  expect((await screen.findAllByText("80%")).length).toBeGreaterThan(0);
-  expect(screen.getByText("Anatomia")).toBeTruthy();
-  expect(screen.getByText(/8 wrz 2026/)).toBeTruthy();
-  expect(screen.getByText("Postęp rozdziałów")).toBeTruthy();
-  expect(screen.queryByText("Pierwszy krok")).toBeNull();
-  expect(screen.queryByText("Odznaki postępu")).toBeNull();
-  expect(screen.queryByText("Ukończone moduły")).toBeNull();
-  expect(screen.getByText("Postęp modułu")).toBeTruthy();
+it("uses monthly chart buckets while keeping exact period totals", async () => {
+  show({
+    ...statistics,
+    chart: {
+      granularity: "month",
+      points: [{ date: "2026-12-01", topics: 1, flashcards: 2, tests: 3 }],
+    },
+  });
   expect(
-    screen.getByRole("img", { name: "Ukończono 50% materiału" }),
+    await screen.findByRole("heading", { name: "Aktywność w czasie" }),
   ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Trend" }));
   expect(
-    screen.getByRole("img", { name: "Poprawność testów 80%" }),
+    screen.getByText(
+      "Linie przerywane pokazują średnią kroczącą z maksymalnie 7 miesięcy. Niepełne okresy nie są uwzględniane w średniej.",
+    ),
   ).toBeTruthy();
-  fireEvent.click(screen.getByRole("button", { name: "Pokaż linię trendu" }));
+});
+
+it("shows weighted test performance in module statistics", async () => {
+  show({
+    ...statistics,
+    testResults: {
+      answered: 25,
+      correct: 21,
+      percent: 84,
+      points: [{ date: "2026-12-01", percent: 84 }],
+    },
+  });
+  expect(await screen.findByText("84%")).toBeTruthy();
+  expect(screen.getByText("21 z 25 odpowiedzi")).toBeTruthy();
   expect(
     screen.getByRole("img", {
-      name: "Wykres aktywności z linią trendu",
+      name: "Zmiana procentu poprawnych odpowiedzi w testach",
     }),
   ).toBeTruthy();
+  expect(screen.queryByRole("region", { name: "Serie dni" })).toBeNull();
+  expect(screen.queryByText(/^Zakres:/)).toBeNull();
+});
+it("distinguishes no test answers from a zero percent result", async () => {
+  show({
+    ...statistics,
+    testResults: { answered: 0, correct: 0, percent: null, points: [] },
+  });
   expect(
-    screen
-      .getByRole("button", { name: "Ukryj linię trendu" })
-      .getAttribute("aria-pressed"),
-  ).toBe("true");
-  expect(
-    screen.getByText("Najlepszy tydzień: 4 ukończonych tematów"),
+    await screen.findByRole("heading", { name: "Brak wyników testów" }),
   ).toBeTruthy();
-  expect(screen.getByText("1 z 2 tematów ukończonych")).toBeTruthy();
-  expect(screen.getAllByText("Układ krążenia").length).toBeGreaterThan(0);
-  expect(screen.queryByText("Rozdział 21")).toBeNull();
-  fireEvent.click(screen.getByRole("button", { name: "Pokaż więcej" }));
-  expect(await screen.findByText("Rozdział 21")).toBeTruthy();
-  expect(repository.getChaptersPage).toHaveBeenLastCalledWith({
-    moduleId: "module",
-    offset: 20,
-    pageSize: 20,
-  });
-  await waitFor(() =>
-    expect(repository.getTopicsPage).toHaveBeenCalledWith({
-      moduleId: "module",
-      sort: "chapter",
-      filter: "all",
-      cursor: null,
-      pageSize: 8,
-    }),
-  );
-
-  const incompleteFilter = screen.getByRole("button", {
-    name: "Tylko nieukończone",
-  });
-  fireEvent.click(incompleteFilter);
-  expect(incompleteFilter.className).toContain("shadow-sm");
-  await waitFor(() =>
-    expect(repository.getTopicsPage).toHaveBeenCalledWith({
-      moduleId: "module",
-      sort: "chapter",
-      filter: "incomplete",
-      cursor: null,
-      pageSize: 8,
-    }),
-  );
-
   expect(
-    screen.queryByRole("combobox", { name: "Sortowanie tematów" }),
+    screen.queryByRole("img", {
+      name: "Zmiana procentu poprawnych odpowiedzi w testach",
+    }),
   ).toBeNull();
+});
+
+it("groups three separate cards and the period selector under learning history", async () => {
+  show();
+  const history = await screen.findByRole("region", { name: "Historia nauki" });
+  expect(
+    within(history).getByRole("combobox", { name: "Okres aktywności" }),
+  ).toBeTruthy();
+  for (const name of ["Aktywność", "Aktywność w czasie", "Wyniki testów"]) {
+    const card = within(history).getByRole("region", { name });
+    expect(card.className).toContain("rounded-xl");
+    expect(card.className).toContain("border");
+  }
+  expect(history.className).not.toContain("border");
+});
+
+it("shows study-day streaks only in global statistics", async () => {
+  const repository = {
+    get: vi.fn().mockResolvedValue(statistics),
+    saveGoal: vi.fn(),
+  };
+  render(
+    <MemoryRouter>
+      <GlobalStatisticsPage repository={repository} />
+    </MemoryRouter>,
+  );
+  const streak = await screen.findByRole("region", { name: "Serie dni" });
+  expect(within(streak).getByText("Aktualna seria dni")).toBeTruthy();
+  expect(within(streak).getByText("Najdłuższa seria dni")).toBeTruthy();
+  expect(within(streak).getByText(/we wszystkich modułach/)).toBeTruthy();
+  expect(repository.get).toHaveBeenCalledWith(
+    expect.objectContaining({ moduleId: null }),
+  );
+});
+
+it("preserves results and their period when a new range fails, including retry", async () => {
+  const get = vi
+    .fn()
+    .mockResolvedValueOnce(statistics)
+    .mockRejectedValueOnce(new Error("Offline"))
+    .mockResolvedValueOnce({
+      ...statistics,
+      summary: { ...statistics.summary, flashcards: 200 },
+    });
+  render(
+    <MemoryRouter>
+      <StatisticsPage
+        repository={{ get, saveGoal: vi.fn() }}
+        moduleId="module"
+      />
+    </MemoryRouter>,
+  );
+  await screen.findByText("150");
+  fireEvent.click(screen.getByRole("combobox", { name: "Okres aktywności" }));
+  const option = await screen.findByRole("option", { name: "Rok" });
+  fireEvent.pointerDown(option);
+  fireEvent.click(option);
+  await screen.findByText(/Wyświetlane dane: 3 miesiące/);
+  expect(screen.getByText("150")).toBeTruthy();
+  expect(
+    screen.getByRole("heading", { name: "Postęp materiału" }),
+  ).toBeTruthy();
+  fireEvent.click(screen.getByRole("button", { name: "Ponów" }));
+  expect(await screen.findByText("200")).toBeTruthy();
+  expect(screen.queryByText(/Wyświetlane dane:/)).toBeNull();
 });

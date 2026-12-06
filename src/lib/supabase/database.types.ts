@@ -350,6 +350,7 @@ export type Database = {
       };
       study_goals: {
         Row: {
+          weekly_days: number;
           last_review_reminder_at: string | null;
           review_reminder_interval_days: number;
           review_reminders_enabled: boolean;
@@ -360,6 +361,7 @@ export type Database = {
           updated_at: string;
         };
         Insert: {
+          weekly_days?: number;
           last_review_reminder_at?: string | null;
           review_reminder_interval_days?: number;
           review_reminders_enabled?: boolean;
@@ -370,6 +372,7 @@ export type Database = {
           updated_at?: string;
         };
         Update: {
+          weekly_days?: number;
           last_review_reminder_at?: string | null;
           review_reminder_interval_days?: number;
           review_reminders_enabled?: boolean;
@@ -600,6 +603,22 @@ export type Database = {
       };
     };
     Functions: {
+      get_learning_activity_statistics: {
+        Args: {
+          target_module_id?: string | null;
+          range_days?: number;
+          timezone_name?: string;
+        };
+        Returns: Json;
+      };
+      save_learning_preferences: {
+        Args: {
+          weekly_goal_enabled?: boolean;
+          weekly_days?: number;
+          desired_retention?: number;
+        };
+        Returns: undefined;
+      };
       save_user_preferences: {
         Args: {
           weekly_goal_enabled?: boolean;

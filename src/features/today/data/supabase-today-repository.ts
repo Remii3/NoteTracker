@@ -5,6 +5,7 @@ import { throwIfPostgrestError } from "@/features/notes/data/supabase-error";
 import type { TodayRepository } from "./today-repository";
 import type { TodayDashboard } from "../model/types";
 import { SupabaseExamPlansRepository } from "@/features/exam-plans/data/supabase-exam-plans-repository";
+import type { LearningActivityStatistics } from "@/features/statistics/model/types";
 
 export class SupabaseTodayRepository implements TodayRepository {
   private readonly client: SupabaseClient<Database>;
@@ -27,15 +28,33 @@ export class SupabaseTodayRepository implements TodayRepository {
         this.client,
         this.userId,
       ).rebuildAdaptivePlans(today);
-    const [dashboard, assignments] = await Promise.all([
+    const [dashboard, assignments, activity] = await Promise.all([
       this.client.rpc("get_today_dashboard", {
         timezone_name: timezone,
       }),
       this.client.rpc("get_today_scheduled_topics", { scheduled_on: today }),
+      this.client.rpc("get_learning_activity_statistics", {
+        timezone_name: timezone,
+        range_days: 7,
+      }),
     ]);
     throwIfPostgrestError(dashboard.error);
     throwIfPostgrestError(assignments.error);
+    throwIfPostgrestError(activity.error);
     let result = dashboard.data as unknown as TodayDashboard;
+    const learning = activity.data as unknown as LearningActivityStatistics;
+    result = {
+      ...result,
+      weeklyGoal: {
+        target: learning.goal.target,
+        enabled: learning.goal.enabled,
+        completed: learning.goal.completed,
+      },
+      combo: {
+        days: learning.streak.current,
+        todayCompleted: learning.streak.todayActive,
+      },
+    };
     if (result.recentSummary) {
       const session = await this.client
         .from("study_sessions")

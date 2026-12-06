@@ -1,57 +1,72 @@
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { expect, it, vi } from "vitest";
-
 import type { Database } from "@/lib/supabase/database.types";
 import { SupabaseStatisticsRepository } from "./supabase-statistics-repository";
 
-it("returns one topic page and builds the cursor from the last visible row", async () => {
-  const rows = [
-    topicRow("topic-1", 1000),
-    topicRow("topic-2", 2000),
-    topicRow("topic-3", 3000),
-  ];
-  const rpc = vi.fn().mockResolvedValue({ data: rows, error: null });
-  const repository = new SupabaseStatisticsRepository(
-    { rpc } as unknown as SupabaseClient<Database>,
-    "user",
-  );
-
-  const page = await repository.getTopicsPage({
-    moduleId: "module",
-    sort: "chapter",
-    filter: "incomplete",
-    cursor: null,
-    pageSize: 2,
+it("updates the weekly goal without overwriting FSRS settings", async () => {
+  const rpc = vi.fn().mockResolvedValue({ error: null });
+  const repository = new SupabaseStatisticsRepository({
+    rpc,
+  } as unknown as SupabaseClient<Database>);
+  await repository.saveGoal({ target: 7, enabled: true });
+  expect(rpc).toHaveBeenCalledExactlyOnceWith("save_learning_preferences", {
+    weekly_days: 7,
+    weekly_goal_enabled: true,
   });
+});
 
-  expect(page.items.map((item) => item.id)).toEqual(["topic-1", "topic-2"]);
-  expect(page.nextCursor).toEqual({
-    sortRank: 0,
-    chapterPosition: 1000,
-    topicPosition: 2000,
-    topicId: "topic-2",
-  });
-  expect(rpc).toHaveBeenCalledWith(
-    "get_progress_topics_page",
-    expect.objectContaining({
-      target_module_id: "module",
-      sort_mode: "chapter",
-      completion_filter: "incomplete",
-      page_size: 2,
+it("loads the shared activity aggregate without obsolete assessments or topic lists", async () => {
+  const data = {
+    material: {
+      topics: 2,
+      completedTopics: 1,
+      chapters: 1,
+      completedChapters: 0,
+    },
+    summary: {
+      topics: 1,
+      flashcards: 12,
+      tests: 3,
+      flashcardSessions: 2,
+      testSessions: 1,
+      activeDays: 2,
+    },
+    chart: { granularity: "day", points: [] },
+    goal: { enabled: true, target: 3, completed: 2, days: [] },
+    week: { topics: 1, flashcards: 12, tests: 3, activeDays: 2 },
+    streak: { current: 2, longest: 2, todayActive: true },
+  };
+  const rpc = vi.fn().mockResolvedValue({ data, error: null });
+  const repository = new SupabaseStatisticsRepository({
+    rpc,
+  } as unknown as SupabaseClient<Database>);
+  expect(
+    await repository.get({
+      moduleId: "module",
+      range: 90,
+      mode: "all",
+      timezone: "Europe/Warsaw",
     }),
+  ).toEqual(data);
+  expect(rpc).toHaveBeenCalledExactlyOnceWith(
+    "get_learning_activity_statistics",
+    {
+      target_module_id: "module",
+      range_days: 90,
+      timezone_name: "Europe/Warsaw",
+    },
   );
 });
 
-function topicRow(id: string, position: number) {
-  return {
-    topic_id: id,
-    chapter_id: "chapter",
-    chapter_title: "Rozdział",
-    title: id,
-    completed: false,
-    first_completed_at: null,
-    sort_rank: 0,
-    chapter_position: 1000,
-    topic_position: position,
-  };
-}
+it("propagates database failures instead of displaying invented zero statistics", async () => {
+  const rpc = vi.fn().mockResolvedValue({
+    data: null,
+    error: { message: "Offline", code: "500" },
+  });
+  const repository = new SupabaseStatisticsRepository({
+    rpc,
+  } as unknown as SupabaseClient<Database>);
+  await expect(
+    repository.get({ moduleId: null, range: 7, mode: "all", timezone: "UTC" }),
+  ).rejects.toThrow();
+});

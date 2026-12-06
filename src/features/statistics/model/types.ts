@@ -1,6 +1,60 @@
+export type StatisticsGranularity = "day" | "week" | "month" | "year";
+export type StatisticsInterval = {
+  date: string;
+  start?: string;
+  end?: string;
+  partial?: boolean;
+};
 import type { StudyMode } from "@/features/questions/model/types";
 
-export type StatisticsRange = 0 | 7 | 30 | 90;
+export type LearningActivityStatistics = {
+  material: {
+    topics: number;
+    completedTopics: number;
+    chapters: number;
+    completedChapters: number;
+  };
+  summary: {
+    topics: number;
+    flashcards: number;
+    tests: number;
+    flashcardSessions: number;
+    testSessions: number;
+    activeDays: number;
+  };
+  chart: {
+    granularity: StatisticsGranularity;
+    start?: string;
+    end?: string;
+    points: Array<
+      StatisticsInterval & { topics: number; flashcards: number; tests: number }
+    >;
+  };
+  testResults?: {
+    answered: number;
+    correct: number;
+    percent: number | null;
+    granularity?: StatisticsGranularity;
+    start?: string;
+    end?: string;
+    points: Array<StatisticsInterval & { percent: number }>;
+  };
+  week: {
+    topics: number;
+    flashcards: number;
+    tests: number;
+    activeDays: number;
+  };
+  streak: { current: number; longest: number; todayActive: boolean };
+  goal: {
+    enabled: boolean;
+    target: number;
+    completed: number;
+    days: Array<{ date: string; active: boolean }>;
+  };
+};
+
+export type StatisticsRange = 0 | 7 | 30 | 90 | 365;
 export type StatisticsMode = "all" | StudyMode;
 export type ProgressTopicSort = "chapter" | "completed" | "incomplete";
 export type ProgressTopicFilter = "all" | "completed" | "incomplete";

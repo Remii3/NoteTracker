@@ -10,14 +10,6 @@ export function PreferencesSkeleton() {
       aria-label="Ładowanie preferencji"
       className="min-w-0 space-y-5"
     >
-      <PreferenceSection {...preferenceSections.goal}>
-        <div className="flex items-center gap-3">
-          <Skeleton className="size-4" />
-          <span className="text-sm font-medium">Włącz cel tygodniowy</span>
-        </div>
-        <p className="mt-5 text-sm font-medium">Liczba tematów na tydzień</p>
-        <Skeleton className="mt-2 h-9 w-full max-w-xs" />
-      </PreferenceSection>
       <PreferenceSection {...preferenceSections.fsrs}>
         <div className="flex items-center gap-2 text-sm font-medium">
           Docelowa retencja:

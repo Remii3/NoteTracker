@@ -328,7 +328,7 @@ function WeeklyGoalCard({ data }: { data: TodayDashboard }) {
           <Target className="size-4 text-primary" /> Cel tygodniowy
         </CardTitle>
         <CardAction className="text-2xl font-semibold">
-          {enabled ? `${completed}/${target}` : "—"}
+          {enabled ? `${completed}/${target} dni` : "—"}
         </CardAction>
       </CardHeader>
       <CardContent>
@@ -340,8 +340,8 @@ function WeeklyGoalCard({ data }: { data: TodayDashboard }) {
           {enabled
             ? progress >= 100
               ? "Cel osiągnięty — świetna robota."
-              : `${Math.max(0, target - completed)} tematów do celu`
-            : "Cel jest wyłączony w preferencjach."}
+              : "Ukończ temat, sesję fiszek lub test, aby zaliczyć dzień nauki."
+            : "Cel jest wyłączony. Możesz go włączyć w statystykach."}
         </p>
       </CardContent>
     </Card>

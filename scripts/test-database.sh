@@ -44,6 +44,7 @@ run_sql supabase/tests/study-timing.sql
 run_sql supabase/tests/recent-modules.sql
 run_sql supabase/tests/trash-cleanup.sql
 run_sql supabase/tests/preferences.sql
+run_sql supabase/tests/learning-activity.sql
 run_sql supabase/tests/overview-descriptions.sql
 run_sql supabase/tests/progress-chapter-pages.sql
 run_sql supabase/tests/paginated-resources.sql

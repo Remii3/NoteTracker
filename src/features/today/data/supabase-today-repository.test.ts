@@ -50,6 +50,12 @@ it("loads the Today dashboard in the user's timezone", async () => {
       }),
     );
 
+  fetch.mockResolvedValueOnce(
+    Response.json({
+      goal: dashboard.weeklyGoal,
+      streak: { current: 3, todayActive: true },
+    }),
+  );
   await expect(
     createRepository(fetch as typeof globalThis.fetch).get("Europe/Warsaw"),
   ).resolves.toEqual(dashboard);
@@ -63,7 +69,7 @@ it("loads the Today dashboard in the user's timezone", async () => {
   expect(new URL(fetch.mock.calls[2][0]).pathname).toContain(
     "/rpc/get_today_scheduled_topics",
   );
-  expect(fetch).toHaveBeenCalledTimes(3);
+  expect(fetch).toHaveBeenCalledTimes(4);
 });
 
 it("stores a deferral under the current user's id", async () => {

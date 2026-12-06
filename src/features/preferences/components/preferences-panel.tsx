@@ -3,8 +3,6 @@ import { PreferenceSection } from "./preference-section";
 import { preferenceSections } from "./preference-sections";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
-import { Checkbox } from "@/components/ui/checkbox";
-import { Input } from "@/components/ui/input";
 import { Slider } from "@/components/ui/slider";
 import { toast } from "@/components/ui/toast-manager";
 import { userKeys } from "@/lib/query-keys";
@@ -81,17 +79,8 @@ function PreferencesEditor({
   const client = useQueryClient();
   const [draft, setDraft] = useState(initial);
   const [baseline, setBaseline] = useState(initial);
-  const [goalInput, setGoalInput] = useState(String(initial.weeklyTopics));
   const operation = useRef(false);
-  const validGoal =
-    Number.isInteger(Number(goalInput)) &&
-    Number(goalInput) >= 1 &&
-    Number(goalInput) <= 1000 &&
-    goalInput.trim() !== "";
-  const dirty =
-    draft.weeklyGoalEnabled !== baseline.weeklyGoalEnabled ||
-    Number(goalInput) !== baseline.weeklyTopics ||
-    draft.fsrsDesiredRetention !== baseline.fsrsDesiredRetention;
+  const dirty = draft.fsrsDesiredRetention !== baseline.fsrsDesiredRetention;
   const saveMutation = useMutation({
     mutationFn: (next: UserPreferences) => repository.save(next),
   });
@@ -106,7 +95,6 @@ function PreferencesEditor({
       if (active) {
         setDraft(initial);
         setBaseline(initial);
-        setGoalInput(String(initial.weeklyTopics));
       }
     });
     return () => {
@@ -122,34 +110,20 @@ function PreferencesEditor({
   }, [client, userId]);
   const discard = useCallback(() => {
     setDraft(baseline);
-    setGoalInput(String(baseline.weeklyTopics));
   }, [baseline]);
   const save = useCallback(async () => {
     if (operation.current) return false;
     if (!dirty) return true;
-    if (draft.weeklyGoalEnabled && !validGoal) {
-      toast.add({
-        data: { type: "error" },
-        description: "Cel musi wynosić od 1 do 1000 tematów.",
-      });
-      return false;
-    }
     operation.current = true;
-    const next = {
-      ...draft,
-      weeklyTopics: validGoal ? Number(goalInput) : baseline.weeklyTopics,
-    };
+    const next = { ...draft };
     try {
       await saveMutation.mutateAsync(next);
       setDraft(next);
       setBaseline(next);
-      setGoalInput(String(next.weeklyTopics));
       client.setQueryData<UserPreferences>(
         userKeys.preferences(userId),
         (old) => ({
           ...(old ?? next),
-          weeklyGoalEnabled: next.weeklyGoalEnabled,
-          weeklyTopics: next.weeklyTopics,
           fsrsDesiredRetention: next.fsrsDesiredRetention,
         }),
       );
@@ -168,17 +142,7 @@ function PreferencesEditor({
     } finally {
       operation.current = false;
     }
-  }, [
-    dirty,
-    draft,
-    goalInput,
-    validGoal,
-    baseline.weeklyTopics,
-    saveMutation,
-    client,
-    userId,
-    invalidate,
-  ]);
+  }, [dirty, draft, saveMutation, client, userId, invalidate]);
   useEffect(() => {
     onControllerChange?.({ dirty, busy, save, discard });
   }, [dirty, busy, save, discard, onControllerChange]);
@@ -216,50 +180,6 @@ function PreferencesEditor({
         disabled={busy}
         className="min-w-0 space-y-5 disabled:opacity-70"
       >
-        <PreferenceSection {...preferenceSections.goal}>
-          <label className="flex items-start gap-3">
-            <Checkbox
-              className="mt-0.5"
-              checked={draft.weeklyGoalEnabled}
-              onCheckedChange={(value) =>
-                setDraft({ ...draft, weeklyGoalEnabled: Boolean(value) })
-              }
-            />
-            <span className="text-sm font-medium">Włącz cel tygodniowy</span>
-          </label>
-          <div className="mt-5 w-full max-w-xs">
-            <label
-              className="mb-2 block text-sm font-medium"
-              htmlFor="weekly-topic-goal"
-            >
-              Liczba tematów na tydzień
-            </label>
-            <Input
-              id="weekly-topic-goal"
-              type="number"
-              min={1}
-              max={1000}
-              step={1}
-              value={goalInput}
-              disabled={!draft.weeklyGoalEnabled}
-              aria-invalid={draft.weeklyGoalEnabled && !validGoal}
-              aria-describedby={
-                draft.weeklyGoalEnabled && !validGoal
-                  ? "weekly-goal-error"
-                  : undefined
-              }
-              onChange={(event) => setGoalInput(event.target.value)}
-            />
-            {draft.weeklyGoalEnabled && !validGoal && (
-              <p
-                id="weekly-goal-error"
-                className="mt-2 text-sm text-destructive"
-              >
-                Podaj liczbę całkowitą od 1 do 1000.
-              </p>
-            )}
-          </div>
-        </PreferenceSection>
         <PreferenceSection {...preferenceSections.fsrs}>
           <div className="w-full max-w-xs">
             <p id="fsrs-retention-label" className="mb-3 text-sm font-medium">
@@ -312,7 +232,7 @@ function PreferencesEditor({
           type="submit"
           loading={saveMutation.isPending}
           loadingText="Zapisywanie…"
-          disabled={busy || !dirty || (draft.weeklyGoalEnabled && !validGoal)}
+          disabled={busy || !dirty}
         >
           Zapisz preferencje
         </Button>

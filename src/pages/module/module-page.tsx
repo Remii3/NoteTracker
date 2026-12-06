@@ -94,8 +94,8 @@ export function ModulePage() {
     [onlineImagesService, userId],
   );
   const statisticsRepository = useMemo(
-    () => new SupabaseStatisticsRepository(supabase, userId ?? ""),
-    [userId],
+    () => new SupabaseStatisticsRepository(supabase),
+    [],
   );
   const queryClient = useQueryClient();
   const { mutate: recordVisit } = useRecordModuleVisit(userId ?? "");

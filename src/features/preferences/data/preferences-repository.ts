@@ -4,16 +4,12 @@ import type { Database } from "@/lib/supabase/database.types";
 import { throwIfPostgrestError } from "@/features/notes/data/supabase-error";
 
 export type UserPreferences = {
-  weeklyGoalEnabled: boolean;
-  weeklyTopics: number;
   fsrsDesiredRetention: number;
   fsrsReviewCount: number;
   fsrsOptimizedAt: string | null;
 };
 
 export const DEFAULT_USER_PREFERENCES: UserPreferences = {
-  weeklyGoalEnabled: true,
-  weeklyTopics: 5,
   fsrsDesiredRetention: 0.9,
   fsrsReviewCount: 0,
   fsrsOptimizedAt: null,
@@ -29,12 +25,7 @@ export class PreferencesRepository {
   }
 
   async get(): Promise<UserPreferences> {
-    const [{ data, error }, profile, logs] = await Promise.all([
-      this.client
-        .from("study_goals")
-        .select("weekly_topics_enabled, weekly_topics")
-        .eq("user_id", this.userId)
-        .maybeSingle(),
+    const [profile, logs] = await Promise.all([
       this.client
         .from("fsrs_profiles")
         .select("desired_retention,optimized_at")
@@ -45,20 +36,10 @@ export class PreferencesRepository {
         .select("id", { count: "exact", head: true })
         .eq("user_id", this.userId),
     ]);
-    throwIfPostgrestError(error);
     throwIfPostgrestError(profile.error);
     throwIfPostgrestError(logs.error);
 
-    if (!data)
-      return {
-        ...DEFAULT_USER_PREFERENCES,
-        fsrsDesiredRetention: profile.data?.desired_retention ?? 0.9,
-        fsrsReviewCount: logs.count ?? 0,
-        fsrsOptimizedAt: profile.data?.optimized_at ?? null,
-      };
     return {
-      weeklyGoalEnabled: data.weekly_topics_enabled,
-      weeklyTopics: data.weekly_topics,
       fsrsDesiredRetention: profile.data?.desired_retention ?? 0.9,
       fsrsReviewCount: logs.count ?? 0,
       fsrsOptimizedAt: profile.data?.optimized_at ?? null,
@@ -66,9 +47,7 @@ export class PreferencesRepository {
   }
 
   async save(preferences: UserPreferences) {
-    const { error } = await this.client.rpc("save_user_preferences", {
-      weekly_goal_enabled: preferences.weeklyGoalEnabled,
-      weekly_topics: preferences.weeklyTopics,
+    const { error } = await this.client.rpc("save_learning_preferences", {
       desired_retention: preferences.fsrsDesiredRetention,
     });
     throwIfPostgrestError(error);

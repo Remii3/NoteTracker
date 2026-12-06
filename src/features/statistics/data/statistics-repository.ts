@@ -1,40 +1,14 @@
 import type {
-  ProgressTopicCursor,
-  ProgressTopicFilter,
-  ProgressTopicsPage,
-  ProgressTopicSort,
+  LearningActivityStatistics,
   StatisticsMode,
   StatisticsRange,
-  StudyStatistics,
 } from "../model/types";
-
 export interface StatisticsRepository {
+  saveGoal(goal: { target: number; enabled: boolean }): Promise<void>;
   get(options: {
     moduleId: string | null;
     range: StatisticsRange;
     mode: StatisticsMode;
     timezone: string;
-  }): Promise<StudyStatistics>;
-  getModulesPage(options: {
-    offset: number;
-    pageSize: number;
-  }): Promise<{
-    items: StudyStatistics["progress"]["modules"];
-    nextOffset: number | null;
-  }>;
-  getChaptersPage(options: {
-    moduleId: string;
-    offset: number;
-    pageSize: number;
-  }): Promise<{
-    items: StudyStatistics["progress"]["chapters"];
-    nextOffset: number | null;
-  }>;
-  getTopicsPage(options: {
-    moduleId: string;
-    sort: ProgressTopicSort;
-    filter: ProgressTopicFilter;
-    cursor: ProgressTopicCursor | null;
-    pageSize?: number;
-  }): Promise<ProgressTopicsPage>;
+  }): Promise<LearningActivityStatistics>;
 }

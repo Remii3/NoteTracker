@@ -2,14 +2,8 @@ import { StatisticsPage } from "@/features/statistics/components/statistics-page
 import { useModuleContext } from "@/features/notes/components/module-context";
 
 export function ModuleStatisticsPage() {
-  const {
-    moduleId,
-    moduleName,
-    statisticsCacheScope,
-    statisticsRepository,
-    navigateHome,
-    navigateQuestionHistory,
-  } = useModuleContext();
+  const { moduleId, moduleName, statisticsCacheScope, statisticsRepository } =
+    useModuleContext();
 
   if (!statisticsRepository) return null;
 
@@ -19,8 +13,6 @@ export function ModuleStatisticsPage() {
       moduleId={moduleId}
       moduleName={moduleName}
       cacheScope={statisticsCacheScope}
-      onBack={navigateHome}
-      onOpenHistory={navigateQuestionHistory}
     />
   );
 }

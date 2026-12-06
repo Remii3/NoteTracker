@@ -62,13 +62,16 @@ export function statisticsOptions(
   repository: StatisticsRepository,
 ) {
   return queryOptions({
-    queryKey: statisticsKeys.detail(
-      userId,
-      input.moduleId,
-      input.range,
-      input.mode,
-      input.timezone,
-    ),
+    queryKey: [
+      ...statisticsKeys.detail(
+        userId,
+        input.moduleId,
+        input.range,
+        input.mode,
+        input.timezone,
+      ),
+      "learning-activity-v3",
+    ],
     queryFn: () => repository.get(input),
     staleTime: navigationStaleTime,
   });

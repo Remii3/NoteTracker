@@ -9,3 +9,17 @@ export function calculateMovingAverage(values: number[], windowSize: number) {
     return sum / Math.min(index + 1, size);
   });
 }
+
+export function calculateChartMovingAverage(
+  points: Array<{ value: number; partial?: boolean }>,
+  windowSize: number,
+) {
+  const averages = calculateMovingAverage(
+    points.filter((point) => !point.partial).map((point) => point.value),
+    windowSize,
+  );
+  let completeIndex = 0;
+  return points.map((point) =>
+    point.partial ? null : Number(averages[completeIndex++].toFixed(1)),
+  );
+}

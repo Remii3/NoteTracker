@@ -125,13 +125,13 @@ export async function prefetchPage(
     userId,
     (id) => new SupabaseNotesRepository(supabase, userId, id),
   );
-  const stats = new SupabaseStatisticsRepository(supabase, userId);
+  const stats = new SupabaseStatisticsRepository(supabase);
   const exams = new SupabaseExamPlansRepository(supabase, userId);
   const statistics = (moduleId: string | null) =>
     client.prefetchQuery(
       statisticsOptions(
         userId,
-        { moduleId, range: 30, mode: "all", timezone },
+        { moduleId, range: 90, mode: "all", timezone },
         stats,
       ),
     );
