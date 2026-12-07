@@ -1,11 +1,11 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import { ChapterPicker } from "@/features/notes/components/chapter-picker";
 import { useListView } from "@/hooks/use-list-view";
 import {
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
   workspaceDescriptionClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import {
   useRemoveQuestion,
@@ -382,7 +382,7 @@ export function QuestionsPage({
           onSkip={() => onFinishOnboarding?.()}
         />
       )}
-      <main
+      <WorkspacePage
         ref={scrollRoot}
         hidden={view === "history"}
         onScroll={(event) => {
@@ -391,7 +391,6 @@ export function QuestionsPage({
             viewState.onScroll(event);
           }
         }}
-        className={workspacePageClass}
       >
         <div className={workspaceContentClass}>
           <div>
@@ -863,7 +862,7 @@ export function QuestionsPage({
             />
           )}
         </div>
-      </main>
+      </WorkspacePage>
     </>
   );
 }

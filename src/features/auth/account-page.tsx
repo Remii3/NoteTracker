@@ -1,3 +1,8 @@
+import { WorkspacePage } from "@/layout/workspace-page";
+import {
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/layout/workspace-page-styles";
 import { useState, useRef, useCallback, useEffect } from "react";
 import { useForm } from "react-hook-form";
 import { useNavigate, useBlocker, useSearchParams } from "react-router";
@@ -239,15 +244,15 @@ export function AccountSettings() {
   }
 
   return (
-    <main className="min-h-0 min-w-0 flex-1 overflow-y-auto">
-      <div className="mx-auto w-full min-w-0 max-w-5xl space-y-8 px-4 py-8 sm:px-6 sm:py-10">
+    <WorkspacePage>
+      <div className={`${workspaceContentClass} space-y-6`}>
         <header className="space-y-2">
           <div className="flex items-center gap-3">
             <span className="grid size-11 place-items-center rounded-full bg-secondary">
               <UserRound className="size-5" />
             </span>
             <div className="min-w-0">
-              <h1 className="text-2xl font-semibold tracking-tight">
+              <h1 className={workspaceTitleClass}>
                 Ustawienia
               </h1>
               <p className="truncate text-sm text-muted-foreground">
@@ -360,6 +365,6 @@ export function AccountSettings() {
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </WorkspacePage>
   );
 }

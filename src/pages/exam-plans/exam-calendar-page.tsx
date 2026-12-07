@@ -1,3 +1,8 @@
+import { WorkspacePage } from "@/layout/workspace-page";
+import {
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/layout/workspace-page-styles";
 import { modulePath } from "@/features/navigation/paths";
 import { CalendarSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { calendarOptions } from "@/features/navigation/page-query";
@@ -178,10 +183,10 @@ export function ExamCalendarPage() {
   }
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto p-4 sm:p-6 lg:p-8">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <WorkspacePage>
+      <div className={`${workspaceContentClass} space-y-6`}>
         <div>
-          <h1 className="text-2xl font-semibold tracking-tight">
+          <h1 className={workspaceTitleClass}>
             Kalendarz egzaminów
           </h1>
           <p className="mt-1 text-sm text-muted-foreground">
@@ -393,6 +398,6 @@ export function ExamCalendarPage() {
           </>
         )}
       </div>
-    </main>
+    </WorkspacePage>
   );
 }

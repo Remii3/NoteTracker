@@ -1,10 +1,10 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import { SelectControl } from "@/components/ui/select-control";
 import {
   workspaceDescriptionClass,
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { userKeys, examKeys } from "@/lib/query-keys";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
@@ -1093,7 +1093,7 @@ export function ExamPlanBuilder({
   );
 
   return (
-    <main className={workspacePageClass}>
+    <WorkspacePage>
       <div className={`${workspaceContentClass} space-y-8`}>
         <div className="flex flex-wrap items-center justify-between gap-4">
           <div className="flex items-center gap-3">
@@ -1944,6 +1944,6 @@ export function ExamPlanBuilder({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </main>
+    </WorkspacePage>
   );
 }

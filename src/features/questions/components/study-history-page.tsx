@@ -1,9 +1,9 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import {
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
   workspaceDescriptionClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { modulePath } from "@/features/navigation/paths";
 import { useSearchParams } from "react-router";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
@@ -106,7 +106,7 @@ export function StudyHistoryPage({
   const pages = Math.max(1, Math.ceil(total / PAGE_SIZE));
 
   return (
-    <main className={workspacePageClass}>
+    <WorkspacePage>
       <div className={workspaceContentClass}>
         <div>
           <WorkspaceBreadcrumb
@@ -200,7 +200,7 @@ export function StudyHistoryPage({
           }}
         />
       )}
-    </main>
+    </WorkspacePage>
   );
 }
 

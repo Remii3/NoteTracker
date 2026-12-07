@@ -1,3 +1,8 @@
+import { WorkspacePage } from "@/layout/workspace-page";
+import {
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/layout/workspace-page-styles";
 import { useSearchParams } from "react-router";
 import { TrashItemsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { trashPageOptions } from "@/features/navigation/page-query";
@@ -225,17 +230,17 @@ export function TrashPage() {
   }
 
   return (
-    <main className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12">
+    <WorkspacePage>
       {resource.isError && (
         <SectionError
           message="Nie udało się pobrać usuniętych elementów."
           onRetry={() => void resource.refetch()}
         />
       )}
-      <div>
+      <div className={workspaceContentClass}>
         <header>
           <p className="text-sm font-medium text-primary">Kosz</p>
-          <h1 className="mt-1 text-3xl font-semibold">Usunięte elementy</h1>
+          <h1 className={workspaceTitleClass}>Usunięte elementy</h1>
           <p className="mt-2 text-muted-foreground">
             Każda operacja usunięcia jest osobnym drzewem. Elementy są
             automatycznie trwale usuwane podczas cyklicznego czyszczenia po
@@ -265,10 +270,10 @@ export function TrashPage() {
             {items.map((item) => (
               <article
                 key={item.id}
-                className="rounded-xl border bg-background p-5"
+                className="min-w-0 rounded-xl border bg-background p-5 [overflow-wrap:anywhere]"
               >
                 <div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between">
-                  <div className="min-w-0">
+                  <div className="min-w-0 flex-1">
                     <p className="text-xs font-medium uppercase tracking-wide text-primary">
                       {labels[item.item_type]}
                     </p>
@@ -285,7 +290,7 @@ export function TrashPage() {
                       {deletionDateFormatter.format(new Date(item.purge_after))}
                     </p>
                   </div>
-                  <div className="flex shrink-0 gap-2">
+                  <div className="flex shrink-0 flex-wrap gap-2">
                     <Button
                       variant="outline"
                       disabled={pending !== null}
@@ -383,7 +388,7 @@ export function TrashPage() {
           </AlertDialogContent>
         </AlertDialog>
       )}
-    </main>
+    </WorkspacePage>
   );
 }
 

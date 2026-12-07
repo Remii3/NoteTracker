@@ -1,12 +1,12 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import { useChapterPages } from "../hooks/use-chapter-pages";
 import type { NotesRepository } from "../data/notes-repository";
 import { Skeleton } from "@/components/ui/skeleton";
 import {
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
   workspaceDescriptionClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import {
   chapterPath,
   topicPath,
@@ -217,9 +217,8 @@ export function ChaptersOverview({
           <span className="hidden sm:inline">Importuj</span>
         </Button>
       </AppHeaderActions>
-      <main
+      <WorkspacePage
         ref={mainRef}
-        className={workspacePageClass}
         onScroll={(event) => {
           scrollTop.current = event.currentTarget.scrollTop;
           onViewStateChange?.({
@@ -502,7 +501,7 @@ export function ChaptersOverview({
             )}
           </section>
         </div>
-      </main>
+      </WorkspacePage>
     </>
   );
 }

@@ -1,3 +1,8 @@
+import { WorkspacePage } from "@/layout/workspace-page";
+import {
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/layout/workspace-page-styles";
 import { SelectControl } from "@/components/ui/select-control";
 import {
   modulePath,
@@ -108,8 +113,8 @@ export function TodayDashboardPage(props: Props) {
     );
   if ((resource.isError && !resource.data) || !resource.data)
     return (
-      <main className="flex-1 overflow-y-auto p-5 sm:p-8">
-        <div className="mx-auto max-w-6xl rounded-xl border bg-card p-8 text-center">
+      <WorkspacePage>
+        <div className={`${workspaceContentClass} rounded-xl border bg-card p-8 text-center`}>
           <h1 className="text-xl font-semibold">
             Nie udało się otworzyć planu dnia
           </h1>
@@ -120,7 +125,7 @@ export function TodayDashboardPage(props: Props) {
             <RotateCcw /> Spróbuj ponownie
           </Button>
         </div>
-      </main>
+      </WorkspacePage>
     );
 
   const data = resource.data;
@@ -168,14 +173,14 @@ export function TodayDashboardPage(props: Props) {
   }
 
   return (
-    <main className="flex-1 overflow-y-auto bg-muted/25 p-4 sm:p-7 lg:p-9">
-      <div className="mx-auto max-w-6xl space-y-6">
+    <WorkspacePage>
+      <div className={`${workspaceContentClass} space-y-6`}>
         <header className="flex flex-col justify-between gap-4 sm:flex-row sm:items-end">
           <div>
             <p className="text-sm font-medium text-primary">
               {formatLongDate(data.date)}
             </p>
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className={workspaceTitleClass}>
               {greeting()}, {firstName(props.userName) ?? "czas na naukę"}
             </h1>
             <div
@@ -312,7 +317,7 @@ export function TodayDashboardPage(props: Props) {
         onOpenChange={setExamOpen}
         onSaved={() => void refresh()}
       />
-    </main>
+    </WorkspacePage>
   );
 }
 

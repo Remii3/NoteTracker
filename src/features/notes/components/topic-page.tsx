@@ -1,10 +1,10 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import type { Chapter, NoteContent, Topic } from "../types/model";
 import {
   workspaceContentClass,
   workspaceTitleClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 
-import { workspacePageClass } from "./workspace-page-styles";
 import { TopicSectionNavigation } from "./topic-section-navigation";
 import { SectionError } from "@/features/questions/components/section-error";
 import { Button } from "@/components/ui/button";
@@ -69,7 +69,7 @@ export function TopicPage({
 }: Props) {
   const moduleId = useWorkspaceModuleId();
   return (
-    <main className={workspacePageClass}>
+    <WorkspacePage>
       {chapter && topic ? (
         <div className={`${workspaceContentClass} space-y-8`}>
           <div className="flex items-start justify-between gap-4">
@@ -218,7 +218,7 @@ export function TopicPage({
           </div>
         </div>
       )}
-    </main>
+    </WorkspacePage>
   );
 }
 

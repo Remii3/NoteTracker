@@ -1,3 +1,8 @@
+import { WorkspacePage } from "@/layout/workspace-page";
+import {
+  workspaceContentClass,
+  workspaceTitleClass,
+} from "@/layout/workspace-page-styles";
 import { useListView } from "@/hooks/use-list-view";
 import { FileUp, Plus, Search, X } from "lucide-react";
 import {
@@ -255,18 +260,17 @@ export function ModulePicker({
           <span className="hidden lg:inline">Nowy moduł</span>
         </Button>
       </AppHeaderActions>
-      <main
+      <WorkspacePage
         ref={mainRef}
         onScroll={viewState.onScroll}
-        className="min-h-0 flex-1 overflow-y-auto px-5 py-8 sm:px-8 lg:px-12 lg:py-12"
-      >
-        <div>
+>
+        <div className={workspaceContentClass}>
           <header>
             <div>
               <p className="text-sm font-medium text-primary">
                 Twoja przestrzeń
               </p>
-              <h1 className="mt-1 text-3xl font-semibold">Moduły</h1>
+              <h1 className={workspaceTitleClass}>Moduły</h1>
               <p className="mt-2 text-muted-foreground">
                 Moduł grupuje rozdziały należące do jednego obszaru nauki.
               </p>
@@ -405,7 +409,7 @@ export function ModulePicker({
             onImport={importModule}
           />
         )}
-      </main>
+      </WorkspacePage>
     </>
   );
 }

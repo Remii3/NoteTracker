@@ -1,10 +1,10 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import { SelectControl } from "@/components/ui/select-control";
 import {
   workspaceDescriptionClass,
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import { useParams, useSearchParams } from "react-router";
 import { modulePath } from "@/features/navigation/paths";
@@ -129,7 +129,7 @@ function ExamPlanList() {
     );
 
   return (
-    <main className={workspacePageClass}>
+    <WorkspacePage>
       <div className={`${workspaceContentClass} space-y-8`}>
         <div className="flex flex-wrap items-start justify-between gap-4">
           <div>
@@ -253,7 +253,7 @@ function ExamPlanList() {
           </Button>
         )}
       </div>
-    </main>
+    </WorkspacePage>
   );
 }
 
@@ -398,7 +398,7 @@ function ExamTimeline({ planId }: { planId: string }) {
 
   return (
     <>
-      <main className={workspacePageClass}>
+      <WorkspacePage>
         <div className={`${workspaceContentClass} space-y-8`}>
           <div className="flex flex-wrap items-start justify-between gap-4">
             <div className="flex items-start gap-3">
@@ -566,7 +566,7 @@ function ExamTimeline({ planId }: { planId: string }) {
             aktualizacji planu.
           </p>
         </div>
-      </main>
+      </WorkspacePage>
 
       <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
         <AlertDialogContent>

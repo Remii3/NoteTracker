@@ -1,9 +1,9 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import {
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
   workspaceDescriptionClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { StatisticsSkeleton } from "@/features/notes/components/workspace-loading-skeleton";
 import { SectionError } from "@/features/questions/components/section-error";
 import type { StatisticsRepository } from "../data/statistics-repository";
@@ -36,7 +36,7 @@ export function StatisticsPage({
   } = useStatistics(repository, moduleId, cacheScope);
   return (
     <>
-      <main className={workspacePageClass}>
+      <WorkspacePage>
         <div className={`${workspaceContentClass} space-y-6`}>
           <header>
             <WorkspaceBreadcrumb
@@ -82,7 +82,7 @@ export function StatisticsPage({
             </>
           )}
         </div>
-      </main>
+      </WorkspacePage>
     </>
   );
 }

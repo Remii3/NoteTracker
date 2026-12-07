@@ -1,3 +1,4 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import { GalleryPage as Gallery } from "@/features/notes/components/gallery-page";
 import { useModuleContext } from "@/features/notes/components/module-context";
 import { Link, useSearchParams } from "react-router";
@@ -9,10 +10,9 @@ import {
 import { TopicImagesSection } from "@/features/notes/components/topic-images-section";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import {
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { Input } from "@/components/ui/input";
 
 export function GalleryPage() {
@@ -30,7 +30,7 @@ export function GalleryPage() {
 
   if (topicId && isResourceId(topicId))
     return (
-      <main className={workspacePageClass}>
+      <WorkspacePage>
         <div className={`${workspaceContentClass} space-y-6`}>
           <div>
             <WorkspaceBreadcrumb
@@ -67,7 +67,7 @@ export function GalleryPage() {
             service={imagesService}
           />
         </div>
-      </main>
+      </WorkspacePage>
     );
 
   return (

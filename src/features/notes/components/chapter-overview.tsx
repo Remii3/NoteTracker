@@ -1,10 +1,10 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import {
-  workspacePageClass,
   workspaceLoadingPageClass,
   workspaceContentClass,
   workspaceTitleClass,
   workspaceDescriptionClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "./workspace-breadcrumb";
 import { ArrowRight, CheckCircle2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
@@ -45,7 +45,7 @@ export function ChapterOverview({
     chapter.topicsCount,
   );
   return (
-    <main ref={setScrollElement} className={workspacePageClass}>
+    <WorkspacePage ref={setScrollElement}>
       <div className={workspaceContentClass}>
         <WorkspaceBreadcrumb
           moduleId={moduleId}
@@ -130,7 +130,7 @@ export function ChapterOverview({
           </div>
         )}
       </div>
-    </main>
+    </WorkspacePage>
   );
 }
 function ChapterTopicsSkeleton() {
@@ -157,11 +157,11 @@ function ChapterTopicsSkeleton() {
 }
 export function ChapterOverviewSkeleton() {
   return (
-    <main
+    <WorkspacePage
       role="status"
       aria-label="Ładowanie przeglądu rozdziału"
       className={workspaceLoadingPageClass}
-    >
+>
       <div className={workspaceContentClass} aria-hidden="true">
         <Skeleton className="mb-2 h-5 w-36" />
         <Skeleton className="h-9 w-72 max-w-full" />
@@ -181,6 +181,6 @@ export function ChapterOverviewSkeleton() {
         <Skeleton className="mt-8 h-7 w-24" />
         <ChapterTopicsSkeleton />
       </div>
-    </main>
+    </WorkspacePage>
   );
 }

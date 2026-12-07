@@ -1,7 +1,7 @@
 import {
   workspaceLoadingPageClass,
   workspaceContentClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { ChapterOverviewSkeleton } from "./chapter-overview";
 import { cn } from "cn";
 import {
@@ -198,16 +198,16 @@ export function TodayLoadingSkeleton({
 }: { heading?: string } = {}) {
   return (
     <main
-      className="min-h-0 flex-1 overflow-hidden bg-muted/25 p-4 sm:p-7 lg:p-9"
+      className={pageClass}
       role="status"
       aria-busy="true"
       aria-label="Ładowanie planu dnia"
     >
-      <div className="mx-auto max-w-6xl space-y-6">
+      <div className={`${workspaceContentClass} space-y-6`}>
         <div className="flex flex-col justify-between gap-5 sm:flex-row sm:items-center">
           <div>
             <Skeleton className="h-5 w-40" />
-            <h1 className="mt-1 text-3xl font-semibold tracking-tight sm:text-4xl">
+            <h1 className="text-3xl font-semibold tracking-tight">
               {heading}
             </h1>
             <Skeleton className="mt-3 h-6 w-48" />
@@ -493,11 +493,7 @@ export function WorkspaceLoadingSkeleton({
     );
   return (
     <main
-      className={
-        variant === "calendar"
-          ? "min-h-0 flex-1 overflow-hidden p-4 sm:p-6 lg:p-8"
-          : pageClass
-      }
+      className={pageClass}
       role="status"
       aria-busy="true"
       aria-label={
@@ -520,11 +516,7 @@ export function WorkspaceLoadingSkeleton({
       }
     >
       <div
-        className={
-          variant === "modules" || variant === "trash"
-            ? undefined
-            : workspaceContentClass
-        }
+        className={workspaceContentClass}
         aria-hidden="true"
       >
         {content}

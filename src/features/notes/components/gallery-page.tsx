@@ -1,3 +1,4 @@
+import { WorkspacePage } from "@/layout/workspace-page";
 import { ImageContent, SortableImage } from "./sortable-image";
 import {
   DndContext,
@@ -19,11 +20,10 @@ import {
 } from "@dnd-kit/sortable";
 import { useQueryClient } from "@tanstack/react-query";
 import {
-  workspacePageClass,
   workspaceContentClass,
   workspaceTitleClass,
   workspaceDescriptionClass,
-} from "@/features/notes/components/workspace-page-styles";
+} from "@/layout/workspace-page-styles";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
 import { topicPath } from "@/features/navigation/paths";
 import { Link, useSearchParams } from "react-router";
@@ -521,9 +521,8 @@ export function GalleryPage({
 
   return (
     <>
-      <main
+      <WorkspacePage
         ref={mainRef}
-        className={workspacePageClass}
         onScroll={(event) => {
           scrollRef.current = event.currentTarget.scrollTop;
           client.setQueryData<GallerySnapshot>(cacheKey, (current) =>
@@ -813,7 +812,7 @@ export function GalleryPage({
           onOpenDescription={(item) => openTopic(item as GalleryImage)}
           onRequestNext={requestNextInChapter}
         />
-      </main>
+      </WorkspacePage>
     </>
   );
 }
