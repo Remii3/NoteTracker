@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type ReactNode } from "react";
 import { SlidersHorizontal } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -25,7 +25,9 @@ export function WeeklyGoalCard({
   goal,
   today,
   onSave,
+  children,
 }: {
+  children?: ReactNode;
   goal: Goal;
   today: string;
   onSave: (goal: { target: number; enabled: boolean }) => Promise<void>;
@@ -205,6 +207,7 @@ export function WeeklyGoalCard({
       <p className="mt-5 text-sm font-medium" role="status">
         {goalMessage(goal, today)}
       </p>
+      {children}
     </section>
   );
 }

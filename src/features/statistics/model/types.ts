@@ -8,6 +8,19 @@ export type StatisticsInterval = {
 import type { StudyMode } from "@/features/questions/model/types";
 
 export type LearningActivityStatistics = {
+  modules?: Array<{
+    id: string;
+    name: string;
+    topics: number;
+    completedTopics: number;
+  }>;
+  moduleResults?: Array<{
+    id: string;
+    name: string;
+    answered: number;
+    correct: number;
+    percent: number;
+  }>;
   material: {
     topics: number;
     completedTopics: number;

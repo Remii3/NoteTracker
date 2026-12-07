@@ -18,6 +18,19 @@ const totals = z.object({
   activeDays: count,
 });
 const payload = z.object({
+  modules: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    topics: count,
+    completedTopics: count,
+  })).optional(),
+  moduleResults: z.array(z.object({
+    id: z.string(),
+    name: z.string(),
+    answered: count,
+    correct: count,
+    percent: z.number().min(0).max(100),
+  })).optional(),
   material: z.object({
     topics: count,
     completedTopics: count,

@@ -9,7 +9,7 @@ import { SectionError } from "@/features/questions/components/section-error";
 import type { StatisticsRepository } from "../data/statistics-repository";
 import { useStatistics } from "../lib/use-statistics";
 import { WeeklyGoalCard } from "./weekly-goal-card";
-import { MaterialProgressDashboard } from "./material-progress-dashboard";
+import { GlobalMaterialSummary, ModuleProgressList } from "./global-material-summary";
 import { LearningHistory } from "./learning-history";
 import { StudyDayStreaks } from "./study-day-streaks";
 export function GlobalStatisticsPage({
@@ -55,20 +55,23 @@ export function GlobalStatisticsPage({
                 />
               )}
               <div className="grid items-start gap-6 lg:grid-cols-2">
-                <MaterialProgressDashboard data={data} />
+                <GlobalMaterialSummary data={data} />
                 <WeeklyGoalCard
                   goal={data.goal}
                   today={today}
                   onSave={saveGoal}
-                />
+                >
+                  <StudyDayStreaks data={data} />
+                </WeeklyGoalCard>
               </div>
+              <ModuleProgressList modules={data.modules} />
               <LearningHistory
                 data={data}
                 range={range}
                 setRange={setRange}
                 loading={loading}
                 displayedRange={displayedRange}
-                summaryFooter={<StudyDayStreaks data={data} />}
+                global
               />
             </>
           )}

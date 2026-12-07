@@ -55,3 +55,12 @@ it.each([
     );
   },
 );
+
+it("preserves global module progress and validates per-module results", () => {
+  const modules = [{ id: "module", name: "Biologia", topics: 5, completedTopics: 2 }];
+  const moduleResults = [{ id: "module", name: "Biologia", answered: 10, correct: 8, percent: 80 }];
+  const result = parseStatistics({ ...statistics, modules, moduleResults });
+  expect(result.modules).toEqual(modules);
+  expect(result.moduleResults).toEqual(moduleResults);
+  expect(() => parseStatistics({ ...statistics, moduleResults: [{ ...moduleResults[0], percent: 101 }] })).toThrow();
+});

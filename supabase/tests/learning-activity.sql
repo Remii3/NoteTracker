@@ -123,6 +123,21 @@ select pg_temp.assert_activity((select sum((d->>'tests')::integer) from jsonb_ar
 select pg_temp.assert_activity((public.get_learning_activity_statistics(null,7,'UTC')->'summary'->>'flashcardSessions')::integer=1, 'Two answered flashcards belong to one completed session');
 select pg_temp.assert_activity((public.get_learning_activity_statistics(null,365,'UTC')->'testResults'->>'answered')::integer=10, 'Test performance counts every answer');
 select pg_temp.assert_activity((public.get_learning_activity_statistics(null,365,'UTC')->'testResults'->>'percent')::numeric=20, 'Percentage weights all answers, not session averages');
+-- Global module snapshots are independent of history filters.
+select pg_temp.assert_activity(
+  public.get_learning_activity_statistics(null,7,'UTC')->'modules' =
+  public.get_learning_activity_statistics(null,365,'UTC')->'modules',
+  'Module progress does not change with the history range');
+select pg_temp.assert_activity(
+  jsonb_array_length(public.get_learning_activity_statistics(null,90,'UTC')->'modules')=2,
+  'Module progress includes owned modules only, including empty modules');
+select pg_temp.assert_activity(
+  (select sum((m->>'answered')::integer) from jsonb_array_elements(public.get_learning_activity_statistics(null,365,'UTC')->'moduleResults') m)=10,
+  'Module test results preserve all answer counts');
+select pg_temp.assert_activity(
+  (public.get_learning_activity_statistics(null,365,'UTC')->'moduleResults'->0->>'percent')::numeric=20,
+  'Module test percentages weight answers rather than session averages');
+
 create temporary table before_removal as select public.get_learning_activity_statistics(null,7,'UTC') as data;
 update public.topics set completed=false;
 select pg_temp.assert_activity(public.get_learning_activity_statistics(null,7,'UTC')->'streak' = (select data->'streak' from before_removal), 'Unchecking a topic preserves study days');

@@ -10,12 +10,19 @@ import {
   formatChartDate,
   formatChartInterval,
 } from "../lib/chart-period";
+import { Link } from "react-router";
+import { modulePath } from "@/features/navigation/paths";
+import { StatisticsInfo } from "./statistics-info";
 import type { LearningActivityStatistics } from "../model/types";
 
 export function TestResultsCard({
   results,
+  global = false,
+  moduleResults,
 }: {
   results: LearningActivityStatistics["testResults"];
+  global?: boolean;
+  moduleResults?: LearningActivityStatistics["moduleResults"];
 }) {
   const hasResults = Boolean(
     results && results.answered > 0 && results.percent !== null,
@@ -41,24 +48,28 @@ export function TestResultsCard({
         <>
           <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
             <div>
-              <dt className="text-xs text-muted-foreground">Średnia skuteczność</dt>
+              <dt className="flex items-center gap-1 text-xs text-muted-foreground">
+                {global ? "Skuteczność" : "Średnia skuteczność"}
+                {global && <StatisticsInfo label="Jak liczymy skuteczność">
+                  Liczba poprawnych odpowiedzi podzielona przez liczbę wszystkich odpowiedzi z ukończonych testów w wybranym okresie.
+                </StatisticsInfo>}
+              </dt>
               <dd className="mt-1 text-3xl font-semibold">{Math.round(results!.percent!)}%</dd>
             </div>
             <div>
-              <dt className="text-xs text-muted-foreground">Najlepszy wynik testu</dt>
-              <dd className="mt-1 text-3xl font-semibold">{results?.bestPercent == null ? "—" : `${Math.round(results.bestPercent)}%`}</dd>
+              <dt className="text-xs text-muted-foreground">{global ? "Poprawne odpowiedzi" : "Najlepszy wynik testu"}</dt>
+              <dd className="mt-1 text-3xl font-semibold">{global ? results!.correct : results?.bestPercent == null ? "—" : `${Math.round(results.bestPercent)}%`}</dd>
+              {global && <dd className="mt-1 text-xs text-muted-foreground">z {results!.answered} pytań</dd>}
             </div>
             <div>
               <dt className="text-xs text-muted-foreground">Ukończone testy</dt>
               <dd className="mt-1 text-3xl font-semibold">{results?.completedTests ?? "—"}</dd>
             </div>
           </dl>
-          <p className="mt-1 text-sm text-muted-foreground">
-            Poprawne odpowiedzi
-          </p>
-          <p className="mt-2 text-xs text-muted-foreground">
-            {results!.correct} z {results!.answered} odpowiedzi
-          </p>
+          {!global && <>
+            <p className="mt-1 text-sm text-muted-foreground">Poprawne odpowiedzi</p>
+            <p className="mt-2 text-xs text-muted-foreground">{results!.correct} z {results!.answered} odpowiedzi</p>
+          </>}
           <ChartContainer
             config={{
               percent: {
@@ -126,15 +137,33 @@ export function TestResultsCard({
               <span>{formatChartDate(end)}</span>
             </p>
           )}
-          {points.some((point) => point.partial) && (
+          {!global && points.some((point) => point.partial) && (
             <p className="mt-2 text-xs text-muted-foreground">
               Niepełne przedziały są oznaczone w dymku wykresu.
             </p>
           )}
-          <p className="mt-2 text-xs text-muted-foreground">
+          {!global && <p className="mt-2 text-xs text-muted-foreground">
             Wynik obejmuje wszystkie odpowiedzi z ukończonych testów. Linia
             pokazuje skuteczność w kolejnych przedziałach czasu.
-          </p>
+          </p>}
+          {global && (
+            <section className="mt-5 border-t pt-4" aria-labelledby="module-results-title">
+              <h4 id="module-results-title" className="font-semibold">Skuteczność według modułów</h4>
+              {!moduleResults ? <p className="mt-3 text-sm text-muted-foreground">Dane wyników modułów są niedostępne.</p>
+                : moduleResults.length === 0 ? <p className="mt-3 text-sm text-muted-foreground">Brak wyników w aktualnie dostępnych modułach.</p>
+                : <ul className="mt-2 divide-y">
+                  {moduleResults.map((module) => (
+                    <li key={module.id}>
+                      <Link className="flex items-center justify-between gap-3 rounded-sm py-3 hover:text-primary focus-visible:outline-2 focus-visible:outline-ring"
+                        to={modulePath(module.id, "statistics")} state={{ moduleId: module.id }}>
+                        <span className="min-w-0 truncate">{module.name}</span>
+                        <span className="shrink-0 font-semibold">{Math.round(module.percent)}%</span>
+                      </Link>
+                    </li>
+                  ))}
+                </ul>}
+            </section>
+          )}
         </>
       ) : (
         <div className="flex flex-col items-center gap-3 py-5 text-center sm:py-6">

@@ -200,7 +200,7 @@ it("shows material and learning consistency without redundant sections or reques
   expect(screen.queryByText("Aktualna seria dni")).toBeNull();
   expect(screen.queryByText("Najdłuższa seria dni")).toBeNull();
   expect(
-    screen.getByRole("list", { name: "Dni nauki w tym tygodniu" }).children,
+    screen.getByRole("list", { name: "Dni nauki w module" }).children,
   ).toHaveLength(7);
   for (const name of [
     "Postęp rozdziałów",
@@ -369,7 +369,7 @@ it("shows study-day streaks only in global statistics", async () => {
   const streak = await screen.findByRole("region", { name: "Serie dni" });
   expect(within(streak).getByText("Aktualna seria dni")).toBeTruthy();
   expect(within(streak).getByText("Najdłuższa seria dni")).toBeTruthy();
-  expect(within(streak).getByText(/we wszystkich modułach/)).toBeTruthy();
+  expect(within(streak).getByRole("button", { name: "Jak liczymy serie dni" })).toBeTruthy();
   expect(repository.get).toHaveBeenCalledWith(
     expect.objectContaining({ moduleId: null }),
   );
@@ -414,4 +414,36 @@ it("keeps the global goal outside module statistics", async () => {
   const days = screen.getByRole("list", { name: "Dni nauki w module" });
   expect(days.children).toHaveLength(7);
   expect(screen.getByText("1 / 7")).toBeTruthy();
+});
+
+it("shows global material and module progress outside the history filter", async () => {
+  const modules = Array.from({ length: 6 }, (_, index) => ({
+    id: `module-${index}`, name: `Moduł ${index}`, topics: index === 5 ? 0 : 5,
+    completedTopics: index === 0 ? 5 : index === 1 ? 2 : 0,
+  }));
+  const get = vi.fn().mockResolvedValue({
+    ...statistics, modules,
+    testResults: { answered: 10, correct: 7, percent: 70, completedTests: 2, bestPercent: 100, points: [] },
+    moduleResults: [{ id: "module-0", name: "Moduł 0", answered: 10, correct: 7, percent: 70 }],
+  });
+  render(<MemoryRouter><GlobalStatisticsPage repository={{ get, saveGoal: vi.fn() }} /></MemoryRouter>);
+  await screen.findByRole("heading", { name: "Postęp według modułów" });
+  expect(screen.queryByRole("img", { name: /Ukończono .* materiału/ })).toBeNull();
+  const material = screen.getByRole("heading", { name: "Postęp materiału" }).closest("section")!;
+  expect(within(material).getByText("Rozpoczęte moduły").parentElement?.textContent).toContain("2");
+  expect(within(material).getByText("Ukończone moduły").parentElement?.textContent).toContain("1");
+  const list = document.getElementById("module-progress-list")!;
+  expect(list.children).toHaveLength(5);
+  fireEvent.click(screen.getByRole("button", { name: "Zobacz wszystkie" }));
+  expect(list.children).toHaveLength(6);
+  expect(within(list).getByRole("link", { name: /Moduł 0/ }).getAttribute("href")).toBe("/m/module-0/statistics");
+  const goal = screen.getByRole("heading", { name: "Cel tygodniowy" }).closest("section")!;
+  expect(within(goal).getByLabelText("Serie dni")).toBeTruthy();
+  const history = screen.getByRole("heading", { name: "Historia nauki" }).closest("section")!;
+  expect(within(history).queryByLabelText("Serie dni")).toBeNull();
+  fireEvent.click(screen.getByRole("button", { name: "Linie" }));
+  expect(screen.getByRole("button", { name: "Linie" }).getAttribute("aria-pressed")).toBe("true");
+  expect(screen.queryByText(/Linie przerywane pokazują/)).toBeNull();
+  expect(screen.getByRole("heading", { name: "Skuteczność według modułów" })).toBeTruthy();
+  expect(get).toHaveBeenCalledWith(expect.objectContaining({ moduleId: null }));
 });

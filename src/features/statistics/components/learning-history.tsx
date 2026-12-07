@@ -32,6 +32,7 @@ import {
   formatChartInterval,
 } from "../lib/chart-period";
 import { calculateChartMovingAverage } from "../lib/moving-average";
+import { StatisticsInfo } from "./statistics-info";
 import { TestResultsCard } from "./test-results-card";
 const series = [
   { key: "topics", label: "Ukończone tematy", color: "#0d9488" },
@@ -82,6 +83,7 @@ export function LearningHistory({
   setRange,
   loading,
   summaryFooter,
+  global = false,
   displayedRange = range,
 }: {
   data: LearningActivityStatistics;
@@ -89,6 +91,7 @@ export function LearningHistory({
   setRange: (range: StatisticsRange) => void;
   loading: boolean;
   summaryFooter?: ReactNode;
+  global?: boolean;
   displayedRange?: StatisticsRange;
 }) {
   return (
@@ -106,16 +109,17 @@ export function LearningHistory({
         </p>
       )}
       <PendingCard loading={loading} label="Ładowanie podsumowania aktywności">
-        <PeriodActivity data={data} footer={summaryFooter} />
+        <PeriodActivity data={data} footer={summaryFooter} compact={global} />
       </PendingCard>
       <PendingCard loading={loading} label="Ładowanie wykresu aktywności">
         <ActivityChart
+          lines={global}
           daily={data.chart.points}
           granularity={data.chart.granularity}
         />
       </PendingCard>
       <PendingCard loading={loading} label="Ładowanie wyników testów">
-        <TestResultsCard results={data.testResults} />
+        <TestResultsCard results={data.testResults} global={global} moduleResults={global ? data.moduleResults : undefined} />
       </PendingCard>
     </section>
   );
@@ -123,9 +127,11 @@ export function LearningHistory({
 function PeriodActivity({
   data,
   footer,
+  compact,
 }: {
   data: LearningActivityStatistics;
   footer?: ReactNode;
+  compact: boolean;
 }) {
   const totals = data.summary;
   const items = [
@@ -133,12 +139,12 @@ function PeriodActivity({
     [
       "Fiszki",
       totals.flashcards,
-      `${totals.flashcardSessions} ${pluralizePl(totals.flashcardSessions, { one: "ukończona sesja", few: "ukończone sesje", many: "ukończonych sesji", other: "ukończonej sesji" })}`,
+      `${totals.flashcardSessions} ${pluralizePl(totals.flashcardSessions, compact ? { one: "sesja", few: "sesje", many: "sesji", other: "sesji" } : { one: "ukończona sesja", few: "ukończone sesje", many: "ukończonych sesji", other: "ukończonej sesji" })}`,
     ],
     [
       "Pytania",
       totals.tests,
-      `${totals.testSessions} ${pluralizePl(totals.testSessions, { one: "ukończony test", few: "ukończone testy", many: "ukończonych testów", other: "ukończonego testu" })}`,
+      `${totals.testSessions} ${pluralizePl(totals.testSessions, compact ? { one: "test", few: "testy", many: "testów", other: "testu" } : { one: "ukończony test", few: "ukończone testy", many: "ukończonych testów", other: "ukończonego testu" })}`,
     ],
     ["Dni nauki", totals.activeDays] as const,
   ] as const;
@@ -147,9 +153,14 @@ function PeriodActivity({
       className="rounded-xl border p-5 sm:p-6"
       aria-labelledby="activity-summary-title"
     >
-      <h3 id="activity-summary-title" className="text-xl font-semibold">
-        Aktywność
-      </h3>
+      <div className="flex items-center gap-2">
+        <h3 id="activity-summary-title" className="text-xl font-semibold">Aktywność</h3>
+        {compact && <StatisticsInfo label="Jak liczymy aktywność">
+          Historia liczy pierwsze ukończenia tematów, także po późniejszym cofnięciu postępu.
+          Fiszki i pytania to liczba odpowiedzi z ukończonych sesji i testów.
+          Dni nauki obejmują dni z co najmniej jedną aktywnością w wybranym okresie.
+        </StatisticsInfo>}
+      </div>
 
       <dl className="mt-5 grid grid-cols-2 gap-3 sm:grid-cols-4">
         {items.map(([label, count, detail]) => (
@@ -162,18 +173,20 @@ function PeriodActivity({
           </div>
         ))}
       </dl>
-      <p className="mt-4 text-xs text-muted-foreground">
+      {!compact && <p className="mt-4 text-xs text-muted-foreground">
         Historia liczy pierwsze ukończenia tematów w wybranym okresie, także po późniejszym cofnięciu postępu.
         Postęp materiału pokazuje tematy obecnie oznaczone jako ukończone.
-      </p>
+      </p>}
       {footer}
     </section>
   );
 }
 function ActivityChart({
+  lines = false,
   daily,
   granularity,
 }: {
+  lines?: boolean;
   daily: LearningActivityStatistics["chart"]["points"];
   granularity: "day" | "week" | "month" | "year";
 }) {
@@ -230,7 +243,7 @@ function ActivityChart({
           </h3>
         </div>
         <div className="flex items-center gap-1" role="group" aria-label="Rodzaj wykresu">
-          {([{ trend: false, label: "Słupki" }, { trend: true, label: "Trend" }] as const).map(({ trend, label }) => (
+          {([{ trend: false, label: "Słupki" }, { trend: true, label: lines ? "Linie" : "Trend" }] as const).map(({ trend, label }) => (
             <Button key={label} type="button" size="sm"
               variant={showTrend === trend ? "secondary" : "ghost"}
               aria-pressed={showTrend === trend}
@@ -244,7 +257,13 @@ function ActivityChart({
       <p className="mt-2 text-sm text-muted-foreground">
         Aktywność w podziale na {unit}.
       </p>
-      {daily.some((point) => point.partial) && (
+      {lines && daily.some((point) => point.partial) ? (
+        <div className="mt-1">
+          <StatisticsInfo label="Informacje o przedziałach czasu">
+            Pierwszy lub ostatni przedział może być niepełny. Dokładne daty znajdziesz po wskazaniu punktu wykresu.
+          </StatisticsInfo>
+        </div>
+      ) : daily.some((point) => point.partial) && (
         <p className="mt-2 text-xs text-muted-foreground">
           Pierwszy lub ostatni przedział jest niepełny. Dokładne daty znajdziesz
           po wskazaniu punktu wykresu.
@@ -284,7 +303,7 @@ function ActivityChart({
           role="img"
           aria-label={
             showTrend
-              ? "Trend aktywności: tematy, ukończone sesje fiszek i testy"
+              ? lines ? "Aktywność liniowa: tematy, ukończone sesje fiszek i testy" : "Trend aktywności: tematy, ukończone sesje fiszek i testy"
               : "Aktywność: tematy, ukończone sesje fiszek i testy"
           }
         >
@@ -333,11 +352,11 @@ function ActivityChart({
               visibleSeries.map(({ key }) => (
                 <Line
                   key={key}
-                  type="monotone"
-                  dataKey={`${key}Trend`}
+                  type={lines ? "linear" : "monotone"}
+                  dataKey={lines ? key : `${key}Trend`}
                   stroke={`var(--color-${key})`}
                   strokeWidth={2}
-                  strokeDasharray="5 3"
+                  strokeDasharray={lines ? undefined : "5 3"}
                   dot={false}
                   isAnimationActive={false}
                 />
@@ -345,7 +364,7 @@ function ActivityChart({
           </ComposedChart>
         </ChartContainer>
       )}
-      {showTrend && (
+      {showTrend && !lines && (
         <p className="mt-2 text-xs text-muted-foreground">
           Linie przerywane pokazują średnią kroczącą z maksymalnie 7 {unit}.
           Niepełne okresy nie są uwzględniane w średniej.
