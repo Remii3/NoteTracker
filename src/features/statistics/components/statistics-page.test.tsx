@@ -18,7 +18,7 @@ import type { LearningActivityStatistics } from "../model/types";
 
 afterEach(cleanup);
 
-it("updates the activity card and chart period without changing the weekly goal", async () => {
+it("updates the activity card and chart period without changing module regularity", async () => {
   const get = vi.fn().mockImplementation(({ range }) =>
     Promise.resolve({
       ...statistics,
@@ -51,7 +51,7 @@ it("updates the activity card and chart period without changing the weekly goal"
     await within(activity).findByText("12", { selector: "dd" }),
   ).toBeTruthy();
   expect(
-    within(activity).getByText("Aktywne dni").parentElement?.textContent,
+    within(activity).getByText("Dni nauki").parentElement?.textContent,
   ).toContain("1");
   expect(
     screen.getByRole("img", { name: "Ukończono 20% materiału" }),
@@ -107,7 +107,7 @@ it("shows skeletons while a new period is loading", async () => {
   expect(card.querySelector('[aria-hidden="true"]')?.className).toContain(
     "invisible",
   );
-  expect(screen.getByRole("heading", { name: "Cel tygodniowy" })).toBeTruthy();
+  expect(screen.getByRole("heading", { name: "Regularność nauki" })).toBeTruthy();
   finish(statistics);
   await waitFor(() =>
     expect(screen.queryByLabelText("Ładowanie wykresu aktywności")).toBeNull(),
@@ -131,6 +131,13 @@ const statistics: LearningActivityStatistics = {
   chart: {
     granularity: "day",
     points: [{ date: "2026-12-01", topics: 1, flashcards: 7, tests: 4 }],
+  },
+  regularity: {
+    lastActive: "2026-12-01",
+    days: Array.from({ length: 7 }, (_, index) => ({
+      date: `2026-12-0${index + 1}`,
+      active: index === 0,
+    })),
   },
   week: { topics: 1, flashcards: 2, tests: 3, activeDays: 3 },
   streak: { current: 3, longest: 7, todayActive: true },
@@ -223,9 +230,9 @@ it("shows all three activity kinds and toggles their trends together", async () 
   expect(
     screen.getByRole("list", { name: "Legenda aktywności" }).children,
   ).toHaveLength(3);
-  expect(screen.getAllByText("Przerobione fiszki")).toHaveLength(1);
+  expect(screen.getAllByText("Fiszki")).toHaveLength(1);
   expect(screen.getByText("Sesje fiszek")).toBeTruthy();
-  expect(screen.getAllByText("Rozwiązane pytania testowe")).toHaveLength(1);
+  expect(screen.getAllByText("Pytania")).toHaveLength(1);
   expect(screen.getByText("Ukończone testy")).toBeTruthy();
   fireEvent.click(button);
   expect(button.getAttribute("aria-pressed")).toBe("true");
@@ -234,8 +241,13 @@ it("shows all three activity kinds and toggles their trends together", async () 
       "Linie przerywane pokazują średnią kroczącą z maksymalnie 7 dni. Niepełne okresy nie są uwzględniane w średniej.",
     ),
   ).toBeTruthy();
-  fireEvent.click(button);
+  fireEvent.click(screen.getByRole("button", { name: "Słupki" }));
   expect(button.getAttribute("aria-pressed")).toBe("false");
+  const legendButton = screen.getByRole("button", { name: "Sesje fiszek" });
+  fireEvent.click(legendButton);
+  expect(legendButton.getAttribute("aria-pressed")).toBe("false");
+  fireEvent.click(legendButton);
+  expect(legendButton.getAttribute("aria-pressed")).toBe("true");
 });
 it("keeps activity visible when the goal is disabled and the range is empty", async () => {
   show({
@@ -393,4 +405,13 @@ it("preserves results and their period when a new range fails, including retry",
   fireEvent.click(screen.getByRole("button", { name: "Ponów" }));
   expect(await screen.findByText("200")).toBeTruthy();
   expect(screen.queryByText(/Wyświetlane dane:/)).toBeNull();
+});
+
+it("keeps the global goal outside module statistics", async () => {
+  show();
+  await screen.findByRole("heading", { name: "Regularność nauki" });
+  expect(screen.queryByRole("heading", { name: "Cel tygodniowy" })).toBeNull();
+  const days = screen.getByRole("list", { name: "Dni nauki w module" });
+  expect(days.children).toHaveLength(7);
+  expect(screen.getByText("1 / 7")).toBeTruthy();
 });

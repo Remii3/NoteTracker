@@ -31,6 +31,8 @@ export type LearningActivityStatistics = {
     >;
   };
   testResults?: {
+    completedTests?: number;
+    bestPercent?: number | null;
     answered: number;
     correct: number;
     percent: number | null;
@@ -38,6 +40,10 @@ export type LearningActivityStatistics = {
     start?: string;
     end?: string;
     points: Array<StatisticsInterval & { percent: number }>;
+  };
+  regularity?: {
+    lastActive: string | null;
+    days: Array<{ date: string; active: boolean }>;
   };
   week: {
     topics: number;

@@ -39,9 +39,20 @@ export function TestResultsCard({
       </h3>
       {hasResults ? (
         <>
-          <p className="mt-5 text-3xl font-semibold">
-            {Math.round(results!.percent!)}%
-          </p>
+          <dl className="mt-5 grid grid-cols-2 gap-4 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs text-muted-foreground">Średnia skuteczność</dt>
+              <dd className="mt-1 text-3xl font-semibold">{Math.round(results!.percent!)}%</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Najlepszy wynik testu</dt>
+              <dd className="mt-1 text-3xl font-semibold">{results?.bestPercent == null ? "—" : `${Math.round(results.bestPercent)}%`}</dd>
+            </div>
+            <div>
+              <dt className="text-xs text-muted-foreground">Ukończone testy</dt>
+              <dd className="mt-1 text-3xl font-semibold">{results?.completedTests ?? "—"}</dd>
+            </div>
+          </dl>
           <p className="mt-1 text-sm text-muted-foreground">
             Poprawne odpowiedzi
           </p>
@@ -126,14 +137,14 @@ export function TestResultsCard({
           </p>
         </>
       ) : (
-        <div className="flex flex-col items-center gap-3 px-4 py-10 text-center">
+        <div className="flex flex-col items-center gap-3 py-5 text-center sm:py-6">
           <ClipboardCheck
             className="size-8 text-muted-foreground"
             aria-hidden="true"
           />
           <h4 className="text-lg font-semibold">Brak wyników testów</h4>
           <p className="text-sm text-muted-foreground">
-            Rozwiąż test, aby zobaczyć wyniki w wybranym okresie.
+            Nie ukończono żadnego testu w wybranym okresie.
           </p>
         </div>
       )}

@@ -35,6 +35,8 @@ const payload = z.object({
   }),
   testResults: z
     .object({
+      completedTests: count.optional(),
+      bestPercent: z.number().min(0).max(100).nullable().optional(),
       answered: count,
       correct: count,
       percent: z.number().min(0).max(100).nullable(),
@@ -44,6 +46,10 @@ const payload = z.object({
       points: z.array(interval.extend({ percent: z.number().min(0).max(100) })),
     })
     .optional(),
+  regularity: z.object({
+    lastActive: z.iso.date().nullable(),
+    days: z.array(z.object({ date: z.iso.date(), active: z.boolean() })),
+  }).optional(),
   week: z.object({
     topics: count,
     flashcards: count,

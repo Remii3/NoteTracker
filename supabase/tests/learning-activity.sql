@@ -38,6 +38,20 @@ insert into public.study_sessions(user_id,module_id,mode,status,completed_at)
 values ('60000000-0000-4000-8000-000000000001','60000001-0000-4000-8000-000000000001','test','completed',now());
 select pg_temp.assert_activity((select count(*)=2 from public.learning_activity_events()), 'An empty completed session is excluded');
 
+-- Module regularity must not inherit another module's global goal activity.
+insert into public.modules(id,user_id,name,position) values
+('60000001-0000-4000-8000-000000000003',auth.uid(),'Inactive module',2000);
+select pg_temp.assert_activity(
+  public.get_learning_activity_statistics('60000001-0000-4000-8000-000000000003',90,'UTC')->'regularity'->'lastActive' = 'null'::jsonb,
+  'Inactive module has no last activity');
+select pg_temp.assert_activity(
+  not exists(select 1 from jsonb_array_elements(public.get_learning_activity_statistics('60000001-0000-4000-8000-000000000003',90,'UTC')->'regularity'->'days') d where (d->>'active')::boolean),
+  'Module days exclude activity from other modules');
+select pg_temp.assert_activity(
+  public.get_learning_activity_statistics('60000001-0000-4000-8000-000000000001',7,'UTC')->'regularity' =
+  public.get_learning_activity_statistics('60000001-0000-4000-8000-000000000001',365,'UTC')->'regularity',
+  'Module regularity is independent of the history range');
+
 -- Seven study days in the previous calendar week achieve a seven-day goal once.
 insert into public.study_sessions(user_id,module_id,mode,status,started_at,completed_at,configuration)
 select '60000000-0000-4000-8000-000000000001','60000001-0000-4000-8000-000000000001','test','completed', d,d,'{"fixture":"week"}'

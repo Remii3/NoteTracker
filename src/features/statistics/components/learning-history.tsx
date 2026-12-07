@@ -129,18 +129,18 @@ function PeriodActivity({
 }) {
   const totals = data.summary;
   const items = [
-    ["Ukończone tematy", totals.topics, undefined],
+    ["Tematy", totals.topics, undefined],
     [
-      "Przerobione fiszki",
+      "Fiszki",
       totals.flashcards,
       `${totals.flashcardSessions} ${pluralizePl(totals.flashcardSessions, { one: "ukończona sesja", few: "ukończone sesje", many: "ukończonych sesji", other: "ukończonej sesji" })}`,
     ],
     [
-      "Rozwiązane pytania testowe",
+      "Pytania",
       totals.tests,
       `${totals.testSessions} ${pluralizePl(totals.testSessions, { one: "ukończony test", few: "ukończone testy", many: "ukończonych testów", other: "ukończonego testu" })}`,
     ],
-    ["Aktywne dni", totals.activeDays] as const,
+    ["Dni nauki", totals.activeDays] as const,
   ] as const;
   return (
     <section
@@ -155,13 +155,17 @@ function PeriodActivity({
         {items.map(([label, count, detail]) => (
           <div key={label}>
             <dt className="text-xs text-muted-foreground">{label}</dt>
-            <dd className="mt-1 text-2xl font-semibold">{count}</dd>
+            <dd className="mt-1 text-3xl font-semibold">{count}</dd>
             {detail && (
-              <dd className="mt-3 text-xs text-muted-foreground">{detail}</dd>
+              <dd className="mt-1 text-xs text-muted-foreground">{detail}</dd>
             )}
           </div>
         ))}
       </dl>
+      <p className="mt-4 text-xs text-muted-foreground">
+        Historia liczy pierwsze ukończenia tematów w wybranym okresie, także po późniejszym cofnięciu postępu.
+        Postęp materiału pokazuje tematy obecnie oznaczone jako ukończone.
+      </p>
       {footer}
     </section>
   );
@@ -174,6 +178,8 @@ function ActivityChart({
   granularity: "day" | "week" | "month" | "year";
 }) {
   const [showTrend, setShowTrend] = useState(false);
+  const [hidden, setHidden] = useState<string[]>([]);
+  const visibleSeries = series.filter(({ key }) => !hidden.includes(key));
   const unit =
     granularity === "day"
       ? "dni"
@@ -223,23 +229,25 @@ function ActivityChart({
             Aktywność w czasie
           </h3>
         </div>
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            type="button"
-            size="sm"
-            variant={showTrend ? "secondary" : "outline"}
-            aria-pressed={showTrend}
-            onClick={() => setShowTrend((value) => !value)}
-          >
-            Trend
-          </Button>
+        <div className="flex items-center gap-1" role="group" aria-label="Rodzaj wykresu">
+          {([{ trend: false, label: "Słupki" }, { trend: true, label: "Trend" }] as const).map(({ trend, label }) => (
+            <Button key={label} type="button" size="sm"
+              variant={showTrend === trend ? "secondary" : "ghost"}
+              aria-pressed={showTrend === trend}
+              onClick={() => setShowTrend(trend)}>
+              {label}
+            </Button>
+          ))}
         </div>
       </div>
 
+      <p className="mt-2 text-sm text-muted-foreground">
+        Aktywność w podziale na {unit}.
+      </p>
       {daily.some((point) => point.partial) && (
         <p className="mt-2 text-xs text-muted-foreground">
           Pierwszy lub ostatni przedział jest niepełny. Dokładne daty znajdziesz
-          po wskazaniu słupka.
+          po wskazaniu punktu wykresu.
         </p>
       )}
       <ul
@@ -247,17 +255,24 @@ function ActivityChart({
         aria-label="Legenda aktywności"
       >
         {series.map(({ key, label, color }) => (
-          <li key={key} className="flex items-center gap-2">
+          <li key={key}>
+            <button type="button"
+              className="flex items-center gap-2 rounded-sm py-1 focus-visible:outline-2 focus-visible:outline-ring"
+              aria-pressed={!hidden.includes(key)}
+              onClick={() => setHidden((current) => current.includes(key) ? current.filter((value) => value !== key) : [...current, key])}>
             <span
               className="size-2.5 rounded-full"
               style={{ backgroundColor: color }}
               aria-hidden="true"
             />
-            {label}
+            <span className={hidden.includes(key) ? "line-through opacity-50" : undefined}>{label}</span>
+            </button>
           </li>
         ))}
       </ul>
-      {!hasActivity ? (
+      {hasActivity && visibleSeries.length === 0 ? (
+        <p className="py-8 text-center text-sm text-muted-foreground">Wybierz serię w legendzie, aby zobaczyć wykres.</p>
+      ) : !hasActivity ? (
         <p className="py-12 text-center text-sm text-muted-foreground">
           Brak aktywności w tym okresie. Ukończ temat, sesję fiszek lub test,
           aby zobaczyć ją na wykresie.
@@ -265,11 +280,11 @@ function ActivityChart({
       ) : (
         <ChartContainer
           config={chartConfig}
-          className="mt-5 h-72 w-full"
+          className="mt-5 h-[260px] w-full"
           role="img"
           aria-label={
             showTrend
-              ? "Aktywność: tematy, ukończone sesje fiszek i testy, z trzema liniami trendu"
+              ? "Trend aktywności: tematy, ukończone sesje fiszek i testy"
               : "Aktywność: tematy, ukończone sesje fiszek i testy"
           }
         >
@@ -303,7 +318,7 @@ function ActivityChart({
                 />
               }
             />
-            {series.map(({ key }) => (
+            {!showTrend && visibleSeries.map(({ key }) => (
               <Bar
                 key={key}
                 dataKey={key}
@@ -315,7 +330,7 @@ function ActivityChart({
               />
             ))}
             {showTrend &&
-              series.map(({ key }) => (
+              visibleSeries.map(({ key }) => (
                 <Line
                   key={key}
                   type="monotone"

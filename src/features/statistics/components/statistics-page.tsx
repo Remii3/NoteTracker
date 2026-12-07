@@ -8,7 +8,7 @@ import { StatisticsSkeleton } from "@/features/notes/components/workspace-loadin
 import { SectionError } from "@/features/questions/components/section-error";
 import type { StatisticsRepository } from "../data/statistics-repository";
 import { useStatistics } from "../lib/use-statistics";
-import { WeeklyGoalCard } from "./weekly-goal-card";
+import { ModuleRegularityCard } from "./module-regularity-card";
 import { MaterialProgressDashboard } from "./material-progress-dashboard";
 import { LearningHistory } from "./learning-history";
 import { WorkspaceBreadcrumb } from "@/features/notes/components/workspace-breadcrumb";
@@ -32,7 +32,6 @@ export function StatisticsPage({
     displayedRange,
     loading,
     setRange,
-    saveGoal,
   } = useStatistics(repository, moduleId, cacheScope);
   return (
     <>
@@ -66,11 +65,7 @@ export function StatisticsPage({
               )}
               <div className="grid items-start gap-6 lg:grid-cols-2">
                 <MaterialProgressDashboard data={data} />
-                <WeeklyGoalCard
-                  goal={data.goal}
-                  today={today}
-                  onSave={saveGoal}
-                />
+                <ModuleRegularityCard regularity={data.regularity} today={today} />
               </div>
               <LearningHistory
                 data={data}
